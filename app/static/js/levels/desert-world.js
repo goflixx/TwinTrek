@@ -350,6 +350,7 @@ function wildlife(){Z.clear();const on=(z)=>x=>ground(x,z);
   put4('croc',76,84,-8.5,{speed:.55,rest:2,swim:true,heightAt:()=>-.6});put4('croc',102,91,-10,{speed:.4,rest:3,swim:true,heightAt:()=>-.6,scale:.85});
   for(const[x,r]of[[76.500,13],[95,7]]){rockAt(x,-.38,-4.7,1.5,.22,.85,'#a98c66',x|0);put4('croc',x-.1,x+.1,-4.7,{speed:.02,rest:r,heightAt:()=>-.2,scale:.85})}
   for(const[x,z]of[[31,1.75],[46,-2.4],[143,1.8],[173,-2.3],[269,1.7],[311,-2.4]])put4('scorpion',x,x+1.6,z,{speed:.28,rest:4,scale:1.15});
+  for(const[x,c]of[[17,'#8a7a2e'],[39,'#6e3a1c'],[53,'#57702a']])put4('snake',x,x+1.4,-1.6,{speed:.3,rest:3,color:c,scale:1.25});
   // eagles circle the peaks and come down to rest on a rock
   [[20,7.5,-12,[24,3.4,-10]],[134,8.4,-9,[145,3.95,-5.6]],[257,8,-10,[255,4.3,-9]],[330,9,-12,[320,7.5,-9.6]]].forEach(([x,y,z,perch],i)=>Z.add('eagle',world,{x0:x,x1:x,y,z,radius:7+i,speed:.32,phase:i*.27,perch,scale:1.15}));
   mesa(24,-.3,-10,.9,3.5,TAN,24)}
