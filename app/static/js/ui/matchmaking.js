@@ -25,11 +25,11 @@ $('pub').onclick=()=>{
   list.className='btns';
   const go2=(text,fn)=>{const b=el('button',text,fn);b.className='go';return b};
   wait.replaceChildren(el('h2','Public waiting room'),mapTag(pick),note,ask,list,el('button','Cancel',close));show(wait,true);
-  lws=new WebSocket(location.origin.replace('http','ws')+'/lobby?map='+pick);
+  lws=new WebSocket(location.origin.replace('http','ws')+'/lobby?map='+pick+'&region='+matchRegion);
   const tx=m=>lws.send(JSON.stringify(m));
   lws.onclose=()=>{unjoin();note.textContent='Connection lost. Press Cancel and try again.';list.replaceChildren();ask.replaceChildren()};
   lws.onmessage=e=>{const m=JSON.parse(e.data);
-    if(m.t==='players'){note.textContent=(m.list.length?'Select a player to start the match':'No one else has selected '+name+' yet. Waiting…')+(m.region?' (server: '+m.region+')':'');
+    if(m.t==='players'){note.textContent=(m.list.length?'Select a player to start the match':'No one else has selected '+name+' yet. Waiting…')+' (region: '+REGIONS[matchRegion]+')';
       list.replaceChildren(...m.list.map(p=>el('button',p.name,()=>{tx({t:'invite',id:p.id});connecting('Waiting for '+p.name+' to accept…',()=>{tx({t:'cancel',id:p.id});unjoin()})})))}
     else if(m.t==='invite'){const row=el('div','');row.className='btns';
       row.append(go2('Accept',()=>tx({t:'accept',id:m.id})),el('button','Decline',()=>{tx({t:'decline',id:m.id});ask.replaceChildren()}));
@@ -67,15 +67,20 @@ const notice=say;
 say=function(text){unjoin();notice(text)};   // errors and "friend left" must not stay hidden behind it
 })();
 
-// Messages button, server region picker
+// Messages button and match region picker (same code on the web and in the Android app)
+const REGIONS={'':'Auto',in:'India',as:'Asia',me:'Middle East',eu:'Europe',na:'North America',sa:'South America',af:'Africa',oc:'Oceania'};
+let matchRegion='';
+try{const v=localStorage.getItem('tt-region');if(v in REGIONS)matchRegion=v}catch{}
 (()=>{
 $('msgBtn').onclick=()=>openMessages();
-const pickRegion=$('region');
-fetch('/servers').then(r=>r.json()).then(({current,list})=>{
-  pickRegion.options[0].textContent=current?`Auto (${current})`:'Auto';
-  for(const s of list)if(s.name!==current)pickRegion.add(new Option(s.name,s.url));
-}).catch(()=>{});
-// each region is its own server, so choosing one opens the game there
-pickRegion.onchange=()=>{if(pickRegion.value)location.href=pickRegion.value.replace(/\/$/,'')+'/?play'};
-if(new URLSearchParams(location.search).has('play'))openPlay();
+const dlg=$('regionDlg');
+const label=()=>$('region').textContent='Region: '+REGIONS[matchRegion];
+const draw=()=>$('regionList').replaceChildren(...Object.entries(REGIONS).map(([id,name])=>{
+  const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',id===matchRegion);
+  b.onclick=()=>{matchRegion=id;try{localStorage.setItem('tt-region',id)}catch{}label();dlg.close()};
+  return b}));
+$('region').onclick=()=>{draw();dlg.showModal()};
+$('regionClose').onclick=()=>dlg.close();
+dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
+label();
 })();
