@@ -70,3 +70,29 @@ body #art #aPlay:active{translate:0 .4cqw}
 body.typing #vcBox{top:4px;padding:8px}
 body.typing #vcQuick{display:none}
 body.typing #vcLog{height:min(130px,calc(100dvh - var(--kb) - 80px))}
+
+/* maps page: seasons, action buttons, top-right tools */
+#menu #levels{flex-direction:column;flex-wrap:nowrap;align-items:center;gap:22px;width:min(1100px,calc(100% - 24px))}
+.season{display:flex;align-items:center;gap:12px;width:100%}
+.season h3{flex:none;width:2.6em;margin:0;text-align:left;font-size:clamp(24px,4vw,38px);font-weight:800;color:#f2a93b}
+.season .maps{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,2.2vw,28px)}
+#menu #levels .lv{width:auto;min-width:0}
+#menu #levels .lv img{height:clamp(60px,17vh,140px)}
+#playScr .actions,#playScr .joinrow{display:grid;gap:10px;width:min(688px,calc(100vw - 32px));margin:4px auto 0}
+#playScr .actions{grid-template-columns:repeat(3,1fr)}#playScr .joinrow{grid-template-columns:1fr 1fr;width:min(420px,calc(100vw - 32px));margin-top:10px}
+#playScr .joinrow>*{min-width:0;width:100%;box-sizing:border-box;text-align:center}
+#menu #playScr .actions button,#menu #playScr .joinrow button{min-height:48px}
+.region{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:13px}
+.region select{font:inherit;color:#fff;background:#0d1e27;border:1px solid #ffffff30;border-radius:10px;padding:8px 10px}
+#menu #playScr #back{position:fixed;left:12px;top:10px;z-index:6}
+#menu:has(#playScr:not([hidden])){padding-top:64px}
+#msgBtn{display:none;position:fixed;right:64px;top:10px;z-index:6;width:44px;height:44px;padding:0;place-items:center;cursor:pointer;color:#fff;background:#0d1e27cc;border:1px solid #ffffff30;border-radius:10px;box-shadow:none}
+#msgBtn svg{width:22px;height:22px;fill:currentColor}
+#msgBtn b{position:absolute;right:-4px;top:-4px;min-width:18px;border-radius:9px;background:#e0343f;font-size:11px;line-height:18px}
+#msgBtn b[hidden]{display:none}
+body:not(.playing):has(#menu:not(.won):not([hidden]) #playScr:not([hidden])) #msgBtn{display:grid}
+html body:not(.playing):has(#playScr:not([hidden])) #snd{width:44px;height:44px;right:12px;top:10px}
+/* buttons sit above the seasons, so they are visible without scrolling */
+#playScr .tools{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:center;margin:10px 0 14px}
+#playScr .tools .joinrow{width:min(340px,calc(100vw - 32px));margin:0}
+#playScr .tools .region{margin:0}
