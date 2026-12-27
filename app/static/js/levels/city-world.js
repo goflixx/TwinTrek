@@ -279,9 +279,9 @@ let cops=[],dogs=[];const oldBuild=build;build=function(n){TwinTrekExtras.clear(
   dome=new THREE.Mesh(new THREE.SphereGeometry(190,48,32),new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false,depthWrite:false,depthTest:false}));dome.renderOrder=-10;world.add(dome);disc.material.color.set('#fff2c8');
   const COL=['#d9483b','#f2c230','#2f6fd0','#eef0f2','#1f9a7b','#8e44ad'];
   ROADS.forEach((r,j)=>[-1,1].forEach((dir,d)=>{const all=garage(j*2+d);all.forEach(v=>v.m.visible=false);
-    [0,1].forEach(k=>{const c={r,dir,all,v:0,u:STOP-first(dir)-3-Math.random()*12,wait:k?3+Math.random()*6:0};
+    [0,1,2].forEach(k=>{const c={r,dir,all,v:0,u:STOP-first(dir)-3-Math.random()*12,wait:k?3+Math.random()*6:0};
       // the second slot gets its own garage so two vehicles never share a model
-      if(k){c.all=garage(j*2+d+1);c.all.forEach(v=>v.m.visible=false);c.u=0}arrive(c);cars.push(c)})}));
+      if(k){c.all=garage(j*2+d+k);c.all.forEach(v=>v.m.visible=false);c.u=0}arrive(c);cars.push(c)})}));
   walk=[];lamps.forEach(l=>l.at.forEach(x=>x.m.visible=false));
   flyers=[].map(i=>{const m=car(COL[i*2]);m.rotation.y=1.5708*(i%2?-1:1);m.scale.setScalar(.7);for(const x of[-.9,.9])for(const z of[-1.1,1.1]){const j=M(tube(.22,.12,.16),'#39d8ff',x,.2,z,m);j.material.emissive.set('#1590c0')}return m});
   bots=[].map((x,i)=>{const g=new THREE.Group();world.add(g);const W=paint('#eef3f7'),D=paint('#2a3038'),L=paint('#39e8ff',{emissive:'#20b0d0'});
@@ -312,7 +312,7 @@ function drive(c,dt){const p=phase(c.r);let room=Infinity;
   const run=first(c.dir)+c.u;
   for(const o of cars)if(o!==c&&o.r===c.r&&o.dir===c.dir&&o.wait<=0&&o.u>c.u)room=Math.min(room,o.u-c.u-c.now.hl-o.now.hl-1.6);
   c.v=Math.min(c.top,c.v+6*dt);const step=Math.max(0,Math.min(c.v*dt,room));if(!step)c.v=0;c.u+=step;
-  if(c.u>=LANE){c.u=0;c.wait=3.5+Math.random()*1.5;arrive(c)}return step>.001}
+  if(c.u>=LANE){c.u=0;c.wait=2+Math.random()*2;arrive(c)}return step>.001}
 const oldMove=moveWorld;moveWorld=function(dt,t){oldMove(dt,t);if(!mine()||!train)return;
   const now=performance.now();let hit=false;
   for(const c of cars){const moving=drive(c,Math.min(dt,.05)),x=c.r-c.dir*2,z=c.dir*(first(c.dir)+c.u),m=c.now.m;m.position.set(x,0,z);m.visible=c.wait<=0;
@@ -417,7 +417,7 @@ function dig(){digging=true;cartWheels=[];blocks=[];hints={};pourUntil=0;S3=fres
   works();ladder(LADDERS[0]);
   // the trolley: open tub on four wheels, with a push handle and wet concrete that rises as it fills
   cart=node();cart.position.x=S3.cart;bx(cart,'#6b4630',1.5,.1,1.3,0,DEEP+.3,0);for(const z of[-.66,.66]){bx(cart,'#7d5a3c',1.5,.56,.08,0,DEEP+.62,z);for(const x of[-.66,0,.66])bx(cart,'#2b2f36',.09,.6,.1,x,DEEP+.62,z*1.02)}
-  for(const x of[-.74,.74])bx(cart,'#7d5a3c',.08,.56,1.3,x,DEEP+.62,0);cy(cart,'#c4121f',.04,.8,-1.17,DEEP+.82,0).rotation.x=1.5708;for(const z of[-.36,.36]){bx(cart,'#39404a',.46,.055,.055,-.96,DEEP+.82,z);bx(cart,'#39404a',.055,.2,.055,-.76,DEEP+.82,z)}
+  for(const x of[-.74,.74])bx(cart,'#7d5a3c',.08,.56,1.3,x,DEEP+.62,0);cy(cart,'#c4121f',.04,1.1,-1.17,DEEP+.86,0).rotation.x=1.5708;for(const z of[-.3,.3])cy(cart,'#15171b',.055,.24,-1.17,DEEP+.86,z).rotation.x=1.5708;for(const z of[-.36,.36]){bx(cart,'#39404a',.46,.055,.055,-.96,DEEP+.82,z);bx(cart,'#39404a',.055,.2,.055,-.76,DEEP+.82,z)}
   wet=bx(cart,'#9a9d9f',1.4,.5,1.22,0,DEEP+.6,0);wet.visible=false;
   for(const x of[-.48,.48])for(const z of[-.9,.9]){const q=node(cart);q.position.set(x,DEEP+.25,z);cy(q,'#2b2f36',.2,.09,0,0,0,20).rotation.x=1.5708;bx(q,'#9aa0a6',.32,.05,.11,0,0,0);cartWheels.push(q)}
   // the stairs: nothing there until a load is tipped
@@ -425,10 +425,10 @@ function dig(){digging=true;cartWheels=[];blocks=[];hints={};pourUntil=0;S3=fres
   // construction barricades where the work begins and ends; the walking lane between each pair stays open
   lamps2=[];barricade(44.2,-2.1,1.1,'ROAD WORK');barricade(44.2,2.2,.6);barricade(72.9,-2.1,1.1,'WORK ENDS');barricade(72.9,2.2,.6);
   // low light: shade the earth behind and under the children, leaving warm pools at the lamps
-  const shade=(w,h,x,y,z,o,flat)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:'#05060c',transparent:true,opacity:o,depthWrite:false}));q.position.set(x,y,z);if(flat)q.rotation.x=-Math.PI/2;live.add(q)};
-  shade(w,3.4,mid,DEEP+1.7,-1.93,.68);shade(w,7,mid,DEEP+.115,1.55,.55,true);
+  const shade=(w,h,x,y,z,o,flat)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:'#05060c',transparent:true,opacity:o,depthWrite:false}));q.position.set(x,y,z);if(flat)q.rotation.x=-Math.PI/2;q.renderOrder=1;live.add(q)};
+  shade(w,3.4,mid,DEEP+1.7,-1.93,.68);shade(w,7,mid,DEEP+.13,1.55,.55,true);
   const halo=canvasTex(64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'rgba(255,190,90,.75)');q.addColorStop(1,'rgba(255,190,90,0)');g.fillStyle=q;g.fillRect(0,0,64,64)});
-  for(let x=PIT[0]+2;x<PIT[1];x+=4){const q=new THREE.Mesh(new THREE.PlaneGeometry(2.8,2.4),new THREE.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));q.position.set(x+1.1,-1.15,-1.9);live.add(q)}
+  for(let x=PIT[0]+2;x<PIT[1];x+=4){const q=new THREE.Mesh(new THREE.PlaneGeometry(2.8,2.4),new THREE.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));q.position.set(x+1.1,-1.15,-1.9);q.renderOrder=2;live.add(q)}
   digging=false}
 const atChute=()=>Math.abs(S3.cart-CHUTE)<.05;
 const pitMove=moveWorld;moveWorld=function(dt,t){pitMove(dt,t);if(!mine()||!live)return;
@@ -456,7 +456,7 @@ const ladderAt=p=>LADDERS.findIndex(x=>Math.abs(p.x-x)<.75);
 const atRing=p=>Math.abs(p.x-RING)<.9&&Math.abs(p.y)<.3;
 const atCart=p=>p.y<DEEP+.3&&p.x<S3.cart-.9&&p.x>S3.cart-2.2;
 const canDump=p=>S3.fill>=1&&S3.cart>=DUMP-.05&&p.y<DEEP+.3&&Math.abs(p.x-S3.cart)<1.8;
-function dump(){S3.loads++;S3.fill=0;S3.cart=CHUTE;tipped=performance.now();sfx('box');tell({tip:1})}
+function dump(){S3.loads++;S3.fill=0;tipped=performance.now();sfx('box');tell({tip:1})}
 const pitStep=step;step=function(dt,t){const x0=P.x;pitStep(dt,t);if(!mine()||!playing||freeze>0)return;
   const now=performance.now();if(now-beat>500){beat=now;tell()}
   let c=climbs[me];
@@ -476,6 +476,7 @@ const pitStep=step;step=function(dt,t){const x0=P.x;pitStep(dt,t);if(!mine()||!p
     // hold the hand button behind the trolley: the child takes the handle at arm's length and walks it along
     if(holding&&P.on&&atCart(P)){const want=S3.cart-GRIP,step3=Math.max(-3*dt,Math.min(3*dt,want-x0));P.x=x0+step3;P.vx=0;P.face=1;pushAt[me]=now;
       if(Math.abs(P.x-want)<.06){if(S3.cart<limit){S3.cart=Math.min(limit,S3.cart+1.2*dt);P.x=S3.cart-GRIP;if(S3.cart===limit)tell({push:1})}
+        else if(S3.cart>limit){S3.cart=Math.max(limit,S3.cart-1.2*dt);P.x=S3.cart-GRIP;if(S3.cart===limit)tell({push:1})}
         else if(S3.fill<1&&S3.loads<LOADS)hint('wait','Trolley is under the pipe. Friend: turn the ring above.')}
       say({push:1})}
     if(canDump(P))hint('dump'+S3.loads,'Press ✋ to tip the concrete.');
@@ -493,7 +494,7 @@ addEventListener('keydown',e=>{if(e.key==='e'&&!e.repeat)hold(true)});addEventLi
 const pitConnect=connect;connect=function(...a){pitConnect(...a);const was=ws.onmessage;ws.onmessage=e=>{const m=JSON.parse(e.data);
   if(m.t==='pit'){if(m.level===level&&m.d===deaths){const n=m.s;
       if(n.loads>S3.loads){if(m.tip)tipped=performance.now();S3={loads:n.loads,fill:n.fill,cart:n.cart}}
-      else if(n.loads===S3.loads){S3.fill=Math.max(S3.fill,n.fill);S3.cart=Math.max(S3.cart,n.cart)}
+      else if(n.loads===S3.loads){S3.fill=Math.max(S3.fill,n.fill);S3.cart=(S3.loads&&!S3.fill&&!n.fill?Math.min:Math.max)(S3.cart,n.cart)}
       if(m.pour){turnAt[1-me]=performance.now();pourUntil=turnAt[1-me]+500}if(m.push)pushAt[1-me]=performance.now()}return}
   was(e);if(m.t==='back'&&mine())tell()}};
 // on a ladder a child faces it and climbs hand over hand, then steps across to the lane over half a second
@@ -501,7 +502,7 @@ const lean=[0,0];let drawnAt=0;
 const pitDraw=gl.render;gl.render=(s,c)=>{if(s===scene&&mine()){const now=performance.now(),dt=Math.min(.1,(now-drawnAt)/1000);drawnAt=now;
     kids.forEach((k,i)=>{const p=i===me?P:F,on=(i===me&&!!climbs[me])||(p.y>DEEP+.04&&p.y<-.04&&LADDERS.some(x=>Math.abs(p.x-x)<.4));
       lean[i]=Math.max(0,Math.min(1,lean[i]+(on?dt:-dt)*2.2));const e=lean[i]*lean[i]*(3-2*lean[i]);k.position.z+=(1.36-k.position.z)*e;
-      if(playing&&now-pushAt[i]<350&&p.y<DEEP+.3){const [,,a,b]=k.limbs;[a,b].forEach(g=>{g.rotation.set(-1.25,0,0);g.joint.rotation.x=-.12;g.fingers.rotation.x=-1.3});
+      if(playing&&now-pushAt[i]<350&&p.y<DEEP+.3){const [,,a,b]=k.limbs;k.position.z=0;[a,b].forEach(g=>{g.rotation.set(-1.5,0,0);g.joint.rotation.x=-.12;g.fingers.rotation.x=-1.3});
         const lean2=.26;k.body.rotation.set(lean2,0,0);k.body.position.z=-Math.sin(lean2)*.74;k.body.position.y=(1-Math.cos(lean2))*.74}
       if(now-turnAt[i]<350){const [,,a,b]=k.limbs,w=Math.sin(now/110)*.35;k.rotation.y=Math.PI;[[a,1],[b,-1]].forEach(([g,d])=>{g.rotation.set(-1.5+w*d,0,0);g.joint.rotation.x=-.25})}
       if(on){const q=p.y*10.5,[l,r,a,b]=k.limbs;k.rotation.y=Math.PI;k.body.rotation.set(0,0,0);k.body.position.set(0,0,0);
@@ -560,10 +561,10 @@ function draw(){
   // utility pole
   put(geo('cyl',()=>tube(1,1,1)),mat('#8a5a30'),WALL-.7,3.9,-2.1,{sx:.1,sy:7.8,sz:.1});B('#8a5a30',1.2,.12,.12,WALL-.7,7.4,-2.1);
   // jumping net: blue frame, wooden legs, a mesh that sags
-  const cx=(NA+NB)/2,cz=(Z0+Z1)/2;
-  for(const z of[Z0,Z1])B('#1687d9',WD,.14,.14,cx,NY,z);
-  for(const x of[NA,NB]){B('#1687d9',.14,.14,DP,x,NY,cz);for(const z of[Z0,Z1])B(wood,.14,NY,.14,x,NY/2,z)}
-  net=new THREE.Mesh(new THREE.PlaneGeometry(WD,DP,10,6).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:'#2a2d33',side:THREE.DoubleSide}));
+  const cx=(NA+NB)/2,cz=0,R=WD/2;
+  put(geo('t2rim',()=>new THREE.TorusGeometry(R,.08,10,48).rotateX(Math.PI/2)),mat('#1687d9'),cx,NY,cz);
+  for(let i=0;i<8;i++)B(wood,.14,NY,.14,cx+Math.cos(i*.785)*R,NY/2,cz+Math.sin(i*.785)*R);
+  net=new THREE.Mesh(new THREE.RingGeometry(.001,WD/2,48,8).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:'#2a2d33',side:THREE.DoubleSide}));
   net.position.set(cx,NY,cz);world.add(net);
   weld(world)}
 
@@ -599,7 +600,7 @@ const netMove=moveWorld;moveWorld=function(dt,t){netMove(dt,t);
   const pad=plats.find(q=>q.pad),friend=F.x>NA&&F.x<NB&&Math.abs(F.y-NY)<.15;
   sag+=((friend?.35:0)-sag)*Math.min(1,dt*14);
   const depth=Math.max(sag,pad?NY-pad.top:0),a=net.geometry.attributes.position;
-  for(let i=0;i<a.count;i++)a.setY(i,-depth*Math.sin(Math.PI*(a.getX(i)/WD+.5))*Math.sin(Math.PI*(a.getZ(i)/DP+.5)));
+  for(let i=0;i<a.count;i++)a.setY(i,-depth*Math.max(0,1-(a.getX(i)**2+a.getZ(i)**2)/(WD*WD/4)));
   a.needsUpdate=true;net.geometry.computeVertexNormals()};
 })();
 
