@@ -3,7 +3,7 @@
 const PIT=[46,72],DEEP=-3.6,inPit=x=>x>PIT[0]&&x<PIT[1];
 const L=course('Namma Nagara','city',k=>{k.ground(52,0);k.stone(26,DEEP);k.ground(50,0)});
 // walkway over the pit, with a broken part that only the bridge fills
-const BRIDGE={a:56,b:61,top:0,t:'s'};L.p.splice(2,0,{a:46,b:56,top:0,t:'s'},BRIDGE,{a:61,b:72,top:0,t:'s'});
+const CART_AT=57.6,BRIDGE={a:56,b:61,top:0,t:'s'};L.p.splice(2,0,{a:46,b:56,top:0,t:'s'},BRIDGE,{a:61,b:72,top:0,t:'s'},{a:CART_AT-.5,b:CART_AT+.5,top:DEEP+.92,t:'s',cart:1});
 L.checks=[{x:-3,y:0},{x:19,y:0},{x:43,y:0},{x:73.2,y:0}];LEVELS[2]=L;
 THEMES.city=Object.assign({},THEMES.day,{top:'#4f95d8',low:'#ffe2bd',fog:'#dfe1e2',sun:'#ffe6bd',power:.9,hemi:.66,under:'#6a6258',leaf:['#3f7f2e','#5b9a38','#7cb246']});
 const mine=()=>LEVELS[level].theme==='city',ROADS=[26,78],PARK=[44,66],EXIT=L.door;
@@ -334,12 +334,12 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
 
 // picture of the real street, kept here like the other map thumbnails
 // ---------- metro work pit: nothing is explained, the players work it out ----------
-let digging=false,pads=[],live=null,bridge,gate,door,lampsM=[],exitLadder,seen=-1,holding=false,air={y:0,me:0},S3=null,bad=0;
-const climbs={},LADDERS=[47,69];
-// the lock: three floor switches each flip some lamps; then three valves in the order the dials give
-const FLIP=[[0,1,2],[1,3],[0,3]],ORDER=[2,0,1];
-const fresh=()=>({lamps:[1,1,0,1],door:false,seq:[],open:false});S3=fresh();
-const tell=()=>send({t:'pit',level,d:deaths,s:S3});
+let digging=false,live=null,bridge,gate,exitLadder,seen=-1,holding=false,air={y:0,me:0},S3=null,bad=0;
+const climbs={},LADDERS=[47,63,71];
+// teamwork: wind for each other, push the cart together, stand on each other for the key, carry it to the lock
+const CART=57.6,CART_END=66.2,WINCH=[{x:50.2,y:0},{x:54.5,y:DEEP}],KEY={x:68,y:DEEP+2.8},LOCK=69.7;
+const fresh=()=>({w:[0,0],cart:CART,key:-1,open:false});let cart,wheels=[],keyM,cage,cartWheels=[],friendPush=0,told=0,lockM;S3=fresh();
+const tell=extra=>send(Object.assign({t:'pit',level,d:deaths,s:{cart:S3.cart,key:S3.key,open:S3.open}},extra));
 const grate=canvasTex(128,g=>{g.fillStyle='#596069';g.fillRect(0,0,128,128);g.fillStyle='#22262c';for(let y=6;y<128;y+=20)for(let x=4;x<128;x+=32){g.fillRect(x+(y/20|0)%2*14,y,22,8)}g.strokeStyle='#8d949c';g.lineWidth=3;g.strokeRect(1,1,126,126)});
 const node=(parent=live)=>{const g=new THREE.Group();parent.add(g);return g};
 const part=(p,geom,c,x,y,z)=>{const q=new THREE.Mesh(geom,paint(c,{shininess:60}));q.position.set(x,y,z);q.castShadow=true;p.add(q);return q};
@@ -350,14 +350,11 @@ function ladder(x){const g=node(),Y='#d99a12',top=1.05,h=top-DEEP;
     bx(g,'#1b1d21',.14,.07,.14,x+d,DEEP+.04,1.04)}
   for(let y=DEEP+.3;y<.1;y+=.3){cy(g,'#b9c0c7',.032,.68,x,y,1.04,10).rotation.z=1.5708;for(const d of[-.34,.34])cy(g,'#7d848c',.06,.07,x+d,y,1.04,10)}
   return g}
-function pad(x,y,col){const g=node();cy(g,'#3a3f46',.72,.08,x,y+.04,0,24);const ring=part(g,new THREE.TorusGeometry(.66,.035,8,28),'#f2c230',x,y+.09,0);ring.rotation.x=1.5708;
-  for(let k=0;k<6;k++)cy(g,'#cfd6dc',.035,.05,x+Math.cos(k*1.047)*.57,y+.1,Math.sin(k*1.047)*.57,8);
-  const top=node(g);const cap=cy(top,'#7f8791',.45,.14,x,y+.14,0,24);cy(top,'#ffffff',.14,.02,x,y+.22,0,16);const q={x,y,m:top,cap,on:false};pads.push(q);return q}
-function dial(x,y,col,level){const g=node();for(let n=0;n<col;n++)cy(g,'#f7f3e8',.06,.06,x+(n-(col-1)/2)*.2,y-.54,-3.02).rotation.x=1.5708;bx(g,'#2b2f36',1.15,1.3,.12,x,y,-3.1);cy(g,'#59616c',.5,.1,x,y+.05,-3.02,28).rotation.x=1.5708;cy(g,'#f7f3e8',.42,.11,x,y+.05,-3,28).rotation.x=1.5708;
-  for(let k=0;k<9;k++){const a=3.66-k*.524;const t=bx(g,'#22262c',.09,.022,.02,x+Math.cos(a)*.34,y+.05+Math.sin(a)*.34,-2.93);t.rotation.z=a}
-  const a=3.66-level*1.048,n=bx(g,'#c4121f',.34,.035,.025,x+Math.cos(a)*.15,y+.05+Math.sin(a)*.15,-2.91);n.rotation.z=a;cy(g,'#22262c',.055,.05,x,y+.05,-2.9).rotation.x=1.5708;
-  for(const d of[-.47,.47])for(const e of[-.54,.54])cy(g,'#cfd6dc',.03,.03,x+d,y+e,-3.02,8).rotation.x=1.5708;cy(g,'#9aa0a6',.07,y-.65,x,(y-.65)/2,-3.12)}
-function dig(){digging=true;pads=[];lampsM=[];live=node(world);const w=PIT[1]-PIT[0],mid=(PIT[0]+PIT[1])/2,S=node();
+function winch(x,y){const g=node();for(const d of[-.34,.34])bx(g,'#39404a',.12,.95,.16,x+d,y+.47,-.55);bx(g,'#39404a',1,.08,.5,x,y+.04,-.55);
+  cy(g,'#8a5a30',.2,.56,x,y+.72,-.55).rotation.z=1.5708;for(let k=-3;k<=3;k++)cy(g,'#c9b18a',.215,.035,x+k*.065,y+.72,-.55).rotation.z=1.5708;
+  const w=node(g);w.position.set(x,y+.72,-.34);part(w,new THREE.TorusGeometry(.4,.045,8,28),'#c4121f',0,0,0);for(let k=0;k<3;k++)bx(w,'#c4121f',.8,.055,.05,0,0,0).rotation.z=k*1.047;
+  cy(w,'#cfd6dc',.08,.12,0,0,0).rotation.x=1.5708;cy(w,'#1b1d21',.045,.22,.34,.2,.1).rotation.x=1.5708;wheels.push(w)}
+function dig(){digging=true;wheels=[];cartWheels=[];friendPush=0;live=node(world);const w=PIT[1]-PIT[0],mid=(PIT[0]+PIT[1])/2,S=node();
   // earth: floor, back wall with layers and buried stones, concrete lining
   B('#4f3f30',w,1.6,8,mid,DEEP-.8,1);B('#6d573f',w,3.6,.6,mid,DEEP/2,-2.7);
   for(const[y,h,c]of[[-.18,.34,'#3c3025'],[-.55,.3,'#8a6c4c'],[-1.5,.5,'#7a6248'],[-2.35,.18,'#a1855f'],[-3,.55,'#54422f']])B(c,w,h,.1,mid,y,-2.37);
@@ -383,14 +380,18 @@ function dig(){digging=true;pads=[];lampsM=[];live=node(world);const w=PIT[1]-PI
   sign('METRO WORK',3.6,49.5,3.1,-3,'#f2c230','#10151c');for(const d of[-1.6,1.6])C('#59616c',.07,2.7,49.5+d,1.35,-3.05);
   bridge=node();for(let k=0;k<10;k++){const x=56.25+k*.5;bx(bridge,'#6d747d',.46,.1,1.6,x,-.07,0);for(const z of[-.75,.75]){bx(bridge,'#f2b51d',.46,.1,.09,x,0,z);cy(bridge,'#cfd6dc',.035,.04,x,.06,z,8)}}
   ladder(LADDERS[0]);exitLadder=ladder(LADDERS[1]);
-  pad(50.2,0);pad(55,DEEP);                                   // gate, bridge
-  [62.5,64.5,66.5].forEach(x=>pad(x,0));[61,63,65].forEach((x,i)=>{pad(x,DEEP);const g=node();for(let n=0;n<=i;n++)cy(g,'#f7f3e8',.1,.05,x+(n-i/2)*.28,DEEP+.2,1.05)});pad(70.6,0); // switches, valves, power
-  gate=node();door=node();for(const[g,x]of[[gate,52.5],[door,58.5]]){for(let k=0;k<6;k++)cy(g,'#59616c',.055,2.5,x,DEEP+1.25,-1.1+k*.44,10);for(const y of[DEEP+.3,DEEP+2.4]){bx(g,'#8a3f24',.14,.14,2.45,x,y,0);for(let k=0;k<6;k++)cy(g,'#cfd6dc',.02,.03,x+.08,y,-1.1+k*.44,8).rotation.z=1.5708}}
-  // lamp board over the steam-door, one lamp per bit
-  const panel=node();bx(panel,'#2b2f36',3.2,.8,.14,64.5,1.9,-3.1);for(const d of[-1.4,1.4])cy(panel,'#59616c',.06,1.6,64.5+d,.8,-3.15);
-  for(let i=0;i<4;i++){const x=63.4+i*.74;cy(panel,'#cfd6dc',.27,.08,x,1.9,-3.02,20).rotation.x=1.5708;lampsM.push(part(panel,ball(.2),'#333333',x,1.9,-2.95))}
-  // dials: the fuller the needle, the later its valve
-  [0,1,2].forEach(i=>dial(68.2+i*1.3,1.9,i+1,[2,4,0][i]));
+  WINCH.forEach(q=>winch(q.x,q.y));
+  gate=node();for(let k=0;k<5;k++)cy(gate,'#59616c',.05,2.5,52.5,DEEP+1.25,-.7+k*.35,10);for(const y of[DEEP+.3,DEEP+2.4])bx(gate,'#8a3f24',.12,.14,1.55,52.5,y,0);
+  B('#39404a',.3,.12,1.8,52.5,DEEP+.07,0);
+  // the mine cart and the buffer it has to reach
+  cart=node();bx(cart,'#6b4630',1.5,.1,1.3,0,DEEP+.3,0);for(const z of[-.66,.66]){bx(cart,'#7d5a3c',1.5,.56,.08,0,DEEP+.62,z);for(const x of[-.66,0,.66])bx(cart,'#2b2f36',.09,.6,.1,x,DEEP+.62,z*1.02)}
+  for(const x of[-.74,.74])bx(cart,'#7d5a3c',.08,.56,1.3,x,DEEP+.62,0);for(let k=0;k<26;k++)part(cart,new THREE.DodecahedronGeometry(.13+hash(k)*.09),['#55504a','#6e675e','#857c70'][k%3],-.55+hash(k*3)*1.1,DEEP+.78+hash(k*5)*.14,-.45+hash(k*7)*.9);
+  for(const x of[-.48,.48])for(const z of[-.9,.9]){const w=node(cart);w.position.set(x,DEEP+.25,z);cy(w,'#2b2f36',.2,.09,0,0,0,20).rotation.x=1.5708;bx(w,'#9aa0a6',.32,.05,.11,0,0,0);cartWheels.push(w)}
+  for(const z of[-.9,.9]){B('#c4121f',.2,.5,.2,CART_END+1,DEEP+.3,z);C('#1b1d21',.12,.06,CART_END+.88,DEEP+.45,z)}
+  // the key hangs out of reach in a cage that lifts when the cart strikes the buffer
+  cy(live,'#59616c',.015,.5,KEY.x,-.33,0);cage=node();for(let k=0;k<8;k++){const a=k*.785;cy(cage,'#4a4f57',.022,.8,KEY.x+Math.cos(a)*.34,KEY.y,Math.sin(a)*.34,8)}for(const d of[-.4,.4]){const r=part(cage,new THREE.TorusGeometry(.34,.035,8,24),'#4a4f57',KEY.x,KEY.y+d,0);r.rotation.x=1.5708}
+  keyM=node();const gold=[part(keyM,new THREE.TorusGeometry(.14,.045,10,24),'#ffc62e',0,.14,0),bx(keyM,'#ffc62e',.07,.36,.07,0,-.14,0),bx(keyM,'#ffc62e',.15,.06,.06,.08,-.26,0),bx(keyM,'#ffc62e',.11,.06,.06,.06,-.16,0)];gold.forEach(q=>q.material.emissive.set('#6a4a00'));
+  lockM=node();bx(lockM,'#39404a',.75,1,.5,LOCK,DEEP+.5,-.75);bx(lockM,'#c9a23a',.45,.5,.06,LOCK,DEEP+.6,-.47);cy(lockM,'#15171b',.07,.03,LOCK,DEEP+.68,-.43).rotation.x=1.5708;bx(lockM,'#15171b',.05,.14,.03,LOCK,DEEP+.57,-.43);
   // low light: shade the earth behind and under the children, leaving warm pools at the lamps
   const shade=(w,h,x,y,z,o,flat)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:'#05060c',transparent:true,opacity:o,depthWrite:false}));q.position.set(x,y,z);if(flat)q.rotation.x=-Math.PI/2;live.add(q)};
   shade(w,3.4,mid,DEEP+1.7,-1.93,.68);shade(w,7,mid,DEEP+.115,1.55,.55,true);
@@ -399,37 +400,49 @@ function dig(){digging=true;pads=[];lampsM=[];live=node(world);const w=PIT[1]-PI
   digging=false}
 const pitMove=moveWorld;moveWorld=function(dt,t){pitMove(dt,t);if(!mine()||!live)return;
   if(seen!==deaths){seen=deaths;if(cpi<3)S3=fresh();for(const k in climbs)delete climbs[k]}
-  if(cpi>=3)S3.open=true;
-  pads.forEach((q,i)=>{const near=p=>Math.abs(p.x-q.x)<(q.on?.95:.7)&&Math.abs(p.y-q.y)<.3,was=q.on;q.on=near(P)||near(F);q.m.position.y=q.on?-.08:0;q.cap.material.emissive.set(q.on?'#8a5c08':'#000000');
-    if(q.on&&!was&&playing){sfx('button');if(!near(P))return;   // each phone only reports its own child's steps
-      if(i>=2&&i<5&&!S3.door){FLIP[i-2].forEach(n=>S3.lamps[n]^=1);S3.door=S3.lamps.every(v=>v);tell()}
-      else if(i>=5&&i<8&&S3.door&&!S3.open&&pads[8].on){S3.seq.push(i-5);if(S3.seq.some((v,n)=>v!==ORDER[n])){S3.seq=[];bad=1.2;sfx('fall')}else S3.open=S3.seq.length===3;tell()}}});
-  // power pad left: the valves forget what was done
-  if(!pads[8].on&&S3.seq.length&&!S3.open){S3.seq=[];tell()}
-  const deck=plats.find(q=>q.a===BRIDGE.a&&q.b===BRIDGE.b);if(deck)deck.solid=pads[1].on;
-  bridge.position.z+=((pads[1].on?0:-3.2)-bridge.position.z)*Math.min(1,dt*9);bridge.visible=bridge.position.z>-2.9;
-  const slide=(g,open)=>g.position.y+=((open?-2.6:0)-g.position.y)*Math.min(1,dt*7);slide(gate,pads[0].on);slide(door,S3.door);
-  bad=Math.max(0,bad-dt);lampsM.forEach((m,i)=>{const c=bad?'#ff3020':S3.open?'#2ee06a':S3.door?(i<S3.seq.length?'#2ee06a':'#3a3f46'):S3.lamps[i]?'#ffd23a':'#3a3f46';m.material.color.set(c);m.material.emissive.set(c==='#3a3f46'?'#000000':c)});
+  if(cpi>=3)Object.assign(S3,{open:true,cart:CART_END});
+  S3.w=S3.w.map(v=>Math.max(0,v-dt));
+  const deck=plats.find(q=>q.a===BRIDGE.a&&q.b===BRIDGE.b);if(deck)deck.solid=S3.w[1]>.3;
+  const top=plats.find(q=>q.cart);if(top)Object.assign(top,{a:S3.cart-.5,b:S3.cart+.5});
+  // the gate sinks and the bridge slides out; both creep back when nobody is winding
+  gate.position.y+=(-2.6*Math.min(1,S3.w[0]/2)-gate.position.y)*Math.min(1,dt*7);
+  const out=Math.min(1,S3.w[1]/1.5);bridge.position.z=-3.2*(1-out);bridge.visible=out>0;
+  wheels.forEach((w,i)=>w.rotation.z=-S3.w[i]*2.2);
+  cart.position.x=S3.cart;cartWheels.forEach(w=>w.rotation.z=-S3.cart/.2);
+  const free=S3.cart>=CART_END-.01;cage.position.y+=((free?1.3:0)-cage.position.y)*Math.min(1,dt*3);cage.visible=cage.position.y<1.2;
+  if(free&&S3.key<0&&playing&&Math.abs(P.x-KEY.x)<.55&&Math.abs(P.y+.8-KEY.y)<.3){S3.key=me;sfx('coin');tell()}
+  const who=S3.key<0?null:S3.key===me?P:F;
+  if(S3.open)keyM.position.set(LOCK,DEEP+.66,-.35);else if(who)keyM.position.set(who.x,who.y+1.75,0);else keyM.position.set(KEY.x,KEY.y+Math.sin(t*2)*.06,0);
+  if(!S3.open&&who===P&&Math.abs(P.x-LOCK)<.9&&P.y<DEEP+.5){S3.open=true;sfx('win');tell()}
   exitLadder.position.y+=((S3.open?0:5.6)-exitLadder.position.y)*Math.min(1,dt*3)};
-// hold the hand button to climb, let go to stay where you are
-const ladderAt=p=>LADDERS.findIndex((x,i)=>Math.abs(p.x-x)<.75&&(!i||S3.open));
+// hold the hand button to climb or to wind, let go to stop
+const ladderAt=p=>LADDERS.findIndex((x,i)=>Math.abs(p.x-x)<.75&&(i<2||S3.open));
+const winchAt=p=>WINCH.findIndex(q=>Math.abs(p.x-q.x)<.85&&Math.abs(p.y-q.y)<.3);
+const atCart=p=>p.y<DEEP+.3&&p.x<S3.cart-.8&&p.x>S3.cart-2.3;
 const pitStep=step;step=function(dt,t){const x0=P.x;pitStep(dt,t);if(!mine()||!playing||freeze>0)return;
   let c=climbs[me];
   if(!c&&holding&&P.on){const i=ladderAt(P);if(i>=0){c=climbs[me]={x:LADDERS[i],y:P.y,dir:P.y>-1?-1:1};sfx('box')}}
   if(c){if(holding)c.y=Math.max(DEEP,Math.min(0,c.y+c.dir*1.7*dt));P.x=c.x;P.y=c.y;P.vy=P.vx=0;P.buf=0;P.on={t:'k',d:0,dy:0};air={y:c.y,me};
     if(c.y===(c.dir<0?DEEP:0)){delete climbs[me];holding=false}return}
-  if(P.y<-.8&&inPit(P.x))for(const[x,g]of[[52.5,gate],[58.5,door]])if(g.position.y>-2.2&&((x0-x)*(P.x-x)<=0||Math.abs(P.x-x)<.45)){P.x=x+(x0<x?-.46:.46);P.vx=0}
+  const now=performance.now(),say=extra=>{if(now-told>150){told=now;tell(extra)}};
+  const i=holding&&P.on?winchAt(P):-1;if(i>=0){S3.w[i]=Math.min(9,S3.w[i]+dt*4);say({i,w:S3.w[i]})}
+  if(P.y<-.8&&inPit(P.x)){
+    if(gate.position.y>-2.2&&((x0-52.5)*(P.x-52.5)<=0||Math.abs(P.x-52.5)<.7)){P.x=x0<52.5?51.8:53.2;P.vx=0}
+    // the cart is too heavy for one
+    if(S3.cart<CART_END&&keys.r&&atCart(P)){say({push:1});if(solo?atCart(F):now-friendPush<600){S3.cart=Math.min(CART_END,S3.cart+.9*dt);say();if(solo)F.x=F.tx=S3.cart-(F.x>P.x?1.06:1.65)}}   // the waiting child shoves along
+    if(P.y<DEEP+.85&&Math.abs(P.x-S3.cart)<1.05){P.x=S3.cart+(x0<S3.cart?-1.05:1.05);P.vx=0}}
   // a fall is leaving the walkway and dropping; switching children is not
   if(P.on||air.me!==me)air={y:P.y,me};else if(air.y>-.3&&P.y<-2&&inPit(P.x)){air.y=P.y;die()}};
 // the other child rests on a ladder too
 const pitRest=rest;rest=function(dt){const c=climbs[1-me];if(c){F.x=F.tx=c.x;F.y=F.ty=c.y;F.vy=0;return}pitRest(dt)};
 const hold=v=>holding=v;
-const pitAct=act;act=function(){if(mine()&&playing&&P.on&&ladderAt(P)>=0)return;pitAct()};
+const pitAct=act;act=function(){if(mine()&&playing&&P.on&&(ladderAt(P)>=0||winchAt(P)>=0))return;pitAct()};
 $('a').onpointerdown=()=>{hold(true);act()};for(const e of['pointerup','pointercancel','pointerleave'])$('a').addEventListener(e,()=>hold(false));
 addEventListener('keydown',e=>{if(e.key==='e')hold(true)});addEventListener('keyup',e=>{if(e.key==='e')hold(false)});addEventListener('blur',()=>hold(false));
-// keep the two phones' locks the same
+// keep the two phones the same: the cart only goes forward and the key and lock never undo
 const pitConnect=connect;connect=function(...a){pitConnect(...a);const was=ws.onmessage;ws.onmessage=e=>{const m=JSON.parse(e.data);
-  if(m.t==='pit'){if(m.level===level&&m.d===deaths)S3=m.s;return}was(e);if(m.t==='back'&&mine())tell()}};
+  if(m.t==='pit'){if(m.level===level&&m.d===deaths){S3.cart=Math.max(S3.cart,m.s.cart);if(m.s.key>=0)S3.key=m.s.key;S3.open=S3.open||m.s.open;if(m.i>=0)S3.w[m.i]=Math.max(S3.w[m.i],m.w);if(m.push)friendPush=performance.now()}return}
+  was(e);if(m.t==='back'&&mine())tell()}};
 // on a ladder a child turns to face it and climbs hand over hand
 const pitDraw=gl.render;gl.render=(s,c)=>{if(s===scene&&mine())kids.forEach((k,i)=>{const p=i===me?P:F;
     if(p.y>DEEP+.04&&p.y<-.04&&LADDERS.some(x=>Math.abs(p.x-x)<.08)){const q=p.y*10.5,[l,r,a,b]=k.limbs;k.rotation.y=Math.PI;k.position.z+=(1.36-k.position.z)*Math.min(1,Math.min(-p.y,p.y-DEEP)/.18);k.body.rotation.set(0,0,0);k.body.position.set(0,0,0);
