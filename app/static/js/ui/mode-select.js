@@ -30,6 +30,7 @@ document.head.insertAdjacentHTML('beforeend',`<link rel="stylesheet" href="https
 #modeScr [data-mode=online]{background:linear-gradient(#4bb04a,#247a30);box-shadow:inset 0 2px 0 #ffffff40,0 6px 0 #154a1c,0 10px 16px #0005}
 #modeScr [data-mode=offline]{background:linear-gradient(#ee8a26,#bd5712);box-shadow:inset 0 2px 0 #ffffff40,0 6px 0 #743308,0 10px 16px #0005}
 #modeScr [data-mode] svg{width:1.100em;height:1.100em;fill:currentColor}
+#modeScr [data-mode]:disabled{filter:grayscale(1);opacity:.6;cursor:not-allowed}
 #modeBack{position:relative;padding:8px 52px;border-radius:16px;font-size:20px;background:linear-gradient(#9a5c2b,#6c3b16);box-shadow:inset 0 2px 0 #ffffff33,0 5px 0 #3b1e0a,0 8px 14px #0006}
 @media(orientation:portrait){#modeScr .modes{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.lamp{animation:none}}
@@ -46,7 +47,13 @@ document.head.insertAdjacentHTML('beforeend',`<link rel="stylesheet" href="https
 #modeScr p{margin-top:12px;max-width:22ch;font-size:clamp(12px,3.300vh,15px)}
 #modeBack{padding:6px 34px;border-radius:12px;font-size:16px}
 </style>`);
-const show=on=>{scr.hidden=!on};
+// no internet: the browser says so, or the Android app opened its bundled copy
+const noNet=()=>!navigator.onLine||!!window.__twintrekOffline;
+const online=scr.querySelector('[data-mode=online]'),note=online.nextElementSibling,noteText=note.textContent;
+const refresh=()=>{const off=noNet();online.disabled=off;note.textContent=off?'Needs internet. You can still play Offline.':noteText;
+  $('msgBtn').style.visibility=off?'hidden':'';if(off&&$('playScr').dataset.mode)$('playScr').dataset.mode='offline'};
+addEventListener('online',refresh);addEventListener('offline',refresh);
+const show=on=>{if(on)refresh();scr.hidden=!on};
 $('aPlay').onclick=()=>show(true);
 $('modeBack').onclick=()=>show(false);
 for(const b of scr.querySelectorAll('[data-mode]'))b.onclick=()=>{$('playScr').dataset.mode=b.dataset.mode;show(false);openPlay()};
