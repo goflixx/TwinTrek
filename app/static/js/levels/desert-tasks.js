@@ -1,86 +1,79 @@
-// Task 1. Guide = player 0, operator = player 1. All state is in c (S.k), advanced only by the host.
+// Task 1: The Water Caravan. Guide = player 0, operator = player 1. Each sees clues the other cannot.
 window.TwinTrekCaravan=(()=>{
-const HINT=['Guide: pick up the rope (✋)','Guide: tie it to the camel (✋)','Operator: hold the lever to lift the fallen beam. Guide: lead the camel, not too far',
- 'Operator: hold the gate wheel until the camel is through','Operator: keep the bridge level (step on and off). Guide: lead while the lamp is green',
- 'Guide: lead the camel to the red carpet','Unload: Guide ✋ at camel, then Operator ✋ on the mat. Then both stand on the carpet'];
-const M=(g,c,x,y,z=0,par=world)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);par.add(m);return m};
-const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),ball=(x,y,z)=>{const g=new THREE.SphereGeometry(1,12,9);g.scale(x,y,z);return g};
+const HINT=['Guide: ✋ beside the camel to tie the rope','Sun lock: only the Guide sees the answer. Operator: ✋ on drum pads, then the bell',
+ 'Storm: only the Operator sees gusts coming. Guide: STOP when warned, or water spills','Bridge: only the Guide sees the level gauge. Operator: step on and off the winch',
+ 'Linked lock: only the Operator sees the answer. Guide: each drum also turns the next one','Guide: tie the rope again (✋), lead to the carpet. Both stand on it'];
+const M=(g,c,x,y,z=0,par=world,e)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c,emissive:e||'#000'}));m.position.set(x,y,z);par.add(m);return m};
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),ball=r=>new THREE.SphereGeometry(r,12,9),ring=(r,w)=>new THREE.TorusGeometry(r,w,6,14);
 const J=(par,x,y,z=0)=>{const g=new THREE.Group();g.position.set(x,y,z);par.add(g);return g};
 const floor=x=>{const q=LEVELS[level].p.find(q=>q.t==='g'&&x>=q.a&&x<=q.b);return q?surf(q,x):0};
-const near=(p,x,r=.9)=>Math.abs(p.x-x)<r&&p.y<floor(x)+1;
-const Z=-1.1,fur='#c89655',dark='#8a5f34';
-function camel(){const root=J(world,0,0,Z),body=J(root,0,1.3);M(ball(.82,.44,.38),fur,0,0,0,body);M(ball(.4,.4,.3),fur,-.1,.4,0,body);
- const legs=[[.5,.22],[.5,-.22],[-.5,.22],[-.5,-.22]].map(([x,z])=>{const hip=J(body,x,-.14,z);M(B(.17,.62,.15),fur,0,-.3,0,hip);const knee=J(hip,0,-.6);M(B(.11,.56,.1),dark,0,-.28,0,knee);return{hip,knee}});
- const neck=J(body,.68,.05);M(B(.24,.9,.22),fur,0,.4,0,neck);const head=J(neck,0,.85);M(ball(.3,.16,.15),fur,.15,.04,0,head);M(B(.05,.05,.25),'#222',.2,.12,0,head);
- const load=[0,1,2].map(i=>M(B(.34,.3,.5),['#a8432f','#e8c15a','#3a7a8a'][i],-.45+i*.33,.82+(i===1?.12:0),0,body));
- return{root,body,legs,neck,head,load,phase:0,x:null,yaw:0,sit:1}}
-function make(v,S){S.k={s:0,x:4,face:1,st:'idle',held:false,t:0,tug:0,seen:false,beam:0,gate:0,b:0,n:0,hand:false};
- const y=x=>floor(x);v.x=37;v.cam=camel();
- v.coil=M(new THREE.TorusGeometry(.3,.08,8,16),'#caa25a',0,y(0)+.15);
- v.rope=Array.from({length:12},()=>M(B(1,.07,.07),'#caa25a',0,0));
- v.pads=[13.5,17,22.5,35.5].map(x=>M(new THREE.CylinderGeometry(.6,.6,.1,14),'#3a8ad0',x,y(x)+.05));
- v.beam=M(B(.45,.45,2.2),'#7a5230',15,y(15)+.3,Z);
- for(const d of[-.6,.6])M(B(.3,3.2,.3),'#c99a62',20+d*1.3,y(20)+1.6,-2);v.gate=M(B(.3,2.4,1.6),'#8a5a2a',20,y(20)+1.2,Z-.2);v.wheel=M(new THREE.TorusGeometry(.45,.1,8,8),'#e8b83a',17,y(17)+1.2,-1.8);
- M(B(6,.05,1.6),'#3a2414',27,y(27)+.03,Z);v.deck=M(B(6,.18,1.3),'#a8742f',27,y(27),Z);
- v.lamp=M(ball(.2,.2,.2),'#f33',23.5,y(23.5)+2.6,-1.4);
- M(B(4.5,.08,2),'#a8321f',35,y(35)+.06,-.6);
- v.stack=[0,1,2].map(i=>M(B(.45,.4,.45),['#a8432f','#e8c15a','#3a7a8a'][i],35.2+i*.55,y(35)+.3,-2));return v}
-// returns true when the task is complete
+const near=(p,x,r=.75)=>Math.abs(p.x-x)<r&&p.y<floor(x)+1;
+const Z=-1.1,GOLD='#e8b83a',INK='#1c1a3a';
+// five signs that are easy to say aloud: ball, spike, block, ring, gem
+const SIGN=[()=>ball(.27),()=>new THREE.ConeGeometry(.25,.6,10),()=>B(.42,.42,.42),()=>ring(.24,.08),()=>new THREE.OctahedronGeometry(.35)];
+const TONE=['#ff6a3a','#7ae04a','#3ac8ff','#d86aff','#ffe23a'];
+function sign(x,y,z){const g=J(world,x,y,z);SIGN.forEach((f,i)=>M(f(),TONE[i],0,0,0,g,'#222'));return g}
+const show=(g,n)=>g.children.forEach((m,i)=>m.visible=i===n);
+// clockwork caravan camel: indigo hide, brass joints, a glass water vessel on its back
+function camel(){const root=J(world,0,0,Z),body=J(root,0,1.3);const hull=M(ball(.55),'#3b3a78',0,0,0,body);hull.scale.set(1.5,.8,.75);
+ M(B(.9,.12,.95),'#b8323a',-.05,.4,0,body);for(let i=0;i<5;i++)M(new THREE.ConeGeometry(.06,.2,6),GOLD,-.45+i*.2,.24,.5,body).rotation.x=Math.PI;
+ const legs=[[.5,.24],[.5,-.24],[-.5,.24],[-.5,-.24]].map(([x,z])=>{const hip=J(body,x,-.15,z);M(B(.14,.6,.14),'#3b3a78',0,-.3,0,hip);M(ball(.11),GOLD,0,-.6,0,hip);const knee=J(hip,0,-.6);M(B(.09,.52,.09),'#8a7ad0',0,-.27,0,knee);M(B(.24,.09,.18),GOLD,.04,-.54,0,knee);return{hip,knee}});
+ const neck=J(body,.68,.1);for(let i=0;i<4;i++)M(ball(.17-i*.015),i%2?GOLD:'#3b3a78',0,.15+i*.23,0,neck);
+ const head=J(neck,0,1);M(B(.5,.24,.24),'#3b3a78',.16,0,0,head);for(const z of[-.13,.13]){M(ball(.05),'#7ff',.2,.06,z,head,'#2aa');M(new THREE.ConeGeometry(.07,.26,6),GOLD,-.02,.2,z*.7,head)}
+ M(ring(.36,.04),GOLD,-.1,.78,0,body);const water=M(ball(.3),'#35e0e8',-.1,.78,0,body,'#0a6a70');
+ return{root,body,legs,neck,head,water,phase:0,x:null,yaw:0,sit:1}}
+const roll=()=>[0,1,2].map(()=>1+Math.random()*4|0);
+function make(v,S){S.k={s:0,x:4,face:1,st:'idle',held:false,water:100,d:[0,0,0],code:roll(),w:0,b:0,fail:0};v.x=37;v.cam=camel();
+ v.rope=Array.from({length:14},(_,i)=>M(B(1,.09,.09),i%2?GOLD:'#b8323a',0,0));
+ const pad=(x,c)=>M(new THREE.CylinderGeometry(.55,.65,.14,6),c,x,floor(x)+.06);
+ v.lockA=[7.5,9.5,11.5].map(x=>[pad(x,'#3a8ad0'),sign(x,floor(x)+2.3,-1.6)]);v.bellA=pad(13.2,GOLD);
+ v.lockB=[32.8,34.2,35.6].map(x=>[pad(x,'#d06a3a'),sign(x,floor(x)+2.3,-1.6)]);v.bellB=pad(36.6,GOLD);
+ v.keyA=[0,1,2].map(i=>sign(9+i,floor(10)+3.7,-1.6));v.keyB=[0,1,2].map(i=>sign(33+i,floor(34)+3.7,-1.6));
+ v.gates=[15,32].map(x=>{const g=J(world,x,floor(x),-1.5);M(B(.5,2.6,1.4),INK,0,1.3,0,g);M(ring(.45,.1),GOLD,0,1.7,.75,g);M(ball(.22),'#ff8a2a',0,1.7,.75,g,'#a40');return g});
+ v.devils=[17.5,20,22.5].map(x=>{const g=J(world,x,floor(x),-1.4);for(let i=0;i<6;i++)M(ring(.15+i*.13,.05),'#e8c890',0,.2+i*.35,0,g).rotation.x=Math.PI/2;return g});
+ v.flag=M(new THREE.OctahedronGeometry(.45),'#f33',19,floor(19)+3.6,-1,world,'#800');
+ v.winch=pad(22.6,'#8a5ad0');v.ribs=Array.from({length:12},(_,i)=>M(B(.4,.16,1.3),i%2?'#efe2c4':'#c9b490',24.25+i*.5,floor(24.25+i*.5),Z));
+ M(B(.12,2,.12),INK,27,floor(27)+2.8,-1.8);v.zone=M(B(.4,.6,.1),'#3e6',27,floor(27)+2.94,-1.75,world,'#062');v.needle=M(B(.7,.1,.1),'#fff',27,0,-1.6,world,'#666');
+ M(B(4.2,.08,2),'#5a2a80',35,floor(35)+.05,-.5);return v}
+function spill(c,n){c.water-=n;if(c.water>0)return;c.water=100;c.fail++;c.code=roll();c.d=[0,0,0];c.b=0;c.w=0;if(c.s===2)c.x=15.6;if(c.s===3)c.x=23;c.held=false;sfx('fall')}
 function run(S,v,who,press,dt){const c=S.k,[g,o]=who;if(gone&&!solo)return false;
- const gp=press[0],op=press[1],gap=g.x-c.x,on=x=>near(o,x);
- c.beam=Math.max(0,Math.min(1,c.beam+(on(13.5)?dt:-dt*.8)));
- c.gate=Math.max(0,Math.min(1,c.gate+(on(17)?dt*.7:-dt*.7)));
- c.b=Math.max(0,Math.min(1,c.b+(on(22.5)?dt*.4:-dt*.25)));
- c.st='idle';
- if(c.s===0){if(gp&&near(g,0,1.2)){c.s=1;sfx('coin')}return false}
- if(c.s===1){if(gp&&Math.abs(gap)<1.8){c.s=2;c.held=true;sfx('button')}return false}
- if(c.s===6){c.st='kneel';
-  if(gp&&!c.hand&&c.n<3&&Math.abs(gap)<2){c.hand=true;sfx('coin')}
-  if(op&&c.hand&&on(35.5)){c.hand=false;c.n++;sfx('button')}
-  return c.n===3&&who.every(p=>p.x>32.5)}
- if(!c.held){if(gp&&Math.abs(gap)<1.8)c.held=true;return false}
+ const gap=g.x-c.x;c.st='idle';c.b=Math.max(0,Math.min(1,c.b+(near(o,22.6)?dt*.4:-dt*.25)-(c.s===3&&c.x>24?dt*.1:0)));
+ const next=()=>{c.s++;sfx('button')};
+ if(c.s===1||c.s===4){const A=c.s===1,i=A?0:1,pads=A?v.lockA:v.lockB,bell=A?v.bellA:v.bellB,p=who[A?1:0];
+  if(press[A?1:0]){const k=pads.findIndex(q=>near(p,q[0].position.x,.6));
+   if(k>=0){c.d[k]=(c.d[k]+1)%5;if(!A)c.d[(k+1)%3]=(c.d[(k+1)%3]+1)%5;sfx('coin')}
+   else if(near(p,bell.position.x)){if(c.d.every((n,j)=>n===c.code[j])){next();c.code=roll();c.d=[0,0,0]}else{sfx('fall');spill(c,25)}}}
+  return false}
+ if(!c.held){if(press[0]&&Math.abs(gap)<1.8){c.held=true;if(!c.s)next();else sfx('coin')}return false}
  if(Math.abs(gap)>8){c.held=false;return false}
- if(c.s===2&&!c.seen&&c.x>10.5){c.seen=true;c.tug=3}
- if(c.tug>0){c.st='graze';if(gp&&Math.abs(gap)>1.5&&Math.abs(gap)<5.5){c.tug--;sfx('button')}return false}
- let dir=0,sp=1.4;
- if(Math.abs(gap)>5.5){c.st='pull';dir=-Math.sign(gap);sp=.5}
- else if(Math.abs(gap)>4){c.st='brace'}
- else if(Math.abs(gap)>1.6){c.st='walk';dir=Math.sign(gap);c.face=dir}
- let nx=Math.max(3,Math.min(34,c.x+dir*sp*dt));
- const stop=(a,b,ok)=>{if(!ok&&nx>a&&c.x<b){nx=c.x<=a+.05?Math.min(nx,a):c.x;c.st='react'}};
- stop(14,16,c.beam>.9);stop(18.8,21.2,c.gate>.95);
- const level=c.b>.4&&c.b<.75;
- if(c.x>24&&c.x<30&&c.b<.1){nx=c.x-dt*1.2;c.st='walk';c.face=-1}else stop(24,30,level);
- c.x=nx;
- if(c.s===2&&c.x>16.2)c.s=3;if(c.s===3&&c.x>21.5)c.s=4;if(c.s===4&&c.x>30.5)c.s=5;if(c.s===5&&c.x>33.9){c.s=6;c.held=false}
- return false}
+ let dir=0;if(Math.abs(gap)>5.5){c.st='pull';dir=-Math.sign(gap)*.4}else if(Math.abs(gap)>4)c.st='brace';else if(Math.abs(gap)>1.6){c.st='walk';dir=c.face=Math.sign(gap)}
+ const max=c.s<2?13.9:c.s<5?31:34.8;let nx=Math.max(3,Math.min(max,c.x+dir*dt*1.4));
+ if(c.s===3&&c.x>24&&c.x<30&&c.b<.1)nx=c.x;
+ const moving=Math.abs(nx-c.x)>.001;c.x=nx;
+ if(c.s===2){c.w=(c.w+dt)%6;if(c.w>4.7&&moving)spill(c,30*dt);if(c.x>23){next();c.b=0}}
+ else if(c.s===3){if(moving&&c.x>24&&c.x<30&&(c.b<.42||c.b>.72))spill(c,16*dt);if(c.x>30.9){next();c.held=false;c.water=Math.min(100,c.water+20)}}
+ return c.s===5&&c.x>34.4&&who.every(p=>p.x>32.9)}
 let told='';
-function draw(S,v,who,dt,t,done){const c=S.k,k=v.cam,[g]=who;
- const want=done?34:c.x;if(k.x===null)k.x=want;const old=k.x;k.x+=(want-k.x)*Math.min(1,dt*10);
- const moved=Math.abs(k.x-old),walking=moved>dt*.15,st=done?'kneel':c.st;k.phase+=moved*4.2;
- const ease=(a,b,r=6)=>a+(b-a)*Math.min(1,dt*r);
- k.sit=ease(k.sit,c.s<2&&!done||st==='kneel'?1:0,2.5);k.yaw=ease(k.yaw,c.face>0?0:Math.PI,4);
- k.root.position.set(k.x,floor(k.x)+(c.x>24&&c.x<30?(c.b-.55)*.8:0),Z);k.root.rotation.y=k.yaw;
- k.body.position.y=1.3-k.sit*.75+(walking?Math.abs(Math.cos(k.phase))*.05:0);
- k.body.rotation.z=ease(k.body.rotation.z,st==='pull'||st==='brace'?.13:0);
- k.legs.forEach((l,i)=>{const s=walking?Math.sin(k.phase+(i===0||i===3?0:Math.PI)):0;
-  l.hip.rotation.z=ease(l.hip.rotation.z,k.sit>.5?1.35:s*.4,12);l.knee.rotation.z=ease(l.knee.rotation.z,k.sit>.5?-2.6:-Math.max(0,s)*.6,12)});
- k.neck.rotation.z=ease(k.neck.rotation.z,st==='graze'?-2.2:st==='pull'?.25:-.6+Math.sin(t*1.4)*.05,4);
- k.head.rotation.y=st==='react'?Math.sin(t*9)*.6:st==='idle'?Math.sin(t*.8)*.4:0;k.head.rotation.z=-k.neck.rotation.z*.8;
- k.load.forEach((b,i)=>{b.visible=!done&&i>=c.n+(c.hand?1:0);b.rotation.x=c.x>24&&c.x<30?Math.sin(t*5+i)*(Math.abs(c.b-.55))*.8:0});
- v.stack.forEach((m,i)=>m.visible=done||i<c.n);
- v.coil.visible=c.s===0&&!done;
- const tied=c.s>1&&c.held&&!done,show=tied||c.s===1&&!done;
- const nose=k.x+(c.face>0?1.2:-1.2),ax=g.x,ay=g.y+.8,bx=c.s===1?0:nose,by=c.s===1?floor(0)+.2:k.root.position.y+k.body.position.y+.7;
- const gap=Math.abs(g.x-k.x),sag=tied?Math.max(0,1-gap/4.5):.6;
- v.rope.forEach((r,i)=>{const P2=u=>[ax+(bx-ax)*u,ay+(by-ay)*u-Math.sin(u*Math.PI)*sag],a=P2(i/12),b=P2((i+1)/12),dx=b[0]-a[0],dy=b[1]-a[1];
-  r.visible=show;r.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,-.5);r.scale.x=Math.hypot(dx,dy);r.rotation.z=Math.atan2(dy,dx);r.material.color.set(tied&&gap>4?'#e33':'#caa25a')});
- v.beam.position.y=ease(v.beam.position.y,floor(15)+.3+c.beam*2.8);
- v.gate.position.y=ease(v.gate.position.y,floor(20)+1.2+c.gate*2.5);v.wheel.rotation.z=c.gate*9;
- v.deck.position.y=ease(v.deck.position.y,floor(27)+.05+(c.b-.55)*.8);
- v.lamp.material.color.set(c.b>.4&&c.b<.75?'#3e6':'#f33');
- const key=c.s+(c.tug?'t':'')+(c.held?'':'x');
- if(playing&&!done&&key!==told&&P.x<38){told=key;toast(c.tug?'The camel stopped to graze! Guide: tug the rope 3 times (✋)':c.s>1&&c.s<6&&!c.held?'The rope slipped. Guide: ✋ by the camel':HINT[c.s])}}
+function draw(S,v,who,dt,t,done){const c=S.k,k=v.cam,sees=r=>solo||me===r,[g]=who;
+ const want=done?34.8:c.x;if(k.x===null)k.x=want;const old=k.x;k.x+=(want-k.x)*Math.min(1,dt*10);
+ const moved=Math.abs(k.x-old),walk=moved>dt*.15,st=done?'kneel':c.st,ease=(a,b,r=6)=>a+(b-a)*Math.min(1,dt*r);k.phase+=moved*4.2;
+ k.sit=ease(k.sit,c.s===0||done?1:0,2.5);k.yaw=ease(k.yaw,c.face>0?0:Math.PI,4);k.root.position.set(k.x,floor(k.x),Z);k.root.rotation.y=k.yaw;
+ k.body.position.y=1.3-k.sit*.75+(walk?Math.abs(Math.cos(k.phase))*.05:0);k.body.rotation.z=ease(k.body.rotation.z,st==='pull'||st==='brace'?.14:0);
+ k.legs.forEach((l,i)=>{const s=walk?Math.sin(k.phase+(i===0||i===3?0:Math.PI)):0;l.hip.rotation.z=ease(l.hip.rotation.z,k.sit>.5?1.35:s*.4,12);l.knee.rotation.z=ease(l.knee.rotation.z,k.sit>.5?-2.6:-Math.max(0,s)*.6,12)});
+ k.neck.rotation.z=ease(k.neck.rotation.z,st==='pull'?.3:-.55+Math.sin(t*1.4)*.05,4);k.head.rotation.z=-k.neck.rotation.z*.8;
+ k.water.scale.setScalar(.25+.75*c.water/100);
+ const tied=c.held&&!done,nose=k.x+(c.face>0?1.3:-1.3),end=k.root.position.y+k.body.position.y+.8,gap=Math.abs(g.x-k.x),sag=Math.max(0,1-gap/4.5);
+ v.rope.forEach((r,i)=>{const at=u=>[g.x+(nose-g.x)*u,g.y+.8+(end-g.y-.8)*u-Math.sin(u*Math.PI)*sag],a=at(i/14),b=at((i+1)/14),dx=b[0]-a[0],dy=b[1]-a[1];
+  r.visible=tied;r.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,-.5);r.scale.x=Math.hypot(dx,dy);r.rotation.z=Math.atan2(dy,dx);r.material.emissive.set(gap>4?'#900':'#000')});
+ [[v.lockA,v.keyA,1,0],[v.lockB,v.keyB,4,1]].forEach(([lock,key,s,seer],n)=>{const open=done||c.s>s;
+  lock.forEach(([,d],i)=>{show(d,open?-1:c.s===s?c.d[i]:0);d.rotation.y=t});key.forEach((d,i)=>show(d,c.s===s&&sees(seer)?c.code[i]:-1));
+  v.gates[n].position.y=ease(v.gates[n].position.y,floor(n?32:15)-(open?2.7:0),3)});
+ const storm=c.s===2&&!done;v.devils.forEach((d,i)=>{d.visible=storm&&c.w>4.7;d.rotation.y=t*14+i});
+ v.flag.visible=storm&&c.w>3.5&&sees(1);v.flag.rotation.y=t*6;
+ const gauge=c.s===3&&sees(0);v.needle.visible=v.zone.visible=gauge;v.needle.position.y=floor(27)+1.8+c.b*2;
+ v.ribs.forEach((r,i)=>r.position.y=floor(r.position.x)+.05+(c.s===3?Math.sin(t*2+i*.6)*.06:0));
+ const key=c.s+':'+c.fail;
+ if(playing&&!done&&key!==told&&P.x<38){const failed=told&&told.split(':')[1]!=c.fail;told=key;toast((failed?'The water ran out! Try again. ':'')+HINT[c.s])}}
 return{make,run,draw,reset(){told=''}}})();
 // Map 4 tasks. The host owns progress (S) and sends it in 'st'.
 (()=>{
