@@ -114,14 +114,12 @@ function make(){
   const n=90,pos=new Float32Array(n*3);for(let i=0;i<n;i++)pos.set([IN+rnd2(i)*W,rnd2(i+100)*6,-1.8+rnd2(i+200)*3],i*3);
   const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(pos,3));v.dust=new THREE.Points(dg,new THREE.PointsMaterial({color:'#e8c48a',size:.045,transparent:true,opacity:.55}));o.add(v.dust);
   v.lights=(LOW?[0,1]:[0,1,2,3]).map(()=>{const l=new THREE.PointLight('#ff8c30',0,12,2);o.add(l);return l});
-  // the pyramid seen from outside: its front fades away as you step through the door
+  // the pyramid seen from outside: no door, its front fades away as you walk in
   v.front=new THREE.Group();world.add(v.front);v.skin=[];
   const tri=(pts,c,z)=>{const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(...p))),map=masonry.clone();map.needsUpdate=true;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(1/7,1/7);
     const m=new THREE.MeshLambertMaterial({color:c,map,transparent:true});v.skin.push(m);add(new THREE.ShapeGeometry(sh),m,0,0,z,v.front)};
   tri([[58.4,-.3],[86,27],[99,-.3]],'#f0d4a4',1.7);tri([[99,-.3],[86,27],[114,-.3]],'#a8845c',1.69);
   tri([[84,25],[86,27],[88,25]],'#ffcf4a',1.72);
-  const hole=(w,h,x,y,c,z)=>{const m=new THREE.MeshBasicMaterial({color:c,transparent:true});v.skin.push(m);add(new THREE.PlaneGeometry(w,h),m,x,y,z,v.front)};
-  hole(2,3,61.2,1.5,'#0b0705',1.75);hole(.45,3.5,60,1.7,'#8a6a44',1.77);hole(.45,3.5,62.4,1.7,'#8a6a44',1.77);hole(3.2,.5,61.2,3.45,'#c49a62',1.78);
   plats.push({a:LEDGE[0],b:LEDGE[1],top:H,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
   coins=coins.filter(c=>c.position.x<IN-3||c.position.x>OUT||(world.remove(c),false));
   v.shown='';v.bx=BLOCK;v.peek=0;v.side=[0,0];return v}
@@ -147,7 +145,9 @@ function run(dt){const who=byKid();
 
 // ---------- what each phone shows ----------
 function draw(v,dt,t){const who=byKid();
-  fade+=((P.x>59.2?0:1)-fade)*Math.min(1,dt*3);v.o.visible=P.x>58.6||fade<.5;
+  // one view for both phones: it opens as soon as the child further ahead reaches the slope
+  const ahead=gone?P.x:Math.max(P.x,F.x);
+  fade+=((ahead>57.6?0:1)-fade)*Math.min(1,dt*3);v.o.visible=ahead>58.6||fade<.5;
   v.front.visible=fade>.02;v.skin.forEach(m=>m.opacity=fade);
   const moved=Math.abs(S.bx-v.bx)>.001&&!S.done;v.bx+=(S.bx-v.bx)*Math.min(1,dt*14);
   v.block.position.set(v.bx,v.block.position.y+((S.done?-2.1:0)-v.block.position.y)*Math.min(1,dt*3),0);
