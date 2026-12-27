@@ -9,4 +9,4 @@ function die(){deaths++;send({t:'die',level,d:deaths,cp:cpi});sfx('fall');restar
 function reached(i){cpi=i;light();hud();toast('⚑ Checkpoint saved');sfx('button')}
 function hud(){const L=LEVELS[level];$('hud').textContent=`Level ${level+1} · ⚑ ${cpi}/${L.checks.length-1} · 💀 ${deaths} · 🪙 ${S?S.coins:0}`}
 function toast(){}   // pop-up messages are switched off
-function flash(){const e=$('flash');e.style.transition='none';e.style.opacity=1;e.offsetHeight;e.style.transition='opacity .8s .2s';e.style.opacity=0}
+function flash(){}   // death screen is switched off
