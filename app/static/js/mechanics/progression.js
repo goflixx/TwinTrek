@@ -8,5 +8,5 @@ const light=()=>flags.forEach((f,i)=>{f.cloth.material.color.set(i<=cpi?'#f2a93b
 function die(){deaths++;send({t:'die',level,d:deaths,cp:cpi});sfx('fall');restart()}
 function reached(i){cpi=i;light();hud();toast('⚑ Checkpoint saved');sfx('button')}
 function hud(){const L=LEVELS[level];$('hud').textContent=`Level ${level+1} · ⚑ ${cpi}/${L.checks.length-1} · 💀 ${deaths} · 🪙 ${S?S.coins:0}`}
-function toast(text){const e=$('toast');e.textContent=text;e.style.opacity=text?1:0;clearTimeout(toast.t);if(text)toast.t=setTimeout(()=>e.style.opacity=0,4200)}
-function flash(){const e=$('flash');e.style.transition='none';e.style.opacity=1;e.offsetHeight;e.style.transition='opacity .8s .2s';e.style.opacity=0}
+function toast(){}   // pop-up messages are switched off
+function flash(){}   // death screen is switched off
