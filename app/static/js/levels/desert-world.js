@@ -2,7 +2,7 @@
 (()=>{
 // ---------- walking route: dunes, oasis, canyon, underground ruins, storm valley, temple ----------
 const L=course('The Lost Desert Kingdom','desert',k=>{
-  k.ground(14,0);k.wave(10,.9);k.ground(8);k.wave(12,1.3);k.ground(8);k.wave(9,.8);k.ground(5);
+  k.ground(14,0);k.wave(10,.9);k.ground(8);k.wave(12,1.3);k.ground(8);k.ground(14);   // flat walk up to the pyramid
   k.ground(52,0);k.check(49);
   k.ground(14);k.check(11);k.wave(9,.7);k.ground(10);k.wave(9,.7);k.ground(12);
   k.ground(8);k.check(5);for(const h of[-.6,-1.2,-1.8])k.ground(3,h);k.ground(30,-2.4);for(const h of[-1.8,-1.2,-.6])k.ground(3,h);k.ground(6,0);
@@ -176,7 +176,7 @@ function oasis(){
   // low greenery between the path and the camera
   for(let x=64,i=0;x<108;x+=.8,i++){const z=2.5+hash(i+61)*1.6;for(let n=0;n<4;n++)K(n%2?'#6f9a34':'#8cae44',.03,.3,x+n*.07,ground(x,z)+.13,z,{rz:(n-1.5)*.3});if(i%6===0)flower(x+.3,ground(x+.3,z),z,['#ffffff','#ff7aa8'][i%12?0:1])}
   // palms, tropical plants and reeds
-  [[63,-4,4.2,.8],[66,-7,5,-.5],[69,-12,4.4,.6],[73,-15.5,5.4,-.7],[84,-15,4.6,.5],[90,-16,5.6,-.4],[94,-14.6,4,.8],[104,-12,4.8,-.6],[107,-5,4,.7],[108.5,-9,3.4,-.5],[75,4.6,2.9,.7]].forEach(a=>{if(a[1]<0)palm(...a)});
+  [[63,-4,4.2,.8],[66,-7,5,-.5],[69,-12,4.4,.6],[73,-15.5,5.4,-.7],[84,-15,4.6,.5],[90,-16,5.6,-.4],[94,-14.6,4,.8],[104,-12,4.8,-.6],[107,-5,4,.7],[108.5,-9,3.4,-.5],[75,4.6,2.9,.7]].forEach(a=>{if(a[1]<-7.5)palm(...a)});   // nearer palms would poke into the pyramid
   for(let x=64,i=0;x<108;x+=1.7,i++){const z=i%2?-2.9-hash(i)*.4:-14.4-hash(i);
     for(let n=0;n<7;n++){const a=n*.9+i;K(n%2?'#3f8a34':'#5aa63e',.09,.7,x+Math.cos(a)*.18,ground(x,z)+.25,z+Math.sin(a)*.12,{rz:-Math.cos(a)*.95,rx:Math.sin(a)*.8})}
     if(i%3===0)flower(x+.4,ground(x+.4,z),z+.2,['#ff5c8a','#ffd23a','#ffffff'][i%9/3|0])}
