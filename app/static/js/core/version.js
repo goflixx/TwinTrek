@@ -8,3 +8,5 @@ document.getElementById('up-now').onclick=()=>location.reload();
 document.getElementById('up-later').onclick=()=>{later=latest;document.getElementById('update').hidden=true};
 checkUpdate();setInterval(checkUpdate,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+// developer mode: loaded after the game files above
+const devScript=document.createElement('script');devScript.src='/static/js/mechanics/devmode.js'+(have?'?v='+have:'');document.body.append(devScript);
