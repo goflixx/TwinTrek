@@ -545,7 +545,6 @@ function draw(){
   B(plaster,w,4.6,.3,mx,FLOOR+2.3,-2.55);B('#a9512f',w+.4,.3,4.7,mx,top+.1,-.5);
   for(let x=WALL+5;x<END;x+=7){B('#23282b',.04,1,.04,x,top-.5,-2.1);B(mat('#ffd98a',null,'#a06a10'),.34,.26,.34,x,top-1.1,-2.1);
     B('#f3e6cc',2.2,1.8,.06,x+2.5,FLOOR+2.4,-2.38);B('#8fc4e8',2,1.6,.08,x+2.5,FLOOR+2.4,-2.36)}
-  for(const d of[3,9,10.1])B(wood,1,1,.8,WALL+d,FLOOR+.5,-1.9);
   // side wall with the window
   const wx=WALL+.18,head=FLOOR+2.5;
   B(brick,.36,4.6,1.55,wx,FLOOR+2.3,-1.95);B(brick,.36,4.6,.35,wx,FLOOR+2.3,1.52);B(brick,.36,top-head,2.55,wx,(top+head)/2,.09);
@@ -608,25 +607,41 @@ const inDuct=p=>p.y>DY-.2&&p.x>DA-.6&&p.x<DB;
 const look=i=>{const k=(shared()/1000+i*2.3)%(6.6+i*.25);return k<3.9+i*.25?0:k<4.7+i*.25?1:2};
 const burning=i=>(shared()/1000+i*1.1)%3.2<1.3;
 const mesh=(g,c,w,h,d,x,y,z,o)=>{const m=new THREE.Mesh(box(w,h,d),new THREE.MeshLambertMaterial({color:c,transparent:!!o,opacity:o||1}));m.position.set(x,y,z);g.add(m);return m};
+const tex=(w,h,fn)=>{const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'));return new THREE.CanvasTexture(c)};
+const brickImg=tex(128,128,g=>{g.fillStyle='#b9a593';g.fillRect(0,0,128,128);for(let r=0;r<6;r++)for(let c=-1;c<3;c++){g.fillStyle=['#8e4431','#a3513a','#7a3a2c','#96503c'][(r*3+c+5)%4];g.fillRect(c*64+(r%2)*32+2,r*21.33+2,60,18)}
+  for(let i=0;i<500;i++){g.fillStyle=`rgba(0,0,0,${hash(i)*.3})`;g.fillRect(hash(i+1)*128,hash(i+2)*128,2,2)}});
+function brickAt(g,w,h,d,x,y,z,o){const t=brickImg.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(w/1.1,h/1.1);
+  const m=new THREE.Mesh(box(w,h,d),new THREE.MeshLambertMaterial({map:t,transparent:!!o,opacity:o||1}));m.position.set(x,y,z);g.add(m);return m}
+const flame=tex(64,64,g=>{const q=g.createRadialGradient(32,42,0,32,36,28);q.addColorStop(0,'rgba(255,245,190,1)');q.addColorStop(.35,'rgba(255,160,30,.9)');q.addColorStop(1,'rgba(200,30,0,0)');g.fillStyle=q;g.beginPath();g.moveTo(32,0);g.bezierCurveTo(62,32,62,64,32,64);g.bezierCurveTo(2,64,2,32,32,0);g.fill()});
+const puff=(g,add)=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:flame,transparent:true,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending,color:add?'#ffffff':'#222222'}));g.add(m);return m};
+function fireAt(g,x,y,n){const f=new THREE.Group();f.position.set(x,y,0);g.add(f);f.userData.p=Array.from({length:n},(_,i)=>puff(f,i>2));return f}
+const burn=(f,t,size)=>f.userData.p.forEach((m,i,a)=>{const k=(t*(i<3?.6:1.7)+i/a.length)%1,w=size*(i<3?.6+k:1-k*.8);
+  m.position.set((hash(i*5)-.5)*.6*(1-k*.5)+Math.sin(t*9+i)*.05,i<3?.6+k*.7:.15+k*.85,(hash(i*9)-.5)*.5);m.scale.set(w*.6,w,1);m.material.opacity=i<3?.35*(1-k):1-k});
+let tvImg,tvTex,tvAt=0;
 function hall(){const g=new THREE.Group();world.add(g);V={g,who:[],fire:[]};
-  // open door, climbing steps, and the walls that close the hall floor
-  for(const d of[-.6,.6])mesh(g,'#f3e6cc',.14,2.4,.14,106+d,F0+1.2,-2.3);mesh(g,'#f3e6cc',1.34,.14,.14,106,F0+2.4,-2.3);
-  mesh(g,'#a9713f',2,.14,1.4,108.2,F0+1.13,0);mesh(g,'#a9713f',1.6,.14,1.4,110.2,DY-.07,0);
-  for(const x of[DA,DB])mesh(g,'#7a3f30',.3,2.3,2,x,F0+1.15,-.2);
-  // the chimney: floor, back, roof, and front plates between the openings
-  const n=DB-DA,c=(DA+DB)/2;mesh(g,'#4a4f57',n,.14,1.6,c,DY-.07,-.1);mesh(g,'#2b2f36',n,1.4,.08,c,DY+.7,-.9);mesh(g,'#4a4f57',n,.1,1.6,c,DY+1.45,-.1);
-  let from=DA;for(const[a,b]of[...OPEN,[DB,DB]]){if(a>from)mesh(g,'#8a4b3a',a-from,1.4,.06,(from+a)/2,DY+.7,.75,.55);if(b>a)for(const x of[a,b])mesh(g,'#f2c230',.09,1.4,.12,x,DY+.7,.75);from=b}
-  V.tv=mesh(g,'#8fc4ff',.12,1,1.6,112.4,F0+1.2,-1.4);mesh(g,'#23282b',.5,.6,1.8,112.2,F0+.3,-1.4);
-  OPEN.forEach(([a,b],i)=>{const x=(a+b)/2,h=new THREE.Group(),shirt=['#d9483b','#2f6fd0','#1f9a7b','#8e44ad'][i];
-    mesh(g,'#5a3a50',1.3,.45,1,x+.2,F0+.25,-1.4);mesh(g,'#5a3a50',.25,1,1,x+.75,F0+.8,-1.4);
-    mesh(g,shirt,.4,.8,.55,x+.25,F0+.9,-1.4);mesh(g,'#2b303a',.7,.22,.55,x-.1,F0+.55,-1.4);
-    h.position.set(x+.2,F0+1.55,-1.4);mesh(h,'#c98e68',.45,.45,.45,0,0,0);mesh(h,'#1d130d',.5,.14,.5,0,.27,0);for(const z of[-.12,.12])mesh(h,'#101010',.04,.07,.07,-.24,.04,z);g.add(h);
-    V.who.push({h})});
-  for(const x of FIRE){const f=new THREE.Group();g.add(f);for(let k=0;k<5;k++)mesh(f,k%2?'#ffd23a':'#ff5a1a',.16,.5+(k%3)*.3,.16,x-.36+k*.18,DY+.3+(k%3)*.15,0).material.emissive.set('#a03000');
-    mesh(g,'#15171b',.9,.05,1,x,DY+.01,0);V.fire.push(f)}}
+  // fireplace and brick stairs lead up into the chimney
+  brickAt(g,2.2,4.3,.5,106,F0+2.15,-2.15);mesh(g,'#140d0a',1.2,1,.06,106,F0+.5,-1.88);mesh(g,'#cfc3b0',2.5,.16,.7,106,F0+1.2,-1.95);
+  V.hearth=fireAt(g,106,F0,9);V.hearth.position.z=-1.75;
+  for(const[a,b,top]of[[107.4,110,F0+1.2],[110,111,DY]]){brickAt(g,b-a,top-F0,1.4,(a+b)/2,(top+F0)/2,0);mesh(g,'#a8a199',b-a+.08,.09,1.5,(a+b)/2,top-.04,0)}
+  brickAt(g,.3,2.3,2,DB,F0+1.15,-.2);
+  // the chimney: stone floor, sooty brick back, brick front between the openings
+  const n=DB-DA,c=(DA+DB)/2;mesh(g,'#57504a',n,.14,1.6,c,DY-.07,-.1);brickAt(g,n,1.4,.1,c,DY+.7,-.9).material.color.set('#6a5a52');brickAt(g,n,.22,1.75,c,DY+1.5,-.1);
+  let from=DA;for(const[a,b]of[...OPEN,[DB,DB]]){if(a>from)brickAt(g,a-from,1.4,.12,(from+a)/2,DY+.7,.75,.6);if(b>a)for(const x of[a,b])mesh(g,'#b8b0a4',.18,1.4,.2,x,DY+.7,.75);from=b}
+  // television on a wooden stand, turned a little so the picture shows
+  tvImg=document.createElement('canvas');tvImg.width=128;tvImg.height=80;tvTex=new THREE.CanvasTexture(tvImg);
+  const tv=new THREE.Group();tv.position.set(112.4,F0,-1.5);tv.rotation.y=.95;g.add(tv);
+  mesh(tv,'#6b4326',2,.5,.55,0,.25,0);mesh(tv,'#111316',.5,.04,.3,0,.52,0);mesh(tv,'#111316',.1,.22,.08,0,.62,0);mesh(tv,'#0c0d0f',1.8,1.08,.09,0,1.25,0);
+  const sc=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.98),new THREE.MeshBasicMaterial({map:tvTex}));sc.position.set(0,1.25,.051);tv.add(sc);
+  OPEN.forEach(([a,b],i)=>{const x=(a+b)/2,cloth=['#7d4a5c','#3f5f73','#5d6b45','#8a5a3a'][i];
+    mesh(g,cloth,1.3,.4,1.1,x+.2,F0+.28,-.35);mesh(g,cloth,.28,1.05,1.1,x+.8,F0+.85,-.35);for(const z of[-.92,.22])mesh(g,cloth,1.2,.34,.18,x+.15,F0+.6,z);
+    const k=TwinTrekCharacter.createKid(i%2===1,{shirt:['#d9483b','#2f6fd0','#1f9a7b','#8e44ad'][i],pants:'#2b303a'},g);
+    k.position.set(x+.25,F0-.13,-.35);k.rotation.y=-1.5708;k.scale.setScalar(.92);
+    const[l,r,al,ar]=k.limbs;for(const q of[l,r]){q.rotation.x=-1.55;q.joint.rotation.x=1.5}for(const q of[al,ar]){q.rotation.x=-.55;q.joint.rotation.x=-.9}
+    V.who.push({k})});
+  for(const x of FIRE){mesh(g,'#15171b',.9,.05,1,x,DY+.01,0);const q=fireAt(g,x,DY,14);q.position.z=.6;V.fire.push(q)}}
 
 const hBuild=build;build=function(n){hBuild(n);V=null;if(n!==2)return;
-  for(const[a,b,top]of[[107.4,109,F0+1.2],[110,DB,DY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'k',solid:true,m:new THREE.Group()});
+  for(const[a,b,top]of[[107.4,110,F0+1.2],[110,DB,DY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'g',solid:true,m:new THREE.Group()});
   hall()};
 const L=LEVELS[2];L.checks.push({x:129.6,y:DY});
 
@@ -639,15 +654,18 @@ const hStep=step;step=function(dt,t){
   if(inDuct(P)&&(OPEN.some(([a,b],i)=>P.x>a+.15&&P.x<b-.15&&look(i)===2)||FIRE.some((x,i)=>burning(i)&&Math.abs(P.x-x)<.55)))die()};
 
 const hMove=moveWorld;moveWorld=function(dt,t){hMove(dt,t);if(level!==2||!V)return;
-  V.tv.material.emissive.set(Math.sin(t*9)+Math.sin(t*23)>0?'#3a6ab0':'#20406a');
-  V.who.forEach((w,i)=>{const s=look(i);w.h.rotation.z+=((s===2?-1.1:s?-.45:0)-w.h.rotation.z)*Math.min(1,dt*9);
-  });
-  V.fire.forEach((f,i)=>{f.visible=burning(i);f.scale.y=.8+Math.sin(t*30+i)*.2;f.position.y=DY*(1-f.scale.y)})};
+  const now=performance.now(),T=now/1000;
+  if(now-tvAt>120){tvAt=now;const x=tvImg.getContext('2d'),news=(T/7|0)%2;x.fillStyle=news?'#1d3f7a':'#7fc4f0';x.fillRect(0,0,128,80);
+    if(news){x.fillStyle='#e8b491';x.beginPath();x.arc(64,30+Math.sin(T*5),12,0,7);x.fill();x.fillStyle='#222';x.fillRect(46,42,36,26);x.fillStyle='#c4121f';x.fillRect(0,66,128,14);x.fillStyle='#fff';for(let i=0;i<6;i++)x.fillRect((i*30-T*30%30),71,20,4)}
+    else{x.fillStyle='#3f9a4a';x.fillRect(0,52,128,28);x.fillStyle='#fff';x.beginPath();x.arc(20+T*25%100,56-Math.abs(Math.sin(T*4))*30,5,0,7);x.fill();x.fillStyle='#d9483b';x.fillRect(30+Math.sin(T)*20,40,8,20)}tvTex.needsUpdate=true}
+  V.who.forEach((w,i)=>{const s=look(i),h=w.k.head,e=Math.min(1,dt*9);h.rotation.x+=((s===2?-1:s?-.45:0)-h.rotation.x)*e;w.k.body.rotation.x+=((s===2?-.22:0)-w.k.body.rotation.x)*e});
+  burn(V.hearth,T,.5);V.fire.forEach((f,i)=>{f.visible=burning(i);burn(f,T+i,.85)})};
 
 // hands and knees inside the chimney
-const hDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V)kids.forEach((k,i)=>{const p=i===me?P:F;if(!inDuct(p)||p.x<DA)return;
-    const q=p.x*6,[l,r,a,b]=k.limbs;k.body.rotation.set(1.35,0,0);k.body.position.set(0,.18,-.72);
-    [[a,1],[b,-1],[l,-1],[r,1]].forEach(([g,d],n)=>{g.rotation.set(-1.35+d*Math.sin(q)*.35,0,0);g.joint.rotation.x=n<2?-.1:1.5})});
+const hDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V)kids.forEach((k,i)=>{const p=i===me?P:F;if(!inDuct(p)||p.x<DA){if(k.userData.crawl){k.head.rotation.x=0;k.userData.crawl=false}return}
+    const q=p.x*7,[l,r,a,b]=k.limbs;k.body.rotation.set(1.3,0,Math.sin(q)*.07);k.body.position.set(0,.18+Math.abs(Math.cos(q))*.04,-.72);
+    [[a,1],[b,-1]].forEach(([g,d])=>{g.rotation.set(-1.3+d*Math.sin(q)*.45,0,0);g.joint.rotation.x=-.1-Math.max(0,d*Math.cos(q))*.7});
+    [[l,-1],[r,1]].forEach(([g,d])=>{g.rotation.set(-1.3+d*Math.sin(q)*.4,0,0);g.joint.rotation.x=1.45+Math.max(0,d*Math.cos(q))*.5});k.head.rotation.x=-1.05;k.userData.crawl=true});
   hDraw(sc,cam)};
 })();
 
