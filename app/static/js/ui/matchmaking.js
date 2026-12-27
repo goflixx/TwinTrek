@@ -67,12 +67,14 @@ const notice=say;
 say=function(text){unjoin();notice(text)};   // errors and "friend left" must not stay hidden behind it
 })();
 
-// Messages button and match region picker (same code on the web and in the Android app)
-const REGIONS={'':'Auto',in:'India',as:'Asia',me:'Middle East',eu:'Europe',na:'North America',sa:'South America',af:'Africa',oc:'Oceania'};
+// Messages button on the maps page
+$('msgBtn').onclick=()=>openMessages();
+
+// Match region: the six Koyeb locations, plus Auto
+const REGIONS={'':'Auto',fra:'Frankfurt',par:'Paris',sfo:'San Francisco',sin:'Singapore',tyo:'Tokyo',was:'Washington, D.C.'};
 let matchRegion='';
 try{const v=localStorage.getItem('tt-region');if(v in REGIONS)matchRegion=v}catch{}
 (()=>{
-$('msgBtn').onclick=()=>openMessages();
 const dlg=$('regionDlg');
 const label=()=>$('region').textContent='Region: '+REGIONS[matchRegion];
 const draw=()=>$('regionList').replaceChildren(...Object.entries(REGIONS).map(([id,name])=>{
