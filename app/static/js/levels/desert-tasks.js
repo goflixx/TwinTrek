@@ -3,12 +3,15 @@
 // The host owns progress (S) and sends it in 'st'. The old desert tasks are in git history.
 (()=>{
 const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
-const IN=60,OUT=112,GATE=70,PLATE=[66.5,73.5],LEDGE=[81,87],H=2.6,TORCH=90,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,TWIN=[103.8,108],SEAL=109.6;
+const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
-let S,press=[0,0],sent=0,R=null;
+let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1;
 const shuffled=()=>{const a=[0,1,2,3];for(let i=3;i;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const fresh=()=>({g:0,rope:false,code:shuffled(),n:0,lock:false,t:[0,0],open:false});
+const fresh=()=>({bx:BLOCK,done:false,moving:false,rope:false,holder:-1,code:shuffled(),n:0,lock:false,pull:0,last:-1,open:false});
 const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
+// the two characters by their own number, which stays the same when a solo player switches
+const byKid=()=>me?[F,P]:[P,F];
+window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<1.15)||(y<H-.3&&x>LEDGE[0]-.3&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
 
 // ---------- painted stone and signs, made in code ----------
 const rnd2=i=>{const v=Math.sin(i*127.1)*43758.5453;return v-Math.floor(v)};
@@ -28,125 +31,182 @@ function sign(g,k,x,y,r){g.lineWidth=r*.16;g.lineCap='round';g.beginPath();
   g.stroke()}
 const art2=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),t=new THREE.CanvasTexture(c);draw(g);return{c,g,t,draw:f=>{g.clearRect(0,0,w,h);f(g);t.needsUpdate=true}}};
 
+// ---------- real fire: soft flames that rise and die, with smoke and a glow on the wall ----------
+const blob=(stops)=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),q=g.createRadialGradient(32,32,0,32,32,32);
+  stops.forEach(([at,col])=>q.addColorStop(at,col));g.fillStyle=q;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)};
+const FLAME=blob([[0,'rgba(255,240,200,1)'],[.3,'rgba(255,170,50,.85)'],[.65,'rgba(220,70,10,.35)'],[1,'rgba(120,20,0,0)']]);
+const HALO=blob([[0,'rgba(255,150,50,.42)'],[1,'rgba(255,100,20,0)']]),SMOKE=blob([[0,'rgba(40,34,30,.35)'],[1,'rgba(40,34,30,0)']]);
+function fire(par,x,y,z,size=1){const g=new THREE.Group();g.position.set(x,y,z);par.add(g);
+  const make=(map,add)=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,blending:add?THREE.AdditiveBlending:THREE.NormalBlending}));g.add(m);return m};
+  const halo=make(HALO,true),tongues=Array.from({length:LOW?7:12},()=>make(FLAME,true)),smoke=Array.from({length:LOW?2:4},()=>make(SMOKE,false));
+  g.burn=t=>{halo.scale.setScalar(size*(3.2+Math.sin(t*11+x)*.22));
+    tongues.forEach((f,i)=>{const k=(t*(1.5+(i%3)*.25)+i/tongues.length+x)%1,w=(1-k)*.36+.07;
+      f.position.set(Math.sin(t*7+i*2.1)*.09*k*size+(i%3-1)*.05*(1-k)*size,k*.75*size,(i%2)*.02);f.scale.set(w*size,w*1.7*size,1);f.material.opacity=Math.min(1,k*8)*(1-k)});
+    smoke.forEach((m,i)=>{const k=(t*.45+i/smoke.length)%1;m.position.set(Math.sin(t+i*3)*.25*k,(.7+k*1.6)*size,-.05);m.scale.setScalar((.25+k*.8)*size);m.material.opacity=(1-k)*.8})};
+  return g}
+
 function make(){
   const o=new THREE.Group();world.add(o);
-  const L=(c,map)=>new THREE.MeshLambertMaterial({color:c,map:map||null});
+  const L=(c,map,bump)=>new THREE.MeshPhongMaterial({color:c,map:map||null,bumpMap:bump?map:null,bumpScale:.09,shininess:6,specular:'#1a1208'});
   const add=(geo,m,x,y,z=0,par=o)=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);q.receiveShadow=true;par.add(q);return q};
-  const B=(w,h,d,x,y,z,c='#ffffff',tex=true,par)=>add(new THREE.BoxGeometry(w,h,d),L(c,tex?tiled(Math.max(w,d),Math.max(h,d)):null),x,y,z,par);
-  const C=(a,b,h,x,y,z,c,par)=>add(new THREE.CylinderGeometry(a,b,h,12),L(c),x,y,z,par);
-  const flat=(w,h,tex,x,y,z,glow)=>add(new THREE.PlaneGeometry(w,h),new (glow?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({map:tex,transparent:true}),x,y,z);
+  const B=(w,h,d,x,y,z,c='#ffffff',tex=true,par)=>add(new THREE.BoxGeometry(w,h,d),L(c,tex?tiled(Math.max(w,d),Math.max(h,d)):null,tex),x,y,z,par);
+  const C=(a,b,h,x,y,z,c,par)=>add(new THREE.CylinderGeometry(a,b,h,14),L(c),x,y,z,par);
+  const rock=(r,x,y,z,c,par)=>{const m=add(new THREE.DodecahedronGeometry(r),L(c,tiled(2,2),true),x,y,z,par);m.rotation.set(x*3,x*7,y*5);return m};
+  const flat=(w,h,tex,x,y,z,glow)=>add(new THREE.PlaneGeometry(w,h),new (glow?THREE.MeshBasicMaterial:THREE.MeshPhongMaterial)({map:tex,transparent:true}),x,y,z);
   const W=OUT-IN,mid=(IN+OUT)/2,v={o};
-  // the pyramid: the hall wall, then stepped courses up to a gold capstone
-  B(W,8,.5,mid,3.6,-2.7,'#c9b49a');
-  for(let i=0;i<13;i++){const w=W+6-i*4.3;B(w,1.3,2.4-i*.1,mid,8.2+i*1.25,-3.4-i*.15,i%2?'#f0d7ae':'#d9bd92')}
-  const cap=add(new THREE.ConeGeometry(2.6,2.6,4),new THREE.MeshPhongMaterial({color:'#e8b83a',emissive:'#4a3400',shininess:90}),mid,25.6,-5.4);cap.rotation.y=Math.PI/4;
-  B(W,.12,3.6,mid,.02,-.6,'#a89274');                                          // paved floor
-  B(W,.7,16,mid,-.28,9.2,'#6e563c');                                         // the foreground is stone too, not open sand
-  for(const x of[IN,OUT]){for(const d of[-1,1])B(1.5,7.6,1,x+d*1.5,3.8,-2,'#e2c79c');B(5.2,1.1,1.2,x,7.6,-2,'#d2b086')}   // entrance and exit pylons
-  // columns, carved bands and torches
-  const carving=art2(1024,128,g=>{g.fillStyle='#6b4526';g.fillRect(0,0,1024,128);g.fillStyle='#d9b77a';g.fillRect(0,8,1024,112);g.strokeStyle='#5a3418';for(let i=0;i<14;i++)sign(g,(i*3+1)%4,40+i*73,64,30)});
+  // the hall: stone on every side, so no sky is seen once inside
+  B(W+8,8,.5,mid,3.6,-2.7,'#b49a78');
+  B(W+40,24,.4,mid,19.5,-2.9,'#4a3a2a');
+  B(W,.12,3.6,mid,.02,-.6,'#8f7a60');
+  B(W,.7,16,mid,-.24,9.2,'#4a3b2c');
+  for(const x of[IN,OUT]){for(const d of[-1,1])B(1.5,7.6,1,x+d*1.5,3.8,-2,'#c4a67c');B(5.2,1.1,1.2,x,7.6,-2,'#a98c66')}
+  for(let x=IN+3;x<OUT;x+=5.2)B(.8,.7,2.2,x,7.5,-1.9,'#7a6248');              // ceiling beams
+  const carving=art2(1024,128,g=>{g.fillStyle='#4a2f18';g.fillRect(0,0,1024,128);g.fillStyle='#a88654';g.fillRect(0,8,1024,112);g.strokeStyle='#3a2010';for(let i=0;i<14;i++)sign(g,(i*3+1)%4,40+i*73,64,30)});
   for(let x=IN+4;x<OUT-2;x+=8.4)flat(7,.88,carving.t,x,5.4,-2.43);
-  v.flames=[];
-  for(const x of[63,68.5,76,79.5,88.5,92,102.5,106,110]){C(.34,.4,6.6,x+1.7,3.3,-2.25,'#b99566');C(.55,.36,.5,x+1.7,6.7,-2.25,'#8a6a44');C(.52,.62,.3,x+1.7,.15,-2.25,'#8a6a44');
-    C(.09,.05,.7,x,2.9,-2.3,'#5a3a22');C(.2,.1,.18,x,3.3,-2.3,'#4a3320');
-    const f=add(new THREE.ConeGeometry(.17,.55,8),new THREE.MeshBasicMaterial({color:'#ffa230'}),x,3.66,-2.3);
-    add(new THREE.ConeGeometry(.08,.3,6),new THREE.MeshBasicMaterial({color:'#fff2b0'}),0,-.08,.06,f);v.flames.push(f)}
-  // 1: a portcullis hung on a counterweight
-  v.gate=new THREE.Group();o.add(v.gate);B(.7,4.6,2.6,GATE,2.3,-.3,'#9a8468',true,v.gate);
-  for(let y=.6;y<4.4;y+=.9)B(.8,.14,2.7,GATE,y,-.3,'#5a4a3a',false,v.gate);
-  B(2,2.4,2.8,GATE,6.9,-.3,'#d2b086');
-  v.weight=B(.8,1,.6,GATE-1.7,4.6,-1.9,'#6a6058');v.chain=B(.07,1,.07,GATE-1.7,6,-1.9,'#3a342c',false);
-  v.plates=PLATE.map(x=>{B(1.9,.08,1.9,x,.1,0,'#4a3a2a',false);return B(1.5,.16,1.5,x,.19,0,'#c9a24a',false)});
-  // 2: a ledge too high for one person
+  // wall torches: iron bracket, wooden shaft, oiled cloth head, living flame
+  v.fires=[];
+  for(const x of[63,68.5,77.5,85,91,102.8,110.6]){C(.34,.4,6.6,x+1.7,3.3,-2.25,'#9a8060');C(.55,.36,.5,x+1.7,6.7,-2.25,'#6a5236');C(.52,.62,.3,x+1.7,.15,-2.25,'#6a5236');
+    B(.22,.5,.08,x,2.75,-2.4,'#2a2622',false);B(.09,.09,.35,x,2.8,-2.25,'#2a2622',false);
+    C(.075,.05,.95,x,3,-2.05,'#4a2f1a').rotation.x=.18;C(.15,.11,.3,x,3.5,-1.96,'#2e2018');
+    for(const y of[3.38,3.62])add(new THREE.TorusGeometry(.14,.018,6,14),L('#3a342e'),x,y,-1.96).rotation.x=Math.PI/2;
+    v.fires.push(fire(o,x,3.72,-1.94,1))}
+  // 1: a great stone that only two people can shift, and the slot it drops into
+  const slot=add(new THREE.PlaneGeometry(2,2.3),new THREE.MeshBasicMaterial({color:'#070504'}),SLOT,.095,-.2);slot.rotation.x=-Math.PI/2;
+  for(const d of[-1.08,1.08])B(.16,.1,2.3,SLOT+d,.11,-.2,'#c4a67c');
+  v.block=new THREE.Group();o.add(v.block);B(1.8,2.2,2,0,1.1,-.25,'#cdb08a',true,v.block);
+  for(const y of[.25,1.95])B(1.86,.16,2.06,0,y,-.25,'#8a7050',true,v.block);
+  const face=art2(128,128,g=>{g.strokeStyle='#3c220e';sign(g,2,64,64,44)});const fm=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshPhongMaterial({map:face.t,transparent:true}));fm.position.set(0,1.1,.77);v.block.add(fm);
+  v.grit=Array.from({length:14},(_,i)=>rock(.05+rnd2(i)*.06,0,0,0,'#b49a78'));
+  // 2: a wall too high to jump; a rolled wooden ladder waits on top
   const w=LEDGE[1]-LEDGE[0],cx=(LEDGE[0]+LEDGE[1])/2;
-  B(w,H,2.4,cx,H/2,-.3,'#d9c09a');B(w+.3,.18,2.6,cx,H-.08,-.3,'#f0dcb4');
-  v.coil=add(new THREE.TorusGeometry(.32,.09,8,20),L('#c9a864'),LEDGE[0]+1.2,H+.12,.2);v.coil.rotation.x=Math.PI/2;
-  C(.08,.1,.8,LEDGE[0]+1.2,H+.4,-.5,'#5a3a22');
-  v.rope=new THREE.Group();v.rope.position.set(LEDGE[0]-.12,H,.35);o.add(v.rope);
-  for(let y=-.15;y>-H;y-=.22){add(new THREE.SphereGeometry(.085,8,6),L(y*100%2?'#c9a864':'#b08e4e'),0,y,0,v.rope).scale.y=1.6}
-  v.stopper=B(.5,1.8,2.2,LEDGE[1]-.3,H+.9,-.3,'#8a745c');
-  // 3: only the one holding the fire stays to read the wall; the other presses the stones
-  B(1.9,.1,1.9,TORCH,.1,0,'#4a3a2a',false);v.tplate=B(1.5,.14,1.5,TORCH,.18,0,'#b5562e',false);
-  C(.14,.2,1.1,TORCH,.55,-1.5,'#5a3a22');C(.55,.3,.35,TORCH,1.2,-1.5,'#8a6a30');
-  v.fire=add(new THREE.ConeGeometry(.42,1.1,10),new THREE.MeshBasicMaterial({color:'#ffb040',transparent:true,opacity:.9}),TORCH,1.9,-1.5);
-  v.mural=art2(1024,256,()=>{});flat(7.2,1.8,v.mural.t,96.6,3.5,-2.41,true);
-  v.stones=STONES.map((x,k)=>{const face=art2(128,128,g=>{g.fillStyle='#b99a6e';g.fillRect(0,0,128,128);g.strokeStyle='#3c220e';sign(g,k,64,62,40)});
-    const s=new THREE.Group();s.position.set(x,0,-.9);o.add(s);B(1,1.15,.7,0,.58,0,'#a88a62',true,s);
-    const m=add(new THREE.PlaneGeometry(.82,.82),L('#ffffff',face.t),0,.66,.36,s);
-    const lamp=add(new THREE.SphereGeometry(.1,10,8),new THREE.MeshBasicMaterial({color:'#2a2018'}),0,1.32,0,s);return{s,m,lamp,k,hit:0}});
+  B(w,H,2.4,cx,H/2,-.3,'#bda078');B(w+.3,.18,2.6,cx,H-.08,-.3,'#d6bc94');
+  for(let i=0;i<9;i++)rock(.12+rnd2(i+5)*.18,LEDGE[0]-.2-rnd2(i)*.9,.1,-1.6+rnd2(i+9)*.4,'#8a7050');
+  v.coil=new THREE.Group();v.coil.position.set(LEDGE[0]+1.2,H+.12,.1);o.add(v.coil);
+  for(let i=0;i<4;i++)C(.055,.055,1.1,0,i*.075,(i%2)*.12,'#6e4a28',v.coil).rotation.z=Math.PI/2;
+  v.ladder=new THREE.Group();v.ladder.position.set(LEDGE[0]-.14,H,.35);o.add(v.ladder);
+  for(const z of[-.3,.3])C(.05,.05,H,0,-H/2,z,'#5a3a20',v.ladder);
+  for(let y=-.25;y>-H;y-=.32){C(.04,.04,.7,0,y,0,'#7a5230',v.ladder).rotation.x=Math.PI/2;for(const z of[-.3,.3])add(new THREE.TorusGeometry(.065,.018,5,10),L('#c2a066'),0,y,z,v.ladder).rotation.x=Math.PI/2}
+  v.rubble=new THREE.Group();o.add(v.rubble);for(let i=0;i<9;i++)rock(.3+rnd2(i+30)*.22,LEDGE[1]-.4+(rnd2(i)-.5)*.3,H+.25+(i%4)*.42,-1+(i%3)*.75,'#9a8060',v.rubble);
+  // 3: a torch that must be carried; its light shows the writing only to the one holding it
+  C(.28,.4,.9,STAND,.45,-1,'#6a5236');add(new THREE.TorusGeometry(.14,.04,8,16),L('#3a342e'),STAND,.95,-1).rotation.x=Math.PI/2;
+  v.torch=new THREE.Group();o.add(v.torch);C(.055,.04,.85,0,0,0,'#4a2f1a',v.torch);C(.12,.085,.24,0,.45,0,'#2e2018',v.torch);
+  v.flame=fire(v.torch,0,.6,0,.8);v.glow=new THREE.PointLight('#ffa544',0,9,2);o.add(v.glow);
+  v.mural=art2(1024,256,()=>{});flat(7.2,1.8,v.mural.t,WALL,3.5,-2.41,true);
+  v.stones=STONES.map((x,k)=>{const face=art2(128,128,g=>{g.fillStyle='#a88c64';g.fillRect(0,0,128,128);g.strokeStyle='#2c1808';sign(g,k,64,62,40)});
+    const s=new THREE.Group();s.position.set(x,0,-.9);o.add(s);B(1,1.15,.7,0,.58,0,'#8a7050',true,s);
+    add(new THREE.PlaneGeometry(.82,.82),L('#ffffff',face.t,true),0,.66,.36,s);return{s,k}});
   v.pips=[0,1,2,3].map(i=>add(new THREE.SphereGeometry(.12,10,8),new THREE.MeshBasicMaterial({color:'#2a2018'}),DOOR-.9+i*.6,5,-1));
-  v.door=B(.7,4.6,2.6,DOOR,2.3,-.3,'#8a6e50');B(2,2.4,2.8,DOOR,6.9,-.3,'#d2b086');
-  // 4: two hands at once, too far apart for one person
-  v.twin=TWIN.map(x=>{B(2,.08,1.9,x,.1,0,'#3a2c1e',false);const p=B(1.6,.14,1.5,x,.18,0,'#2f6f9a',false);
-    const orb=add(new THREE.SphereGeometry(.28,16,12),new THREE.MeshBasicMaterial({color:'#20303a'}),x,2.4,-1.7);C(.1,.16,2.1,x,1.05,-1.7,'#b08a3a');return{p,orb}});
-  v.seal=B(.7,4.6,2.6,SEAL,2.3,-.3,'#b8902c',false);B(2,2.4,2.8,SEAL,6.9,-.3,'#d2b086');
-  // old bones, jars and fallen sand: this place has taken people before
-  for(const[x,s]of[[65,1],[78.4,.8],[89,.9],[102.8,1]]){for(let i=0;i<6;i++)C(.03,.04,.5*s,x+rnd2(x+i)*1.2,.12,-1.7+rnd2(x*3+i)*.5,'#e8dcc0').rotation.set(rnd2(i)*3,0,1.4+rnd2(i+x));
-    add(new THREE.SphereGeometry(.17*s,10,8),L('#e8dcc0'),x+1.3,.2,-1.7)}
-  for(const x of[62.6,75.6,88,110.4])for(let i=0;i<3;i++)add(new THREE.SphereGeometry(.3-i*.05,10,8),L('#9a5a34'),x+i*.5,.3-i*.04,-1.9).scale.y=1.3;
+  v.door=new THREE.Group();o.add(v.door);for(let i=0;i<6;i++)B(.75,.76,2.6,(i%2)*.06,.38+i*.77,-.3,i%2?'#8a6e50':'#7c6044',true,v.door);
+  B(2,2.4,2.8,DOOR,6.9,-.3,'#a98c66');
+  // 4: two bronze chains that lift the last door, one notch each time, pulled in turn
+  v.chains=CHAIN.map(x=>{const g=new THREE.Group();g.position.set(x,0,-.7);o.add(g);
+    for(let i=0;i<22;i++){const l=add(new THREE.TorusGeometry(.1,.028,6,12),L('#b08438'),0,1.5+i*.26,0,g);l.rotation.y=i%2*Math.PI/2;l.scale.y=1.5}
+    add(new THREE.TorusGeometry(.24,.055,8,18),L('#c89a3c'),0,1.22,0,g);B(.5,.4,.5,x,7.1,-.7,'#4a3a2a',false);return{g,tug:0}});
+  v.seal=new THREE.Group();o.add(v.seal);B(.75,4.6,2.6,0,2.3,-.3,'#8a6a30',true,v.seal);for(const y of[.6,1.7,2.8,3.9])B(.8,.18,2.66,0,y,-.3,'#d0a23c',false,v.seal);
+  B(2,2.4,2.8,SEAL,6.9,-.3,'#a98c66');
+  // old bones, jars and dust: this place has taken people before
+  for(const[x,s]of[[65,1],[78.4,.8],[89,.9],[102.8,1]]){for(let i=0;i<6;i++)C(.03,.04,.5*s,x+rnd2(x+i)*1.2,.12,-1.7+rnd2(x*3+i)*.5,'#d8ccb0').rotation.set(rnd2(i)*3,0,1.4+rnd2(i+x));
+    add(new THREE.SphereGeometry(.17*s,10,8),L('#d8ccb0'),x+1.3,.2,-1.7)}
+  const jar=new THREE.LatheGeometry([[0,0],[.16,.02],[.29,.2],[.31,.38],[.22,.56],[.12,.64],[.13,.75],[.18,.78]].map(q=>new THREE.Vector2(...q)),14);
+  for(const x of[62.6,79,88,110])for(let i=0;i<3;i++)add(jar,L(i%2?'#8a4a2a':'#9a5a34'),x+i*.55,.05,-1.9).scale.setScalar(1.2-i*.15);
   const n=90,pos=new Float32Array(n*3);for(let i=0;i<n;i++)pos.set([IN+rnd2(i)*W,rnd2(i+100)*6,-1.8+rnd2(i+200)*3],i*3);
-  const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(pos,3));v.dust=new THREE.Points(dg,new THREE.PointsMaterial({color:'#ffd9a0',size:.05,transparent:true,opacity:.7}));o.add(v.dust);
-  v.lights=[0,1,2].slice(0,LOW?2:3).map(()=>{const l=new THREE.PointLight('#ff9a3c',0,13,2);o.add(l);return l});
-  coins=coins.filter(c=>c.position.x<IN||c.position.x>OUT||(world.remove(c),false));
+  const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(pos,3));v.dust=new THREE.Points(dg,new THREE.PointsMaterial({color:'#e8c48a',size:.045,transparent:true,opacity:.55}));o.add(v.dust);
+  v.lights=(LOW?[0,1]:[0,1,2,3]).map(()=>{const l=new THREE.PointLight('#ff8c30',0,12,2);o.add(l);return l});
+  // the pyramid seen from outside: its front fades away as you step through the door
+  v.front=new THREE.Group();world.add(v.front);v.skin=[];
+  const tri=(pts,c,z)=>{const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(...p))),map=masonry.clone();map.needsUpdate=true;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(1/7,1/7);
+    const m=new THREE.MeshLambertMaterial({color:c,map,transparent:true});v.skin.push(m);add(new THREE.ShapeGeometry(sh),m,0,0,z,v.front)};
+  tri([[58.4,-.3],[86,27],[99,-.3]],'#f0d4a4',1.7);tri([[99,-.3],[86,27],[114,-.3]],'#a8845c',1.69);
+  tri([[84,25],[86,27],[88,25]],'#ffcf4a',1.72);
+  const hole=(w,h,x,y,c,z)=>{const m=new THREE.MeshBasicMaterial({color:c,transparent:true});v.skin.push(m);add(new THREE.PlaneGeometry(w,h),m,x,y,z,v.front)};
+  hole(2,3,61.2,1.5,'#0b0705',1.75);hole(.45,3.5,60,1.7,'#8a6a44',1.77);hole(.45,3.5,62.4,1.7,'#8a6a44',1.77);hole(3.2,.5,61.2,3.45,'#c49a62',1.78);
+  // and far away on the horizon from the very first step
+  const tex=masonry.clone();tex.needsUpdate=true;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(10,5);
+  v.far=add(new THREE.ConeGeometry(19,17,4),new THREE.MeshLambertMaterial({color:'#e8bc80',map:tex,flatShading:true}),0,7,-58,world);v.far.rotation.y=Math.PI/6;
   plats.push({a:LEDGE[0],b:LEDGE[1],top:H,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
-  v.shown='';return v}
+  coins=coins.filter(c=>c.position.x<IN-3||c.position.x>OUT||(world.remove(c),false));
+  v.shown='';v.bx=BLOCK;return v}
 
-// ---------- the rules (host only) ----------
-function run(dt){const who=[P,F];
-  const held=PLATE.some(x=>who.some(p=>at(p,x)));
-  S.g=Math.max(0,Math.min(1,S.g+(held?dt*1.3:-dt*2.2)));
-  who.forEach((p,i)=>{S.t[i]=Math.max(0,S.t[i]-dt);if(!press[i])return;
-    if(!S.rope&&p.y>H-.2&&Math.abs(p.x-LEDGE[0]-1.2)<1.1){S.rope=true;sfx('button')}
-    if(!S.lock&&at(who[1-i],TORCH,.9)){const k=STONES.findIndex(x=>at(p,x));
-      if(k>=0){if(k===S.code[S.n]){S.n++;sfx('button')}else{S.n=0;S.code=shuffled();sfx('fall')}if(S.n===4){S.lock=true;sfx('win')}}}
-    const d=TWIN.findIndex(x=>at(p,x));if(d>=0)S.t[i]=1.2});
-  // one player alone cannot press twice at once: with both characters on the plates, one press is enough
-  const two=TWIN.every(x=>who.some((p,i)=>at(p,x)&&(solo||S.t[i]>0)))&&S.t.some(n=>n>0);
-  if(S.lock&&!S.open&&two){S.open=true;sfx('win')}}
+// ---------- the rules (host only). Every room is a different kind of problem ----------
+function run(dt){const who=byKid();
+  // 1: push together. One leans on the stone, the other leans on that one
+  S.moving=false;
+  if(!S.done){const face=S.bx-1.15,f=who.findIndex(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1);
+    if(f>=0){const b=who[1-f],gap=who[f].x-b.x,both=solo?keys.r:keys.r&&want;
+      if(both&&b.y<.2&&gap>.25&&gap<1.3){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.done=true;sfx('win')}}}}
+  who.forEach((p,i)=>{if(!press[i])return;const other=who[1-i];
+    // 2: the one on top lets the ladder down
+    if(!S.rope&&p.y>H-.2&&Math.abs(p.x-LEDGE[0]-1.2)<1.1){S.rope=true;sfx('box')}
+    // 3: take or return the torch; the other one works the stones by its light
+    if(!S.lock){const k=STONES.findIndex(x=>at(p,x));
+      if(S.holder<0&&at(p,STAND,1)){S.holder=i;sfx('box')}
+      else if(S.holder===i&&at(p,STAND,1)){S.holder=-1;sfx('box')}
+      else if(k>=0&&S.holder===1-i&&Math.abs(other.x-WALL)<7){if(k===S.code[S.n]){S.n++;sfx('button')}else{S.n=0;S.code=shuffled();sfx('fall')}if(S.n===4){S.lock=true;S.holder=-1;sfx('win')}}}
+    // 4: pull in turn, each at their own chain
+    const c=CHAIN.findIndex(x=>at(p,x));
+    if(c>=0&&S.lock&&!S.open){R.chains[c].tug=.3;
+      if(S.last!==i&&at(other,CHAIN[1-c])){S.pull++;S.last=i;sfx('button');if(S.pull>=4){S.open=true;sfx('win')}}else sfx('fall')}})}
 
 // ---------- what each phone shows ----------
-function draw(v,dt,t){
-  v.gate.position.y=S.g*4.4;v.weight.position.y=4.6-S.g*3.6;v.chain.scale.y=Math.max(.1,8-v.weight.position.y-2);v.chain.position.y=v.weight.position.y+.5+v.chain.scale.y/2;
-  v.plates.forEach((p,i)=>p.position.y=[P,F].some(q=>at(q,PLATE[i]))?.12:.19);
-  v.rope.scale.y+=((S.rope?1:.02)-v.rope.scale.y)*Math.min(1,dt*4);v.rope.visible=S.rope;v.coil.visible=!S.rope;
-  v.stopper.position.y+=((S.rope?H+4:H+.9)-v.stopper.position.y)*Math.min(1,dt*2);
-  const lit=at(P,TORCH,.9)||at(F,TORCH,.9),reading=at(P,TORCH,.9)&&!S.lock;     // the writing shows only to whoever stands at the fire
-  v.tplate.position.y=lit?.12:.18;v.fire.visible=lit;v.fire.scale.y=1+Math.sin(t*19)*.14;
-  const key=reading?S.code.join(''):'';
+function draw(v,dt,t){const who=byKid();
+  fade+=((P.x>59.2?0:1)-fade)*Math.min(1,dt*3);v.o.visible=P.x>58.6||fade<.5;
+  v.front.visible=fade>.02;v.skin.forEach(m=>m.opacity=fade);
+  v.far.visible=fade>.5&&camX<62;v.far.position.x=camX+(86-camX)*.34;
+  const moved=Math.abs(S.bx-v.bx)>.001&&!S.done;v.bx+=(S.bx-v.bx)*Math.min(1,dt*14);
+  v.block.position.set(v.bx,v.block.position.y+((S.done?-2.1:0)-v.block.position.y)*Math.min(1,dt*3),0);
+  v.grit.forEach((g,i)=>{g.visible=S.moving||moved;const k=(t*2+i*.13)%1;g.position.set(v.bx-.9+rnd2(i)*.3-k*.5,.1+Math.sin(k*3.1)*.22,(rnd2(i+3)-.5)*1.8)});
+  if(S.moving||moved)who.forEach((p,i)=>{if(Math.abs(p.x-v.bx)<2.6&&p.y<.3)kids[i].shove=performance.now()+180});
+  if(P.pushing)kids[me].shove=performance.now()+180;
+  v.ladder.visible=S.rope;v.ladder.scale.y+=((S.rope?1:.04)-v.ladder.scale.y)*Math.min(1,dt*4);v.coil.visible=!S.rope;
+  v.rubble.position.y+=((S.rope?-H-2:0)-v.rubble.position.y)*Math.min(1,dt*2);
+  // the carried torch
+  const h=S.holder<0?null:who[S.holder];
+  if(h){v.torch.position.set(h.x+h.face*.45,h.y+1,.45);v.torch.rotation.z=-h.face*.25}else{v.torch.position.set(STAND,1.15,-1);v.torch.rotation.z=0}
+  v.flame.burn(t);v.glow.position.set(v.torch.position.x,v.torch.position.y+.9,v.torch.position.z+.3);v.glow.intensity=S.lock?0:1.5+Math.sin(t*17)*.15;
+  const key=!S.lock&&S.holder===me&&Math.abs(P.x-WALL)<6?S.code.join(''):'';      // only the torch holder can read it
   if(key!==v.shown){v.shown=key;v.mural.draw(g=>{if(!key)return;S.code.forEach((k,i)=>{const x=170+i*228;g.fillStyle='rgba(40,20,6,.85)';g.fillRect(x-96,24,192,208);
-      g.strokeStyle='#ffd878';g.lineWidth=6;g.strokeRect(x-96,24,192,208);g.shadowColor='#ffb020';g.shadowBlur=22;sign(g,k,x,128,62);g.shadowBlur=0})})}
-  v.stones.forEach(q=>{const on=S.lock||S.code.slice(0,S.n).includes(q.k);q.lamp.material.color.set(on?'#ffd45a':lit?'#7a5a30':'#2a2018');q.s.position.y=on?-.1:0});
-  v.pips.forEach((p,i)=>p.material.color.set(S.lock||i<S.n?'#ffd45a':'#2a2018'));
-  v.door.position.y+=((S.lock?6.7:2.3)-v.door.position.y)*Math.min(1,dt*2);
-  v.twin.forEach((w,i)=>{const on=[P,F].some(q=>at(q,TWIN[i]));w.p.position.y=on?.12:.18;w.orb.material.color.set(S.open?'#aef4ff':on?'#3aa8d8':'#20303a')});
-  v.seal.position.y+=((S.open?6.7:2.3)-v.seal.position.y)*Math.min(1,dt*1.6);
-  v.flames.forEach((f,i)=>f.scale.set(1,.85+Math.sin(t*15+i*2.3)*.2+Math.sin(t*23+i)*.08,1));
+      g.strokeStyle='#d8a848';g.lineWidth=6;g.strokeRect(x-96,24,192,208);g.shadowColor='#ffb020';g.shadowBlur=22;sign(g,k,x,128,62);g.shadowBlur=0})})}
+  v.stones.forEach(q=>q.s.position.y=S.lock||S.code.slice(0,S.n).includes(q.k)?-.18:0);
+  v.pips.forEach((p,i)=>p.material.color.set(S.lock||i<S.n?'#ffc43a':'#2a2018'));
+  v.door.position.set(DOOR,v.door.position.y+((S.lock?4.6:0)-v.door.position.y)*Math.min(1,dt*1.8),0);
+  v.chains.forEach(c=>{c.tug=Math.max(0,c.tug-dt);c.g.position.y=-Math.sin(c.tug/.3*3.14)*.4});
+  v.seal.position.set(SEAL,v.seal.position.y+((S.open?4.6:S.pull*.45)-v.seal.position.y)*Math.min(1,dt*4),0);
+  v.fires.forEach(f=>f.burn(t));
   const a=v.dust.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*(.08+(i%5)*.03);a.setY(i,y<0?6:y)}a.needsUpdate=true;
-  const near=v.flames.slice().sort((p,q)=>Math.abs(p.position.x-camX)-Math.abs(q.position.x-camX));
-  v.lights.forEach((l,i)=>{const f=near[i];l.position.set(f.position.x,3.7,-1.2);l.intensity=(camX>IN-6?1.35:0)+Math.sin(t*13+i*2)*.12})}
+  const near=v.fires.slice().sort((p,q)=>Math.abs(p.position.x-camX)-Math.abs(q.position.x-camX));
+  v.lights.forEach((l,i)=>{const f=near[i];l.position.set(f.position.x,3.9,-1.2);l.intensity=(v.o.visible?1.25:0)+Math.sin(t*13+i*2)*.12+Math.sin(t*29+i)*.06})}
 
 // walls and doors stop this phone's own player
 function solid(px,py,dt){
-  const wall=(x,open)=>{if(!open&&P.y<4.6&&Math.abs(P.x-x)<.65){P.x=x+(px<x?-.65:.65);P.vx=0}};
-  wall(GATE,S.g>.7);wall(DOOR,S.lock);wall(SEAL,S.open);
+  const wall=(x,half,top,open)=>{if(!open&&P.y<top&&Math.abs(P.x-x)<half){const left=px<x;P.x=x+(left?-half:half);P.vx=0;return left}};
+  if(wall(S.bx,1.15,2.2,S.done)&&keys.r)P.pushing=true;
+  wall(DOOR,.65,4.6,S.lock);wall(SEAL,.65,4.6,S.open);
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
+  // pulling yourself up from your friend's shoulders
+  if(climb){climb.t+=dt/.8;const k=Math.min(1,climb.t);P.y=climb.y+(H-climb.y)*Math.min(1,k*1.4);P.x=climb.x+(LEDGE[0]+.25-climb.x)*Math.max(0,(k-.55)/.45);P.vx=P.vy=0;if(k===1)climb=null;return}
   const inside=P.x>LEDGE[0]-.3&&P.x<LEDGE[1]+.3;
   if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?LEDGE[0]-.3:LEDGE[1]+.3;P.vx=0;
-    if(left&&S.rope&&keys.r){P.y=py+2.4*dt;P.vy=0;if(P.y>H-.32){P.y=H;P.x=LEDGE[0]+.1}}}}
+    if(left&&S.rope&&keys.r){P.y=py+2.2*dt;P.vy=0;if(P.y>H-.32){P.y=H;P.x=LEDGE[0]+.1}}}}
 
-const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;R=make()};
-const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0)return;if(host())press[0]=1;else send({t:'dtuse',level})};
+const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;fade=1;R=make()};
+const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
+  if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:P.x,y:P.y};sfx('box');return}   // hands reach the edge
+  if(host())press[me]=1;else send({t:'dtuse',level})};
 const oldStep=step;step=function(dt,t){if(!mine()||!R)return oldStep(dt,t);
-  if(playing&&host()){run(dt);press=[0,0];const n=performance.now();if(n-sent>100){sent=n;send({t:'st',dt:S,level})}}
+  const n=performance.now();
+  if(playing&&host()){run(dt);press=[0,0];if(n-sent>80){sent=n;send({t:'st',dt:S,level})}}
+  else if(playing&&n-keyAt>100){keyAt=n;send({t:'dtkey',r:keys.r,level})}
   const px=P.x,py=P.y;oldStep(dt,t);if(playing)solid(px,py,dt);draw(R,dt,t)};
 const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
-  if(!mine()||m.level!==level)return;if(m.t==='dtuse'&&host())press[1]=1;if(m.t==='st'&&m.dt&&!host())S=m.dt})};
+  if(!mine()||m.level!==level)return;
+  if(m.t==='dtuse'&&host())press[1]=1;if(m.t==='dtkey'&&host())want=m.r;if(m.t==='st'&&m.dt&&!host())S=m.dt;
+  if(m.t==='push'&&playing){kids[1-me].shove=performance.now()+300;if(Math.abs(m.x-P.x)<1.2&&(m.x-P.x)*m.dir>0){P.x=m.x;P.vx=0}}})};
 
-// ---------- inside: dark, warm, and a lower, closer camera ----------
+// ---------- inside: deep shadow and firelight, with a lower, closer camera ----------
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
-  if(s===scene&&mine()&&R){const k=Math.max(0,Math.min(1,(camX-IN+8)/12))*Math.max(0,Math.min(1,(OUT+10-camX)/8));
-    if(k){sun.intensity*=1-.6*k;hemi.intensity*=1-.35*k;
-      c.position.y-=1.7*k;c.position.z*=1-.1*k;c.lookAt(camX,camY+1+.7*k,0)}}
+  if(s===scene&&mine()&&R){const k=1-fade;
+    sun.intensity*=1-.85*k;hemi.intensity*=1-.6*k;
+    if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
+    c.lookAt(camX,camY+1+.7*k+1.5*fade*(camX<56?1:0),0)}
   render(s,c)};
-
 })();
