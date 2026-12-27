@@ -50,25 +50,43 @@ window.TwinTrekExtras = (() => {
     top.rotation.x = o.old ? .2 : 0;
     const w = o.female ? .88 : 1;
     lathe(top, [[0, -.02], [.15 * (o.female ? 1.04 : .95), 0], [.125 * w, .18], [.17 * w, .38], [.18 * w, .48], [.06, .57], [0, .58]], o.shirt, .68);
-    if (o.female) for (const d of [-1, 1]) if (!o.child) ball(top, .06, o.shirt, d * .058, .36, .075, 1, .9, .75);
-    add(top, new T.CylinderGeometry(.04, .048, .1, 14), o.skin, 0, .6);
+        add(top, new T.CylinderGeometry(.04, .048, .1, 14), o.skin, 0, .6);
     const head = joint(top, 0, .73); head.scale.setScalar(o.head || 1);
     const eyes = face(head, o);
-    if (o.skirt) lathe(body, [[.24, .52], [.2, .72], [.15, .93]], o.skirt, .75).material.side = T.DoubleSide;
+    let skirt = null;
+    if (o.skirt) {
+      skirt = joint(body, 0, 0);
+      lathe(skirt, [[.268, .34], [.245, .5], [.21, .68], [.175, .84], [.148, .96]], o.skirt, .8).material.side = T.DoubleSide;
+      for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7; add(skirt, new T.BoxGeometry(.008, .56, .008), o.fold || '#2c1f40', Math.sin(a) * .222, .62, Math.cos(a) * .178).rotation.set(-Math.cos(a) * .15, 0, Math.sin(a) * .19); }
+      add(skirt, new T.TorusGeometry(.266, .009, 6, 40), o.fold || '#2c1f40', 0, .345, 0, 1, .8, 1).rotation.x = Math.PI / 2;
+    }
+    // waistband or belt, buckle, collar and buttons
+    add(top, new T.CylinderGeometry(.15 * (o.female ? 1.03 : .96), .15 * (o.female ? 1.04 : .97), .05, 24), o.belt || '#3a2a20', 0, .03, 0, 1, 1, .72);
+    add(top, new T.BoxGeometry(.045, .036, .012), '#d8b45a', 0, .03, .11);
+    add(top, new T.TorusGeometry(.05, .014, 8, 24), o.collar || '#f1ece2', 0, .565, 0, 1, .85, 1).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) ball(top, .009, o.collar || '#f1ece2', 0, .14 + i * .1, .1 + (i === 3 ? .022 : i === 2 ? .016 : 0) - (i === 0 ? .004 : 0));
     const legs = [-1, 1].map(d => {
-      const hip = joint(body, d * .082, .9); bone(hip, .078, .052, .42, o.skirt ? o.skin : o.pants);
-      const knee = joint(hip, 0, -.42); bone(knee, .052, .036, .41, o.skirt || o.shorts ? o.skin : o.pants);
+      const hip = joint(body, d * .082, .9); bone(hip, .078, .052, .42, o.skirt || o.pants);
+      const knee = joint(hip, 0, -.42); bone(knee, .052, .036, .41, o.skirt ? (o.leggings || '#2b2433') : o.shorts ? o.skin : o.pants);
       ball(knee, .058, o.shoe, 0, -.43, .045, .95, .7, 1.95, 30);
+      add(knee, new T.BoxGeometry(.1, .022, .22), '#1c1614', 0, -.468, .045);
+      if (!o.skirt && !o.shorts) add(knee, new T.CylinderGeometry(.043, .043, .03, 14), o.pants, 0, -.39);
       return { hip, knee };
     });
     const arms = [-1, 1].map(d => {
       const sh = joint(top, d * .2 * w, .46); sh.rotation.z = d * .09; bone(sh, .05, .036, .28, o.shirt);
-      const el = joint(sh, 0, -.28); bone(el, .034, .024, .25, o.skin);
+      const el = joint(sh, 0, -.28); bone(el, .034, .024, .25, o.female && !o.child ? o.shirt : o.skin);
+      if (o.female && !o.child) add(el, new T.CylinderGeometry(.028, .028, .03, 14), o.collar || '#f1ece2', 0, -.235);
+      else { add(sh, new T.CylinderGeometry(.042, .042, .025, 14), o.collar || '#f1ece2', 0, -.2); if (d < 0 && !o.child) add(el, new T.CylinderGeometry(.029, .029, .025, 14), '#22262b', 0, -.22); }
       ball(el, .032, o.skin, 0, -.28, 0, .65, 1.25, 1);
       for (let i = 0; i < 4; i++) bone(joint(el, 0, -.305, -.022 + i * .015), .0075, .006, .045, o.skin);
       bone(joint(el, -d * .012, -.27, .028), .009, .007, .04, o.skin);
       return { sh, el, d };
     });
+    if (o.female && !o.child) {
+      const strap = add(top, new T.BoxGeometry(.018, .52, .012), '#5a3520', .02, .3, .118); strap.rotation.z = .62;
+      add(top, new T.BoxGeometry(.075, .15, .17), '#7a4a28', -.215, .04, 0); add(top, new T.BoxGeometry(.08, .05, .175), '#5a3520', -.215, .1, 0);
+    }
     if (o.cane) add(g, new T.CylinderGeometry(.012, .012, .85, 8), '#5a3a20', .32, .43, .14);
     return { g, anim(p, a, t, hold) {
       legs.forEach((l, i) => { const q = p + i * Math.PI; l.hip.rotation.x = -Math.sin(q) * .48 * a; l.knee.rotation.x = .04 + Math.max(0, Math.cos(q)) * .95 * a; });
@@ -79,6 +97,8 @@ window.TwinTrekExtras = (() => {
         r.el.rotation.x = held ? -.08 : -.15 - Math.max(0, -s) * .45 * a;
       });
       body.position.y = Math.abs(Math.cos(p)) * .025 * a;
+      // the skirt widens with each step so legs stay inside it
+      if (skirt) skirt.scale.z = 1 + Math.abs(Math.sin(p)) * .65 * a;
       top.rotation.y = Math.sin(p) * .07 * a;
       top.scale.z = 1 + Math.sin(t * 2) * .015;
       head.rotation.y = Math.sin(t * .5) * .25 * (1 - a);
