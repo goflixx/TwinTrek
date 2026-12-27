@@ -5,9 +5,9 @@
 const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
 const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
-let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,within=false,dark=0,lad=false,auto=false;
+let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,lad=false,auto=false;
 const FOOT=LEDGE[0]-.55;                      // stand here to climb: close to the ladder, not inside the wall
-const veil=document.createElement('div');veil.style.cssText='position:fixed;inset:0;background:#0b0603;opacity:0;pointer-events:none';gl.domElement.after(veil);
+
 const shuffled=()=>{const a=[0,1,2,3];for(let i=3;i;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const fresh=()=>({bx:BLOCK,done:false,moving:false,rope:false,holder:-1,code:shuffled(),n:0,lock:false,pull:0,last:-1,open:false});
 const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
@@ -59,18 +59,20 @@ function make(){
   const flat=(w,h,tex,x,y,z,glow)=>add(new THREE.PlaneGeometry(w,h),new (glow?THREE.MeshBasicMaterial:THREE.MeshPhongMaterial)({map:tex,transparent:true}),x,y,z);
   const W=OUT-IN,mid=(IN+OUT)/2,v={o};
   // the hall: stone on every side, so no sky is seen once inside
-  B(W+8,8,.5,mid,3.6,-2.7,'#b49a78');
-  B(W+40,24,.4,mid,19.5,-2.9,'#4a3a2a');
+  const TOP=7.4,MOUTH=58,DEEP=67,CEIL=3.1;      // the tunnel runs from MOUTH to DEEP, then the hall opens
+  const back=masonry.clone();back.needsUpdate=true;back.wrapS=back.wrapT=THREE.RepeatWrapping;back.repeat.set(1/6,1/6);
+  const slab=(pts,c,z,bump)=>add(new THREE.ShapeGeometry(new THREE.Shape(pts.map(q=>new THREE.Vector2(...q)))),L(c,back,bump),0,0,z);
+  slab([[MOUTH,0],[MOUTH,TOP],[OUT+4,TOP],[OUT+4,0]],'#b49a78',-2.45,true);
+  slab([[MOUTH,0],[MOUTH,CEIL],[DEEP,CEIL],[DEEP+.6,0]],'#4c3a2c',-2.4,true);       // the shaded tunnel wall
   B(W,.12,3.6,mid,.02,-.6,'#8f7a60');
   B(W,.7,16,mid,-.24,9.2,'#4a3b2c');
-  B(16,8,.5,IN-12,3.6,-2.7,'#b49a78');B(20,.12,3.6,IN-10,.02,-.6,'#8f7a60');B(20,.7,16,IN-10,-.24,9.2,'#4a3b2c');   // past the entrance, so no desert shows inside
   for(const d of[-1,1])B(1.5,7.6,1,OUT+d*1.5,3.8,-2,'#c4a67c');B(5.2,1.1,1.2,OUT,7.6,-2,'#a98c66');   // pillars at the way out only
-  for(let x=IN+3;x<OUT;x+=5.2)B(.8,.7,2.2,x,7.5,-1.9,'#7a6248');              // ceiling beams
+  for(let x=IN+8.2;x<OUT;x+=5.2)B(.8,.7,2.2,x,7.5,-1.9,'#7a6248');              // ceiling beams
   const carving=art2(1024,128,g=>{g.fillStyle='#4a2f18';g.fillRect(0,0,1024,128);g.fillStyle='#a88654';g.fillRect(0,8,1024,112);g.strokeStyle='#3a2010';for(let i=0;i<14;i++)sign(g,(i*3+1)%4,40+i*73,64,30)});
-  for(let x=IN+4;x<OUT-2;x+=8.4)flat(7,.88,carving.t,x,5.4,-2.43);
+  for(let x=IN+12.4;x<OUT-2;x+=8.4)flat(7,.88,carving.t,x,5.4,-2.43);
   // wall torches: iron bracket, wooden shaft, oiled cloth head, living flame
   v.fires=[];
-  for(const x of[63,68.5,77.5,85,91,102.8,110.6]){C(.34,.4,6.6,x+1.7,3.3,-2.25,'#9a8060');C(.55,.36,.5,x+1.7,6.7,-2.25,'#6a5236');C(.52,.62,.3,x+1.7,.15,-2.25,'#6a5236');
+  for(const x of[63,68.5,77.5,85,91,102.8,110.6]){if(x>63){C(.34,.4,6.6,x+1.7,3.3,-2.25,'#9a8060');C(.55,.36,.5,x+1.7,6.7,-2.25,'#6a5236');C(.52,.62,.3,x+1.7,.15,-2.25,'#6a5236')}
     B(.22,.5,.08,x,2.75,-2.4,'#2a2622',false);B(.09,.09,.35,x,2.8,-2.25,'#2a2622',false);
     C(.075,.05,.95,x,3,-2.05,'#4a2f1a').rotation.x=.18;C(.15,.11,.3,x,3.5,-1.96,'#2e2018');
     for(const y of[3.38,3.62])add(new THREE.TorusGeometry(.14,.018,6,14),L('#3a342e'),x,y,-1.96).rotation.x=Math.PI/2;
@@ -117,12 +119,11 @@ function make(){
   const n=90,pos=new Float32Array(n*3);for(let i=0;i<n;i++)pos.set([IN+rnd2(i)*W,rnd2(i+100)*6,-1.8+rnd2(i+200)*3],i*3);
   const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(pos,3));v.dust=new THREE.Points(dg,new THREE.PointsMaterial({color:'#e8c48a',size:.045,transparent:true,opacity:.55}));o.add(v.dust);
   v.lights=(LOW?[0,1]:[0,1,2,3]).map(()=>{const l=new THREE.PointLight('#ff8c30',0,12,2);o.add(l);return l});
-  // the pyramid seen from outside: no door, solid, with no door: players walk into its slope
-  v.front=new THREE.Group();world.add(v.front);
-  const tri=(pts,c,z)=>{const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(...p))),map=masonry.clone();map.needsUpdate=true;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(1/7,1/7);
-    const m=new THREE.MeshLambertMaterial({color:c,map,transparent:true});add(new THREE.ShapeGeometry(sh),m,0,0,z,v.front)};
-  tri([[58.4,-.3],[86,27],[99,-.3]],'#f0d4a4',1.7);tri([[99,-.3],[86,27],[114,-.3]],'#a8845c',1.69);
-  tri([[84,25],[86,27],[88,25]],'#ffcf4a',1.72);
+  // the way in is a rock tunnel, open on our side so the children can be seen walking through
+  slab([[MOUTH,CEIL],[DEEP,CEIL],[DEEP+.5,5],[DEEP+1,TOP],[OUT+1,TOP],[OUT+1,30],[62,30],[60.5,15],[58.6,10],[57,6.5],[56.8,4.2]],'#b88a5c',1.7,false);
+  for(let i=0;i<14;i++){const x=MOUTH+i*.68;rock(.3+rnd2(i+60)*.22,x,CEIL+.22,1.3-rnd2(i)*.5,'#8a6644')}       // rough tunnel roof
+  [[57.3,3.6,.75],[57.2,4.7,.9],[57.5,6,.7],[58.2,7.6,.8],[59,9.4,.9]].forEach(([x,y,r])=>rock(r,x,y,1.2,'#9a7450'));   // rim of the mouth
+  for(const[x,y,r]of[[57.5,.6,.9],[57.7,1.9,.7],[57.9,2.9,.65],[67.4,3.7,.7],[67.8,5,.55],[68.2,6.4,.6]])rock(r,x,y,-2,'#8a6644');
   plats.push({a:LEDGE[0],b:LEDGE[1],top:H,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
   coins=coins.filter(c=>c.position.x<IN-3||c.position.x>OUT||(world.remove(c),false));
   v.shown='';v.bx=BLOCK;v.peek=0;v.side=[0,0];return v}
@@ -148,12 +149,7 @@ function run(dt){const who=byKid();
 
 // ---------- what each phone shows ----------
 function draw(v,dt,t){const who=byKid();
-  // the pyramid stays solid: both walk into it, the screen darkens softly, and then they are inside
-  const far=gone?P.x:Math.max(P.x,F.x),behind=gone?P.x:Math.min(P.x,F.x);
-  const go=within?far>=59:behind>60.2||far>66;
-  if(go!==within){dark=Math.min(1,dark+dt*2.5);if(dark===1)within=go}else dark=Math.max(0,dark-dt*1.8);
-  veil.style.opacity=dark;fade=within?0:1;
-  v.o.visible=within;v.front.visible=!within;
+  const in01=Math.max(0,Math.min(1,(camX-57)/9));fade=1-in01*in01*(3-2*in01);   // follows the walk, never the clock
   const moved=Math.abs(S.bx-v.bx)>.001&&!S.done;v.bx+=(S.bx-v.bx)*Math.min(1,dt*14);
   v.block.position.set(v.bx,v.block.position.y+((S.done?-2.1:0)-v.block.position.y)*Math.min(1,dt*3),0);
   const sunk=S.done&&v.block.position.y<-1.95;v.block.visible=!sunk;v.slot.forEach(m=>m.visible=!sunk);   // ends as plain floor
@@ -188,12 +184,14 @@ function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
   for(const a of A.animals){if((a.type!=='snake'&&a.type!=='scorpion')||a.x0>58)continue;
     if(a.hx===undefined)Object.assign(a,{hx:a.x0,hz:a.z,px:a.x0,pz:a.z,face:1,mode:'wait',clock:0,held:true});
     const prey=(gone?[P]:[P,F]).filter(p=>p.y<2.5&&Math.abs(p.x-a.px)<3.5&&Math.abs(p.x-a.hx)<5).sort((p,q)=>Math.abs(p.x-a.px)-Math.abs(q.x-a.px))[0];
+    if(a.deaths!==deaths){Object.assign(a,{deaths,px:a.hx,pz:a.hz,mode:'wait',clock:0,rear:0})}   // after a fall they go home
     a.clock+=dt;a.rear=a.rear||0;a.lunge=0;let tz=a.hz,rear=0;
     if(a.mode==='wait'){const tx=prey?prey.x:a.hx,d=tx-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(!prey||Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),.6*dt)}
       if(prey){tz=.15;if(Math.abs(d)<1.1&&Math.abs(a.pz-tz)<.4){a.mode='ready';a.clock=0}}}
     else if(a.mode==='ready'){tz=.15;rear=1;if(a.clock>.9){a.mode='strike';a.clock=0;a.hit=false}}
     else if(a.mode==='strike'){tz=.15;rear=.6;a.lunge=Math.sin(Math.min(1,a.clock/.5)*Math.PI);
-      if(!a.hit&&a.clock>.25){const d=(P.x-a.px)*a.face;if(d>-.2&&d<1.1&&P.y<a.root.position.y+.5){a.hit=true;P.x-=a.face<0?.9:-.9;P.vx=0;P.vy=5;P.on=null;sfx('fall')}}
+      if(!a.hit&&a.clock>.25){a.hit=true;const gy=a.root.position.y;
+        if((solo?[P,F]:[P]).some(p=>{const d=(p.x-a.px)*a.face;return d>-.2&&d<1.1&&p.y<gy+.5})){die();return}}   // out, like every other danger
       if(a.clock>.5){a.mode='rest';a.clock=0}}
     else{tz=.15;if(a.clock>2.5){a.mode='wait';a.clock=0}}
     a.pz+=Math.sign(tz-a.pz)*Math.min(Math.abs(tz-a.pz),1.1*dt);a.rear+=(rear-a.rear)*Math.min(1,dt*5);
@@ -216,7 +214,7 @@ function solid(px,py,dt){
   const inside=P.x>LEDGE[0]-.55&&P.x<LEDGE[1]+.3;
   if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?FOOT:LEDGE[1]+.3;P.vx=0}}
 
-const oldBuild=build;build=function(n){oldBuild(n);R=null;veil.style.opacity=0;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;lad=false;fade=1;within=false;dark=0;R=make()};
+const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;lad=false;fade=1;R=make()};
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
   if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:Math.min(P.x,FOOT+.1),y:P.y};sfx('box');return}   // hands reach the edge
   if(S.rope&&P.y<H-.3&&Math.abs(P.x-FOOT)<.6){lad=true;auto=true;P.x=FOOT;sfx('box');return}
