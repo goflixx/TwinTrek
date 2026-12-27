@@ -611,7 +611,7 @@ const mesh=(g,c,w,h,d,x,y,z,o)=>{const m=new THREE.Mesh(box(w,h,d),new THREE.Mes
 function hall(){const g=new THREE.Group();world.add(g);V={g,who:[],fire:[]};
   // open door, climbing steps, and the walls that close the hall floor
   for(const d of[-.6,.6])mesh(g,'#f3e6cc',.14,2.4,.14,106+d,F0+1.2,-2.3);mesh(g,'#f3e6cc',1.34,.14,.14,106,F0+2.4,-2.3);
-  mesh(g,'#a9713f',1.3,.14,1.4,108,F0+1.13,0);mesh(g,'#a9713f',1.6,.14,1.4,110.2,DY-.07,0);
+  mesh(g,'#a9713f',2,.14,1.4,108.2,F0+1.13,0);mesh(g,'#a9713f',1.6,.14,1.4,110.2,DY-.07,0);
   for(const x of[DA,DB])mesh(g,'#7a3f30',.3,2.3,2,x,F0+1.15,-.2);
   // the chimney: floor, back, roof, and front plates between the openings
   const n=DB-DA,c=(DA+DB)/2;mesh(g,'#4a4f57',n,.14,1.6,c,DY-.07,-.1);mesh(g,'#2b2f36',n,1.4,.08,c,DY+.7,-.9);mesh(g,'#4a4f57',n,.1,1.6,c,DY+1.45,-.1);
@@ -621,14 +621,12 @@ function hall(){const g=new THREE.Group();world.add(g);V={g,who:[],fire:[]};
     mesh(g,'#5a3a50',1.3,.45,1,x+.2,F0+.25,-1.4);mesh(g,'#5a3a50',.25,1,1,x+.75,F0+.8,-1.4);
     mesh(g,shirt,.4,.8,.55,x+.25,F0+.9,-1.4);mesh(g,'#2b303a',.7,.22,.55,x-.1,F0+.55,-1.4);
     h.position.set(x+.2,F0+1.55,-1.4);mesh(h,'#c98e68',.45,.45,.45,0,0,0);mesh(h,'#1d130d',.5,.14,.5,0,.27,0);for(const z of[-.12,.12])mesh(h,'#101010',.04,.07,.07,-.24,.04,z);g.add(h);
-    const lamp=mesh(g,'#2ee06a',.18,.18,.18,x+.2,F0+2.15,-1.4);
-    const beam=mesh(g,'#ff3020',b-a,DY+.6-F0-1.7,.05,x,(F0+1.7+DY+.6)/2,-1,.22);
-    V.who.push({h,lamp,beam})});
+    V.who.push({h})});
   for(const x of FIRE){const f=new THREE.Group();g.add(f);for(let k=0;k<5;k++)mesh(f,k%2?'#ffd23a':'#ff5a1a',.16,.5+(k%3)*.3,.16,x-.36+k*.18,DY+.3+(k%3)*.15,0).material.emissive.set('#a03000');
     mesh(g,'#15171b',.9,.05,1,x,DY+.01,0);V.fire.push(f)}}
 
 const hBuild=build;build=function(n){hBuild(n);V=null;if(n!==2)return;
-  for(const[a,b,top]of[[107.6,108.4,F0+1.2],[109.6,DB,DY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'k',solid:true,m:new THREE.Group()});
+  for(const[a,b,top]of[[107.4,109,F0+1.2],[110,DB,DY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'k',solid:true,m:new THREE.Group()});
   hall()};
 const L=LEVELS[2];L.checks.push({x:129.6,y:DY});
 
@@ -643,7 +641,7 @@ const hStep=step;step=function(dt,t){
 const hMove=moveWorld;moveWorld=function(dt,t){hMove(dt,t);if(level!==2||!V)return;
   V.tv.material.emissive.set(Math.sin(t*9)+Math.sin(t*23)>0?'#3a6ab0':'#20406a');
   V.who.forEach((w,i)=>{const s=look(i);w.h.rotation.z+=((s===2?-1.1:s?-.45:0)-w.h.rotation.z)*Math.min(1,dt*9);
-    w.lamp.material.color.set(['#2ee06a','#ffb020','#ff2a20'][s]);w.lamp.material.emissive.set(['#0a4020','#805000','#900000'][s]);w.beam.visible=s===2});
+  });
   V.fire.forEach((f,i)=>{f.visible=burning(i);f.scale.y=.8+Math.sin(t*30+i)*.2;f.position.y=DY*(1-f.scale.y)})};
 
 // hands and knees inside the chimney
