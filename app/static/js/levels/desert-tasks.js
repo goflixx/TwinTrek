@@ -11,6 +11,8 @@ const fresh=()=>({bx:BLOCK,done:false,moving:false,rope:false,holder:-1,code:shu
 const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
 // the two characters by their own number, which stays the same when a solo player switches
 const byKid=()=>me?[F,P]:[P,F];
+// no bumping into each other at the face of the stone: there is room to stand side by side
+window.TwinTrekBeside=nx=>mine()&&!!S&&!S.done&&F.y<.2&&F.x>S.bx-1.5&&F.x<S.bx-1&&nx>S.bx-1.9;
 window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<1.15)||(y<H-.3&&x>LEDGE[0]-.3&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
 
 // ---------- painted stone and signs, made in code ----------
@@ -120,20 +122,16 @@ function make(){
   tri([[84,25],[86,27],[88,25]],'#ffcf4a',1.72);
   const hole=(w,h,x,y,c,z)=>{const m=new THREE.MeshBasicMaterial({color:c,transparent:true});v.skin.push(m);add(new THREE.PlaneGeometry(w,h),m,x,y,z,v.front)};
   hole(2,3,61.2,1.5,'#0b0705',1.75);hole(.45,3.5,60,1.7,'#8a6a44',1.77);hole(.45,3.5,62.4,1.7,'#8a6a44',1.77);hole(3.2,.5,61.2,3.45,'#c49a62',1.78);
-  // and far away on the horizon from the very first step
-  const tex=masonry.clone();tex.needsUpdate=true;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(10,5);
-  v.far=add(new THREE.ConeGeometry(19,17,4),new THREE.MeshLambertMaterial({color:'#e8bc80',map:tex,flatShading:true}),0,7,-58,world);v.far.rotation.y=Math.PI/6;
   plats.push({a:LEDGE[0],b:LEDGE[1],top:H,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
   coins=coins.filter(c=>c.position.x<IN-3||c.position.x>OUT||(world.remove(c),false));
-  v.shown='';v.bx=BLOCK;return v}
+  v.shown='';v.bx=BLOCK;v.peek=0;v.side=[0,0];return v}
 
 // ---------- the rules (host only). Every room is a different kind of problem ----------
 function run(dt){const who=byKid();
-  // 1: push together. One leans on the stone, the other leans on that one
+  // 1: shoulder to shoulder. The stone moves only while both lean on its face
   S.moving=false;
-  if(!S.done){const face=S.bx-1.15,f=who.findIndex(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1);
-    if(f>=0){const b=who[1-f],gap=who[f].x-b.x,both=solo?keys.r:keys.r&&want;
-      if(both&&b.y<.2&&gap>.25&&gap<1.3){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.done=true;sfx('win')}}}}
+  if(!S.done){const face=S.bx-1.15,both=solo?keys.r:keys.r&&want;
+    if(both&&who.every(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1)){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.done=true;sfx('win')}}}
   who.forEach((p,i)=>{if(!press[i])return;const other=who[1-i];
     // 2: the one on top lets the ladder down
     if(!S.rope&&p.y>H-.2&&Math.abs(p.x-LEDGE[0]-1.2)<1.1){S.rope=true;sfx('box')}
@@ -151,22 +149,25 @@ function run(dt){const who=byKid();
 function draw(v,dt,t){const who=byKid();
   fade+=((P.x>59.2?0:1)-fade)*Math.min(1,dt*3);v.o.visible=P.x>58.6||fade<.5;
   v.front.visible=fade>.02;v.skin.forEach(m=>m.opacity=fade);
-  v.far.visible=fade>.5&&camX<62;v.far.position.x=camX+(86-camX)*.34;
   const moved=Math.abs(S.bx-v.bx)>.001&&!S.done;v.bx+=(S.bx-v.bx)*Math.min(1,dt*14);
   v.block.position.set(v.bx,v.block.position.y+((S.done?-2.1:0)-v.block.position.y)*Math.min(1,dt*3),0);
   v.grit.forEach((g,i)=>{g.visible=S.moving||moved;const k=(t*2+i*.13)%1;g.position.set(v.bx-.9+rnd2(i)*.3-k*.5,.1+Math.sin(k*3.1)*.22,(rnd2(i+3)-.5)*1.8)});
-  if(S.moving||moved)who.forEach((p,i)=>{if(Math.abs(p.x-v.bx)<2.6&&p.y<.3)kids[i].shove=performance.now()+180});
+  if(S.moving||moved)who.forEach((p,i)=>{if(Math.abs(p.x-v.bx)<1.8&&p.y<.3)kids[i].shove=performance.now()+180});
   if(P.pushing)kids[me].shove=performance.now()+180;
   v.ladder.visible=S.rope;v.ladder.scale.y+=((S.rope?1:.04)-v.ladder.scale.y)*Math.min(1,dt*4);v.coil.visible=!S.rope;
   v.rubble.position.y+=((S.rope?-H-2:0)-v.rubble.position.y)*Math.min(1,dt*2);
   // the carried torch
   const h=S.holder<0?null:who[S.holder];
-  if(h){v.torch.position.set(h.x+h.face*.45,h.y+1,.45);v.torch.rotation.z=-h.face*.25}else{v.torch.position.set(STAND,1.15,-1);v.torch.rotation.z=0}
+  kids.forEach((k,i)=>k.torch=S.holder===i);v.torch.scale.setScalar(h?.75:1);
+  if(!h){v.torch.position.set(STAND,1.15,-1);v.torch.rotation.z=0}
   v.flame.burn(t);v.glow.position.set(v.torch.position.x,v.torch.position.y+.9,v.torch.position.z+.3);v.glow.intensity=S.lock?0:1.5+Math.sin(t*17)*.15;
-  const key=!S.lock&&S.holder===me&&Math.abs(P.x-WALL)<6?S.code.join(''):'';      // only the torch holder can read it
-  if(key!==v.shown){v.shown=key;v.mural.draw(g=>{if(!key)return;S.code.forEach((k,i)=>{const x=170+i*228;g.fillStyle='rgba(40,20,6,.85)';g.fillRect(x-96,24,192,208);
-      g.strokeStyle='#d8a848';g.lineWidth=6;g.strokeRect(x-96,24,192,208);g.shadowColor='#ffb020';g.shadowBlur=22;sign(g,k,x,128,62);g.shadowBlur=0})})}
-  v.stones.forEach(q=>q.s.position.y=S.lock||S.code.slice(0,S.n).includes(q.k)?-.18:0);
+  // only the holder reads it, and only as far as the flame reaches: faint from afar, clear up close
+  const lit=!S.lock&&S.holder===me?S.code.map((k,i)=>Math.round(Math.max(0,Math.min(1,1.35-Math.abs(P.x-(WALL-2.4+i*1.6))/2.6))*10)):[0,0,0,0];
+  const key=lit.some(n=>n)?S.code.join('')+lit.join():'';
+  if(key!==v.shown){v.shown=key;v.mural.draw(g=>{if(!key)return;S.code.forEach((k,i)=>{const x=170+i*228;g.globalAlpha=lit[i]/10;
+      const q=g.createRadialGradient(x,128,10,x,128,125);q.addColorStop(0,'rgba(255,205,120,.6)');q.addColorStop(1,'rgba(255,160,60,0)');g.fillStyle=q;g.fillRect(x-125,0,250,256);
+      g.strokeStyle='#3a1c06';sign(g,k,x,128,62);g.globalAlpha=1})})}
+  v.stones.forEach(q=>q.s.position.y+=((S.lock||S.code.slice(0,S.n).includes(q.k)?-.58:0)-q.s.position.y)*Math.min(1,dt*5));   // a right stone sinks half way
   v.pips.forEach((p,i)=>p.material.color.set(S.lock||i<S.n?'#ffc43a':'#2a2018'));
   v.door.position.set(DOOR,v.door.position.y+((S.lock?4.6:0)-v.door.position.y)*Math.min(1,dt*1.8),0);
   v.chains.forEach(c=>{c.tug=Math.max(0,c.tug-dt);c.g.position.y=-Math.sin(c.tug/.3*3.14)*.4});
@@ -207,6 +208,12 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&R){const k=1-fade;
     sun.intensity*=1-.85*k;hemi.intensity*=1-.6*k;
     if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
-    c.lookAt(camX,camY+1+.7*k+1.5*fade*(camX<56?1:0),0)}
+    // look down a little while both shoulder the stone, so both are seen side by side
+    const face=S.bx-1.15,near=[P,F].map(p=>!S.done&&p.y<.2&&p.x>face-.9&&p.x<face+.5);
+    R.peek+=((near[0]&&near[1]?1:0)-R.peek)*.08;c.position.y+=2.2*R.peek;c.position.x-=6.5*R.peek;c.lookAt(camX,camY+1+.7*k-.4*R.peek,0);
+    [0,1].forEach(i=>{R.side[i]+=((near[i===me?0:1]?1:0)-R.side[i])*.15;kids[i].position.z+=((i?.62:-.62)-kids[i].position.z)*R.side[i]});
+    // the torch sits in the holder's right hand
+    if(S.holder>=0){const hand=kids[S.holder].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(R.torch.position);R.torch.position.y+=.2;
+      R.torch.rotation.z=-byKid()[S.holder].face*.15;R.glow.position.set(R.torch.position.x,R.torch.position.y+.55,R.torch.position.z+.35)}}
   render(s,c)};
 })();
