@@ -60,10 +60,9 @@ function make(){
   const flat=(w,h,tex,x,y,z,glow)=>add(new THREE.PlaneGeometry(w,h),new (glow?THREE.MeshBasicMaterial:THREE.MeshPhongMaterial)({map:tex,transparent:true}),x,y,z);
   const W=OUT-IN,mid=(IN+OUT)/2,v={o};
   // the hall: stone on every side, so no sky is seen once inside
-  B(W+44,8,.5,mid,3.6,-2.7,'#b49a78');
-  B(W+40,24,.4,mid,19.5,-2.9,'#4a3a2a');
-  B(W+44,.12,3.6,mid,.02,-.6,'#8f7a60');
-  B(W+44,.7,16,mid,-.24,9.2,'#4a3b2c');
+  B(74,8,.5,97,3.6,-2.7,'#b49a78');
+  B(74,.12,3.6,97,.02,-.6,'#8f7a60');
+  B(74,.7,30,97,-.24,16.2,'#4a3b2c');
   for(let x=IN+3;x<OUT;x+=5.2)B(.8,.7,2.2,x,7.5,-1.9,'#7a6248');              // ceiling beams
   const carving=art2(1024,128,g=>{g.fillStyle='#4a2f18';g.fillRect(0,0,1024,128);g.fillStyle='#a88654';g.fillRect(0,8,1024,112);g.strokeStyle='#3a2010';for(let i=0;i<14;i++)sign(g,(i*3+1)%4,40+i*73,64,30)});
   for(let x=IN+4;x<OUT-2;x+=8.4)flat(7,.88,carving.t,x,5.4,-2.43);
@@ -120,9 +119,9 @@ function make(){
   v.lights=(LOW?[0,1]:[0,1,2,3]).map(()=>{const l=new THREE.PointLight('#ff8c30',0,12,2);o.add(l);return l});
   // the pyramid seen from outside: its front fades away as you step through the door
   v.front=new THREE.Group();world.add(v.front);v.skin=[];
-  const tri=(pts,c,z)=>{const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(...p))),map=masonry.clone();map.needsUpdate=true;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(1/7,1/7);
-    const m=new THREE.MeshLambertMaterial({color:c,map});v.skin.push(m);add(new THREE.ShapeGeometry(sh),m,0,0,z,v.front)};
-  tri([[58.4,-.3],[86,27],[99,-.3]],'#f0d4a4',1.7);tri([[99,-.3],[86,27],[114,-.3]],'#a8845c',1.69);tri([[84,25],[86,27],[88,25]],'#ffcf4a',1.72);
+  const sh=new THREE.Shape([[58,-.3],[61,10],[86,27],[134,11],[134,-.3]].map(q=>new THREE.Vector2(...q))),map=masonry.clone();
+  map.needsUpdate=true;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(1/7,1/7);
+  add(new THREE.ShapeGeometry(sh),new THREE.MeshLambertMaterial({color:'#d9b888',map}),0,0,-3.05,v.front);
   plats.push({a:LEDGE[0],b:LEDGE[1],top:H,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
   coins=coins.filter(c=>c.position.x<IN-3||c.position.x>OUT||(world.remove(c),false));
   v.lit={value:79};
@@ -152,9 +151,7 @@ function run(dt){const who=byKid();
 
 // ---------- what each phone shows ----------
 function draw(v,dt,t){const who=byKid();
-  const out=P.x>58?0:1;
-  if(out!==fade){fade=out;const q=curtain.style;q.transition='none';q.opacity=1;curtain.offsetHeight;q.transition='opacity 1.2s .15s';q.opacity=0}
-  v.o.visible=!fade;v.front.visible=!!fade;
+  fade=Math.max(0,Math.min(1,(62-P.x)/6));
   const moved=Math.abs(S.bx-v.bx)>.001&&!S.done;v.bx+=(S.bx-v.bx)*Math.min(1,dt*14);
   v.block.position.set(v.bx,v.block.position.y+((S.done?-2.1:0)-v.block.position.y)*Math.min(1,dt*3),0);
   v.grit.forEach((g,i)=>{g.visible=S.moving||moved;const k=(t*2+i*.13)%1;g.position.set(v.bx-.9+rnd2(i)*.3-k*.5,.1+Math.sin(k*3.1)*.22,(rnd2(i+3)-.5)*1.8)});
@@ -179,7 +176,7 @@ function draw(v,dt,t){const who=byKid();
   v.seal.visible=v.seal.position.y<4.2;
   v.chains.forEach(c=>{c.tug=Math.max(0,c.tug-dt);c.g.position.y=-Math.sin(c.tug/.3*3.14)*.4});
   v.seal.position.set(SEAL,v.seal.position.y+((S.open?4.6:S.pull*.45)-v.seal.position.y)*Math.min(1,dt*4),0);
-  const to=!S.done?79:!S.rope?88.5:!S.lock?101:200,edge=v.lit.value=Math.min(to,v.lit.value+3.5*dt);   // light creeps forward
+  const to=!S.done?79:!S.rope?88.5:!S.lock?101:200,edge=v.lit.value=Math.min(to,v.lit.value+(S.lock?14:3.5)*dt);   // light creeps forward
   v.torch.visible=v.torch.position.x<edge;if(!v.torch.visible)v.glow.intensity=0;
   v.fires.forEach(f=>{f.on=f.position.x<edge?Math.min(1,(f.on||0)+dt/1.8):0;f.visible=f.on>0;f.scale.setScalar(f.on||.001);f.burn(t)});   // torches catch one by one
   const a=v.dust.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*(.08+(i%5)*.03);a.setY(i,y<0?6:y)}a.needsUpdate=true;
@@ -192,6 +189,7 @@ function solid(px,py,dt){
   if(wall(S.bx,1.15,2.2,S.done)&&keys.r)P.pushing=true;
   wall(DOOR,.65,4.6,S.lock);wall(SEAL,.65,4.6,S.open);
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
+  if(P.x>111.6){P.x=111.6;P.vx=0}
   // over the top: hang on the edge, press up, knee over, stand
   if(climb){climb.t+=dt/1.4;const k=Math.min(1,climb.t),part=(a,b)=>Math.max(0,Math.min(1,(k-a)/(b-a)));
     P.y=climb.y+(H-.85-climb.y)*part(0,.4)+.7*part(.4,.75)+.15*part(.75,1);P.x=climb.x+(LEDGE[0]+.3-climb.x)*part(.6,1);P.vx=P.vy=0;if(k===1)climb=null;return}
@@ -218,13 +216,15 @@ function climbPose(){[P,F].forEach((p,n)=>{const i=n?1-me:me,k=kids[i],top=p.y>H
     set(l,-.25*(1-up),.4*(1-up));set(r,(-.25-1.5*press)*(1-up),(.4+1.6*press)*(1-up))}
   k.body.rotation.set(lean,0,0);k.body.position.set(0,(1-Math.cos(lean))*.74,-Math.sin(lean)*.74)})}
 
-const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;fade=1;held=false;lad=[null,null];R=make();LEVELS[3].door=111.2};
+const oldBuild=build;build=function(n){cutList.forEach(m=>m.clippingPlanes=null);cutList=[];oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;fade=1;held=false;lad=[null,null];R=make();cutOutdoor();LEVELS[3].door=111.2};
 $('a').addEventListener('pointerdown',()=>held=true);for(const e of['pointerup','pointercancel','pointerleave'])$('a').addEventListener(e,()=>held=false);
 addEventListener('keydown',e=>{if(e.key==='e')held=true});addEventListener('keyup',e=>{if(e.key==='e')held=false});addEventListener('blur',()=>held=false);
 // solo: a child left on the ladder stays there
 const oldRest=rest;rest=function(dt){const h=lad[1-me];if(mine()&&h!==null){F.y=F.ty=h;F.vy=0;return}oldRest(dt)};
-const curtain=document.body.appendChild(document.createElement('div'));
-curtain.style.cssText='position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:1';
+// outdoor things are cut away only where the hall stands
+const cutPlanes=[new THREE.Plane(new THREE.Vector3(-1,0,0),IN),new THREE.Plane(new THREE.Vector3(0,0,-1),-3)];let cutList=[];
+function cutOutdoor(){gl.localClippingEnabled=true;world.children.forEach(c=>{if(c!==R.o&&c!==R.front&&!c.isLight)c.traverse(q=>{[].concat(q.material||[]).forEach(m=>{
+  if(!m.isShaderMaterial){m.clippingPlanes=cutPlanes;m.clipIntersection=true;m.needsUpdate=true;cutList.push(m)}})})})}
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
   if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:P.x,y:P.y};sfx('box');return}   // hands reach the edge
   if(host())press[me]=1;else send({t:'dtuse',level})};
@@ -251,7 +251,5 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     if(S.holder>=0){const hand=kids[S.holder].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(R.torch.position);R.torch.position.y+=.2;
       R.torch.rotation.z=-byKid()[S.holder].face*.15;R.glow.position.set(R.torch.position.x,R.torch.position.y+.55,R.torch.position.z+.35)}
     climbPose()}
-  // inside, draw only the pyramid: no outdoor grass or sand showing through
-  const hide=s===scene&&mine()&&R&&!fade?world.children.filter(q=>q!==R.o&&q.visible&&!q.isLight):[];
-  hide.forEach(q=>q.visible=false);render(s,c);hide.forEach(q=>q.visible=true)};
+  render(s,c)};
 })();
