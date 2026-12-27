@@ -217,7 +217,7 @@ async def lobby(ws: WebSocket):
     if not name:
         return await send(ws, {"t": "error", "msg": "Sign in to play online."})
     me = waiting[key] = {"ws": ws, "name": name, "asked": set(), "map": mapno(ws.query_params.get("map")),
-                         "region": ws.query_params.get("region", "")[:2]}
+                         "region": ws.query_params.get("region", "")[:3]}
     try:
         await roster()
         while True:
