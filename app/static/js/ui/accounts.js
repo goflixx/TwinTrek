@@ -81,7 +81,7 @@ const askRow=f=>row(f.name,'wants to be your friend',choices({...f,state:'receiv
 const empty=text=>el('p',text,'empty');
 // the "1 new" tag on the profile button
 let fresh={new:0,requests:0};
-function badge(n){fresh=n;for(const [id,v,t] of [['aNew',n.requests,' new'],['aMsgNew',n.new,'']]){const b=$(id);if(b){b.textContent=v+t;b.hidden=!v}}}
+function badge(n){fresh=n;for(const [id,v,t] of [['aNew',n.requests,' new'],['aMsgNew',n.new,''],['mNew',n.new,'']]){const b=$(id);if(b){b.textContent=v+t;b.hidden=!v}}}
 const inbox=()=>user&&api('inbox').then(badge).catch(()=>{});
 async function card(){
   if(store.card&&store.social)drawCard(store.card,store.social);else $('flist').replaceChildren(empty('Loading…'));
