@@ -338,9 +338,30 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
 // and tips it. Three loads make three concrete steps, the only way back up.
 let digging=false,live=null,seen=-1,holding=false,air={y:0,me:0},S3=null;
 const climbs={},LADDERS=[47],DECK_END=52.5,RING=50.5,START=51,CHUTE=56,DUMP=65.6,LOADS=3;
-const STEPS=[[67,68.6,DEEP+1.2],[68.6,70.3,DEEP+2.4],[70.3,72,0]];
+// a real staircase from STAIR to the far wall, five treads for every load
+const STAIR=67,TREADS=15,RUN=(PIT[1]-STAIR)/TREADS,RISE=-DEEP/TREADS,PER=TREADS/LOADS,GRIP=1.55;
+const concrete=canvasTex(256,(g,s)=>{speckle(g,s,'#bcbdbb',['#8b8c89','#e3e3de','#6f706d','#a9a69e'],3200,3,3)});
+const stripes=canvasTex(128,g=>{g.fillStyle='#f4f1e8';g.fillRect(0,0,128,128);g.fillStyle='#f26a1a';for(let x=-128;x<256;x+=48){g.beginPath();g.moveTo(x,128);g.lineTo(x+24,128);g.lineTo(x+88,0);g.lineTo(x+64,0);g.fill()}});
+const pushAt=[-1e4,-1e4];let lamps2=[],laid=0;
+function stairSection(n){const g=node();g.position.y=DEEP;const stone=new THREE.MeshLambertMaterial({map:concrete});
+  for(let k=n*PER;k<(n+1)*PER;k++){const x=STAIR+k*RUN,h=(k+1)*RISE,m=new THREE.Mesh(box(RUN,h,1.8),stone);m.position.set(x+RUN/2,h/2,0);m.receiveShadow=true;g.add(m);
+    bx(g,'#d9d9d4',RUN+.05,.05,1.86,x+RUN/2-.025,h-.022,0);bx(g,'#f2c230',.07,.012,1.8,x+.03,h+.006,0);bx(g,'#5d5e5b',.012,.04,1.8,x-.004,h-.07,0);
+    // tie holes and pour lines left by the wooden mould
+    for(let y=.3;y<h-.2;y+=.6)cy(g,'#55564f',.028,.02,x+RUN/2,y,.905,8).rotation.x=1.5708;
+    for(let y=.6;y<h-.1;y+=.6)bx(g,'#8a8b86',RUN,.012,.012,x+RUN/2,y,.902);
+    if(k%2===0){cy(g,'#f2b51d',.028,.8,x+RUN/2,h+.4,-.82,8);bx(g,'#39404a',.11,.025,.11,x+RUN/2,h+.012,-.82)}}
+  const x0=STAIR+n*PER*RUN,dx=PER*RUN,dy=PER*RISE,len=Math.hypot(dx,dy),tilt=Math.atan2(dy,dx),mx=x0+dx/2,my=n*PER*RISE+dy/2;
+  cy(g,'#f2b51d',.035,len,mx,my+.86,-.82,10).rotation.z=tilt-1.5708;cy(g,'#c9930f',.022,len,mx,my+.48,-.82,8).rotation.z=tilt-1.5708;
+  bx(g,'#8a5a30',len,.13,.04,mx,my-.12,.93).rotation.z=tilt;
+  for(let i=0;i<4;i++)cy(g,'#7a4a32',.016,.22,x0+dx-.12,(n+1)*PER*RISE+.11,-.55-i*.09,6);
+  g.visible=false;return g}
+function barricade(x,z,h,label){const g=node();g.position.set(x,0,z);const face=new THREE.MeshLambertMaterial({map:stripes});
+  for(const d of[-.85,.85]){bx(g,'#59616c',.08,h,.08,d,h/2,0);bx(g,'#2b2f36',.14,.05,.55,d,.025,0);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),new THREE.MeshLambertMaterial({color:'#ffb020'}));lamp.position.set(d,h+.1,0);g.add(lamp);lamps2.push(lamp)}
+  for(const y of[h-.14,h*.45]){const b=new THREE.Mesh(box(2,.22,.07),face);b.position.set(0,y,.05);g.add(b)}
+  if(label){for(const d of[-.6,.6])cy(g,'#59616c',.03,.6,d,h+.3,0,8);sign(label,2,x,h+.85,z+.06,'#f2c230','#10151c')}}
 const fresh=(loads=0)=>({loads,fill:0,cart:loads?CHUTE:START});S3=fresh();
-let cart,cartWheels=[],wet,ringM,stream,puddle,blocks=[],decks=[],barrier,pourUntil=0,told=0,beat=0,tipped=-1e4,hints={},built=0;
+let cart,cartWheels=[],wet,ringM,stream,puddle,blocks=[],barrier,pourUntil=0,told=0,beat=0,tipped=-1e4,hints={},built=0;
 const tell=extra=>send(Object.assign({t:'pit',level,d:deaths,s:{loads:S3.loads,fill:S3.fill,cart:S3.cart}},extra));
 const hint=(k,text)=>{if(!hints[k]){hints[k]=1;toast(text)}};
 const grate=canvasTex(128,g=>{g.fillStyle='#596069';g.fillRect(0,0,128,128);g.fillStyle='#22262c';for(let y=6;y<128;y+=20)for(let x=4;x<128;x+=32){g.fillRect(x+(y/20|0)%2*14,y,22,8)}g.strokeStyle='#8d949c';g.lineWidth=3;g.strokeRect(1,1,126,126)});
@@ -370,7 +391,7 @@ function works(){
   for(const z of[-.95,.95])bx(live,'#f2c230',1.7,.04,.14,DUMP,DEEP+.13,z);sign('DUMP',1.1,DUMP,DEEP+1.9,-2,'#f2c230','#10151c');
   // street barrier at the far edge, up until the steps are finished
   barrier=node();for(const z of[-1.2,0,1.2])cy(barrier,'#f6f2e8',.05,.9,PIT[1]+.1,.45,z);for(const y of[.45,.8])bx(barrier,'#c4121f',.1,.14,2.6,PIT[1]+.1,y,0)}
-function dig(){digging=true;cartWheels=[];blocks=[];decks=[];hints={};pourUntil=0;S3=fresh();seen=-1;built=0;tipped=-1e4;live=node(world);const w=PIT[1]-PIT[0],mid=(PIT[0]+PIT[1])/2,S=node();
+function dig(){digging=true;cartWheels=[];blocks=[];hints={};pourUntil=0;S3=fresh();seen=-1;built=0;tipped=-1e4;live=node(world);const w=PIT[1]-PIT[0],mid=(PIT[0]+PIT[1])/2,S=node();
   // earth: floor, back wall with layers and buried stones, concrete lining
   B('#4f3f30',w,1.6,8,mid,DEEP-.8,1);B('#6d573f',w,3.6,.6,mid,DEEP/2,-2.7);
   for(const[y,h,c]of[[-.18,.34,'#3c3025'],[-.55,.3,'#8a6c4c'],[-1.5,.5,'#7a6248'],[-2.35,.18,'#a1855f'],[-3,.55,'#54422f']])B(c,w,h,.1,mid,y,-2.37);
@@ -397,12 +418,13 @@ function dig(){digging=true;cartWheels=[];blocks=[];decks=[];hints={};pourUntil=
   works();ladder(LADDERS[0]);
   // the trolley: open tub on four wheels, with a push handle and wet concrete that rises as it fills
   cart=node();cart.position.x=S3.cart;bx(cart,'#6b4630',1.5,.1,1.3,0,DEEP+.3,0);for(const z of[-.66,.66]){bx(cart,'#7d5a3c',1.5,.56,.08,0,DEEP+.62,z);for(const x of[-.66,0,.66])bx(cart,'#2b2f36',.09,.6,.1,x,DEEP+.62,z*1.02)}
-  for(const x of[-.74,.74])bx(cart,'#7d5a3c',.08,.56,1.3,x,DEEP+.62,0);cy(cart,'#c4121f',.05,1.2,-.95,DEEP+1,0).rotation.x=1.5708;for(const z of[-.55,.55])bx(cart,'#39404a',.3,.06,.06,-.83,DEEP+.95,z);
+  for(const x of[-.74,.74])bx(cart,'#7d5a3c',.08,.56,1.3,x,DEEP+.62,0);cy(cart,'#c4121f',.04,.8,-1.17,DEEP+.82,0).rotation.x=1.5708;for(const z of[-.36,.36]){bx(cart,'#39404a',.46,.055,.055,-.96,DEEP+.82,z);bx(cart,'#39404a',.055,.2,.055,-.76,DEEP+.82,z)}
   wet=bx(cart,'#9a9d9f',1.4,.5,1.22,0,DEEP+.6,0);wet.visible=false;
   for(const x of[-.48,.48])for(const z of[-.9,.9]){const q=node(cart);q.position.set(x,DEEP+.25,z);cy(q,'#2b2f36',.2,.09,0,0,0,20).rotation.x=1.5708;bx(q,'#9aa0a6',.32,.05,.11,0,0,0);cartWheels.push(q)}
-  // the three steps: nothing there until a load is tipped
-  STEPS.forEach(([a,b,top])=>{const g=node(),h=top-DEEP;g.position.set((a+b)/2,DEEP,0);bx(g,'#a7a9ab',b-a,h,1.8,0,h/2,0);bx(g,'#c4c6c8',b-a+.04,.08,1.84,0,h-.03,0);bx(g,'#f2c230',.09,.03,1.8,-(b-a)/2+.06,h+.015,0);
-    g.visible=false;blocks.push(g);const q={a,b,top,off:0,d:0,dy:0,t:'s',solid:false,m:new THREE.Group()};decks.push(q);plats.push(q)});
+  // the stairs: nothing there until a load is tipped
+  laid=0;for(let n=0;n<LOADS;n++)blocks.push(stairSection(n));
+  // construction barricades where the work begins and ends; the walking lane between each pair stays open
+  lamps2=[];barricade(44.2,-2.1,1.1,'ROAD WORK');barricade(44.2,2.2,.6);barricade(72.9,-2.1,1.1,'WORK ENDS');barricade(72.9,2.2,.6);
   // low light: shade the earth behind and under the children, leaving warm pools at the lamps
   const shade=(w,h,x,y,z,o,flat)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:'#05060c',transparent:true,opacity:o,depthWrite:false}));q.position.set(x,y,z);if(flat)q.rotation.x=-Math.PI/2;live.add(q)};
   shade(w,3.4,mid,DEEP+1.7,-1.93,.68);shade(w,7,mid,DEEP+.115,1.55,.55,true);
@@ -417,8 +439,11 @@ const pitMove=moveWorld;moveWorld=function(dt,t){pitMove(dt,t);if(!mine()||!live
   const now=performance.now(),pouring=now<pourUntil&&S3.loads<LOADS,filling=pouring&&atChute()&&S3.fill<1;
   if(filling){S3.fill=Math.min(1,S3.fill+dt*.3);if(S3.fill===1){sfx('coin');toast('Trolley full. Push it to DUMP.')}}
   const top=plats.find(q=>q.cart);if(top)Object.assign(top,{a:S3.cart-.5,b:S3.cart+.5});
-  if(S3.loads>built){built=S3.loads;if(built<=LOADS&&playing){sfx('win');toast(built<LOADS?'Concrete step '+built+' of 3 is set.':'The way up is ready. Climb the steps.')}}
-  blocks.forEach((g,i)=>{const on=i<S3.loads;decks[i].solid=on;g.visible=on;g.scale.y=on?Math.min(1,g.scale.y+dt*1.6):.02});
+  if(S3.loads>built){built=S3.loads;if(built<=LOADS&&playing){sfx('win');toast(built<LOADS?'Stairs '+built+' of 3 are set.':'The stairs are ready. Walk up.')}}
+  // each load adds five treads that can be walked straight up
+  for(;laid<S3.loads&&laid<LOADS;laid++)for(let k=laid*PER;k<(laid+1)*PER;k++){const a=STAIR+k*RUN;plats.push({a,b:a+RUN,top:DEEP+(k+1)*RISE,off:0,d:0,dy:0,t:'g',solid:true,m:new THREE.Group()})}
+  blocks.forEach((g,i)=>{const on=i<S3.loads;if(on&&!g.visible)g.scale.y=.02;g.visible=on;g.scale.y=Math.min(1,g.scale.y+dt*1.6)});
+  lamps2.forEach((l,i)=>l.material.emissive.set(Math.sin(t*5+i*3.14)>0?'#d97a00':'#201000'));
   barrier.visible=S3.loads<LOADS;
   if(pouring)ringM.rotation.z-=dt*4;
   stream.visible=pouring;puddle.visible=pouring&&!filling&&!atChute();
@@ -430,7 +455,7 @@ const pitMove=moveWorld;moveWorld=function(dt,t){pitMove(dt,t);if(!mine()||!live
 // hold the hand button to climb or to turn the ring, let go to stop
 const ladderAt=p=>LADDERS.findIndex(x=>Math.abs(p.x-x)<.75);
 const atRing=p=>Math.abs(p.x-RING)<.9&&Math.abs(p.y)<.3;
-const atCart=p=>p.y<DEEP+.3&&p.x<S3.cart-.8&&p.x>S3.cart-1.25;
+const atCart=p=>p.y<DEEP+.3&&p.x<S3.cart-.9&&p.x>S3.cart-2.2;
 const canDump=p=>S3.fill>=1&&S3.cart>=DUMP-.05&&p.y<DEEP+.3&&Math.abs(p.x-S3.cart)<1.8;
 function dump(){S3.loads++;S3.fill=0;S3.cart=CHUTE;tipped=performance.now();sfx('box');tell({tip:1})}
 const pitStep=step;step=function(dt,t){const x0=P.x;pitStep(dt,t);if(!mine()||!playing||freeze>0)return;
@@ -446,22 +471,23 @@ const pitStep=step;step=function(dt,t){const x0=P.x;pitStep(dt,t);if(!mine()||!p
   if(S3.loads<LOADS&&x0<=PIT[1]+.1&&P.x>PIT[1]-.3&&P.x<PIT[1]+1){P.x=PIT[1]-.3;P.vx=0}
   if(atRing(P)&&S3.loads<LOADS){hint('ring','Hold ✋ to turn the ring and pour concrete.');if(holding&&P.on){pourUntil=now+350;say({pour:1})}}
   if(P.y<-.8&&inPit(P.x)){
-    hint('pit','Push the trolley under the chute.');
+    hint('pit','Stand behind the trolley and hold ✋ to push it under the pipe.');
     // one child pushes by hand. An empty trolley stops under the chute, a full one goes on to the drop
     const limit=S3.fill>=1?DUMP:CHUTE;
-    if(keys.r&&atCart(P)&&P.on){
-      if(S3.cart<limit){S3.cart=Math.min(limit,S3.cart+1.4*dt);say();if(S3.cart===limit)tell()}
-      else if(S3.fill<1&&S3.loads<LOADS)hint('wait','Trolley is under the chute. Friend: turn the ring above.')}
+    // hold the hand button behind the trolley: the child takes the handle at arm's length and walks it along
+    if(holding&&P.on&&atCart(P)){const want=S3.cart-GRIP,step3=Math.max(-3*dt,Math.min(3*dt,want-x0));P.x=x0+step3;P.vx=0;P.face=1;pushAt[me]=now;
+      if(Math.abs(P.x-want)<.06){if(S3.cart<limit){S3.cart=Math.min(limit,S3.cart+1.2*dt);P.x=S3.cart-GRIP;if(S3.cart===limit)tell({push:1})}
+        else if(S3.fill<1&&S3.loads<LOADS)hint('wait','Trolley is under the pipe. Friend: turn the ring above.')}
+      say({push:1})}
     if(canDump(P))hint('dump'+S3.loads,'Press ✋ to tip the concrete.');
     // solid sides: trolley and finished steps
-    if(P.y<DEEP+.85&&Math.abs(P.x-S3.cart)<1.05){P.x=S3.cart+(x0<S3.cart?-1.05:1.05);P.vx=0}
-    decks.forEach(q=>{if(q.solid&&P.y<q.top-.08&&x0<=q.a-.24&&P.x>q.a-.25){P.x=q.a-.25;P.vx=0}})}
+    if(P.y<DEEP+.85&&Math.abs(P.x-S3.cart)<1.05){P.x=S3.cart+(x0<S3.cart?-1.05:1.05);P.vx=0}}
   // falling off the walkway hurts; dropping off a concrete step does not
   if(P.on||air.me!==me)air={y:P.y,me};else if(air.y>-.3&&P.y<-2&&P.x>PIT[0]&&P.x<DECK_END+3){air.y=P.y;die()}};
 // the other child rests on the ladder too
 const pitRest=rest;rest=function(dt){const c=climbs[1-me];if(c){F.x=F.tx=c.x;F.y=F.ty=c.y;F.vy=0;return}pitRest(dt)};
 const hold=v=>holding=v;
-const pitAct=act;act=function(){if(mine()&&playing&&P.on&&freeze<=0){if(ladderAt(P)>=0||atRing(P))return;if(canDump(P))return dump()}pitAct()};
+const pitAct=act;act=function(){if(mine()&&playing&&P.on&&freeze<=0){if(ladderAt(P)>=0||atRing(P))return;if(canDump(P))return dump();if(atCart(P))return}pitAct()};
 $('a').onpointerdown=()=>{hold(true);act()};for(const e of['pointerup','pointercancel','pointerleave'])$('a').addEventListener(e,()=>hold(false));
 addEventListener('keydown',e=>{if(e.key==='e')hold(true)});addEventListener('keyup',e=>{if(e.key==='e')hold(false)});addEventListener('blur',()=>hold(false));
 // keep the two phones the same: within one load fill and trolley only go forward, and a newer load wins
@@ -469,13 +495,15 @@ const pitConnect=connect;connect=function(...a){pitConnect(...a);const was=ws.on
   if(m.t==='pit'){if(m.level===level&&m.d===deaths){const n=m.s;
       if(n.loads>S3.loads){if(m.tip)tipped=performance.now();S3={loads:n.loads,fill:n.fill,cart:n.cart}}
       else if(n.loads===S3.loads){S3.fill=Math.max(S3.fill,n.fill);S3.cart=Math.max(S3.cart,n.cart)}
-      if(m.pour)pourUntil=performance.now()+500}return}
+      if(m.pour)pourUntil=performance.now()+500;if(m.push)pushAt[1-me]=performance.now()}return}
   was(e);if(m.t==='back'&&mine())tell()}};
 // on a ladder a child faces it and climbs hand over hand, then steps across to the lane over half a second
 const lean=[0,0];let drawnAt=0;
 const pitDraw=gl.render;gl.render=(s,c)=>{if(s===scene&&mine()){const now=performance.now(),dt=Math.min(.1,(now-drawnAt)/1000);drawnAt=now;
     kids.forEach((k,i)=>{const p=i===me?P:F,on=p.y>DEEP+.04&&p.y<-.04&&LADDERS.some(x=>Math.abs(p.x-x)<.4);
       lean[i]=Math.max(0,Math.min(1,lean[i]+(on?dt:-dt)*2.2));const e=lean[i]*lean[i]*(3-2*lean[i]);k.position.z+=(1.36-k.position.z)*e;
+      if(playing&&now-pushAt[i]<350&&p.y<DEEP+.3){const [,,a,b]=k.limbs;[a,b].forEach(g=>{g.rotation.set(-1.25,0,0);g.joint.rotation.x=-.12;g.fingers.rotation.x=-1.3});
+        const lean2=.26;k.body.rotation.set(lean2,0,0);k.body.position.z=-Math.sin(lean2)*.74;k.body.position.y=(1-Math.cos(lean2))*.74}
       if(on){const q=p.y*10.5,[l,r,a,b]=k.limbs;k.rotation.y=Math.PI;k.body.rotation.set(0,0,0);k.body.position.set(0,0,0);
         [[a,1],[b,-1]].forEach(([g,d])=>{g.rotation.set(-2.45+d*Math.sin(q)*.42,0,0);g.joint.rotation.x=-.45-Math.max(0,-d*Math.sin(q))*.8});
         [[l,-1],[r,1]].forEach(([g,d])=>{const u=Math.max(0,d*Math.sin(q));g.rotation.set(-.2-u*.9,0,0);g.joint.rotation.x=.3+u*1.2})}})}
