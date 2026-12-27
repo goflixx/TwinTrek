@@ -1,5 +1,5 @@
 """TwinTrek rooms: two fixed seats that survive dropped connections."""
-import asyncio, os, secrets, time
+import asyncio, json, os, secrets, time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from . import accounts as auth
 
@@ -9,6 +9,19 @@ router, rooms = APIRouter(), {}
 REGION = os.getenv("KOYEB_REGION", "")
 # SERVER_NAME (set on your host) is the name players see
 REGION = os.getenv("SERVER_NAME") or {"sin": "Singapore", "fra": "Germany", "was": "USA"}.get(REGION, REGION)
+
+# SERVERS lists every region the player can choose, for example
+# {"Singapore": "https://sg.example.com", "Germany": "https://de.example.com"}
+try:
+    SERVERS = [{"name": n, "url": u} for n, u in json.loads(os.getenv("SERVERS") or "{}").items()]
+except (ValueError, AttributeError):
+    SERVERS = []
+
+
+@router.get("/servers")
+def servers():
+    return {"current": REGION, "list": SERVERS}
+
 
 # STUN finds a direct path. An optional TURN server (set in Koyeb) carries movement when there is none
 ICE = [{"urls": "stun:stun.l.google.com:19302"}]
