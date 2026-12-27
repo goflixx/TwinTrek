@@ -1,5 +1,5 @@
 """TwinTrek rooms: two fixed seats that survive dropped connections."""
-import asyncio, json, os, secrets, time
+import asyncio, os, secrets, time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from . import accounts as auth
 
@@ -9,19 +9,6 @@ router, rooms = APIRouter(), {}
 REGION = os.getenv("KOYEB_REGION", "")
 # SERVER_NAME (set on your host) is the name players see
 REGION = os.getenv("SERVER_NAME") or {"sin": "Singapore", "fra": "Germany", "was": "USA"}.get(REGION, REGION)
-
-# SERVERS lists every region the player can choose, for example
-# {"Singapore": "https://sg.example.com", "Germany": "https://de.example.com"}
-try:
-    SERVERS = [{"name": n, "url": u} for n, u in json.loads(os.getenv("SERVERS") or "{}").items()]
-except (ValueError, AttributeError):
-    SERVERS = []
-
-
-@router.get("/servers")
-def servers():
-    return {"current": REGION, "list": SERVERS}
-
 
 # STUN finds a direct path. An optional TURN server (set in Koyeb) carries movement when there is none
 ICE = [{"urls": "stun:stun.l.google.com:19302"}]
@@ -211,10 +198,15 @@ def pal(mine, theirs):   # the other player, for the friend request
 waiting = {}   # public waiting room: id -> player
 
 
+def together(a, b):
+    """Same map, and the same match region unless one of them chose Auto."""
+    return a["map"] == b["map"] and (not a["region"] or not b["region"] or a["region"] == b["region"])
+
+
 async def roster():
     for k, p in list(waiting.items()):
         await send(p["ws"], {"t": "players", "region": REGION, "list": [{"id": i, "name": q["name"]}
-                   for i, q in list(waiting.items()) if i != k and q["map"] == p["map"]]})
+                   for i, q in list(waiting.items()) if i != k and together(p, q)]})
 
 
 @router.websocket("/lobby")
@@ -224,13 +216,14 @@ async def lobby(ws: WebSocket):
     name = await asyncio.to_thread(auth.user_name, sid) if auth.URI else "Player " + key[:4]
     if not name:
         return await send(ws, {"t": "error", "msg": "Sign in to play online."})
-    me = waiting[key] = {"ws": ws, "name": name, "asked": set(), "map": mapno(ws.query_params.get("map"))}
+    me = waiting[key] = {"ws": ws, "name": name, "asked": set(), "map": mapno(ws.query_params.get("map")),
+                         "region": ws.query_params.get("region", "")[:2]}
     try:
         await roster()
         while True:
             m = await ws.receive_json()
             t, other = m.get("t"), waiting.get(str(m.get("id")))
-            if not other or other is me or other["map"] != me["map"]:
+            if not other or other is me or not together(me, other):
                 continue
             if t == "cancel":
                 me["asked"].discard(str(m["id"]))
