@@ -61,7 +61,8 @@ function make(){
   B(W+40,24,.4,mid,19.5,-2.9,'#4a3a2a');
   B(W,.12,3.6,mid,.02,-.6,'#8f7a60');
   B(W,.7,16,mid,-.24,9.2,'#4a3b2c');
-  for(const x of[IN,OUT]){for(const d of[-1,1])B(1.5,7.6,1,x+d*1.5,3.8,-2,'#c4a67c');B(5.2,1.1,1.2,x,7.6,-2,'#a98c66')}
+  B(16,8,.5,IN-12,3.6,-2.7,'#b49a78');B(20,.12,3.6,IN-10,.02,-.6,'#8f7a60');B(20,.7,16,IN-10,-.24,9.2,'#4a3b2c');   // past the entrance, so no desert shows inside
+  for(const d of[-1,1])B(1.5,7.6,1,OUT+d*1.5,3.8,-2,'#c4a67c');B(5.2,1.1,1.2,OUT,7.6,-2,'#a98c66');   // pillars at the way out only
   for(let x=IN+3;x<OUT;x+=5.2)B(.8,.7,2.2,x,7.5,-1.9,'#7a6248');              // ceiling beams
   const carving=art2(1024,128,g=>{g.fillStyle='#4a2f18';g.fillRect(0,0,1024,128);g.fillStyle='#a88654';g.fillRect(0,8,1024,112);g.strokeStyle='#3a2010';for(let i=0;i<14;i++)sign(g,(i*3+1)%4,40+i*73,64,30)});
   for(let x=IN+4;x<OUT-2;x+=8.4)flat(7,.88,carving.t,x,5.4,-2.43);
