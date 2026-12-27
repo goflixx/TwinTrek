@@ -11,9 +11,11 @@ window.TwinTrekExtras = (() => {
   const lathe = (p, pts, c, sz) => add(p, new T.LatheGeometry(pts.map(q => new T.Vector2(...q)), 24), c, 0, 0, 0, 1, 1, sz);
 
   function hairdo(h, o) {
-    const c = o.hair, cap = (from, len, t0, t1) => add(h, new T.SphereGeometry(.124, 28, 18, from, len, t0, t1), c, 0, .006, -.006, .95, 1.16, 1.03, 30);
+    const c = o.hair, cap = (from, len, t0, t1) => add(h, new T.SphereGeometry(.119, 32, 20, from, len, t0, t1), c, 0, .008, -.006, .95, 1.17, 1.03, 30);
+    mat(c, 30).side = T.DoubleSide;
     cap(Math.PI, Math.PI, 0, 2.2);
-    if (o.style !== 'bald') cap(0, 6.3, 0, .85).rotation.x = -.3;
+    if (o.style !== 'bald') cap(Math.PI - .4, Math.PI + .8, 0, 1.45);
+    if (o.style !== 'bald') cap(0, 6.3, 0, 1.02).rotation.x = -.27;
     if (o.style === 'long') add(h, new T.CylinderGeometry(.11, .14, .27, 24, 1, true, 1.6, 3.1), c, 0, -.1, -.01).material.side = T.DoubleSide;
     if (o.style === 'bun') ball(h, .06, c, 0, .09, -.12);
     if (o.style === 'pony') { ball(h, .045, c, 0, .05, -.13); ball(h, .05, c, 0, -.05, -.16, .8, 2.1, .8); }
@@ -21,71 +23,92 @@ window.TwinTrekExtras = (() => {
   }
 
   function face(h, o) {
-    ball(h, .115, o.skin, 0, 0, 0, .92, 1.15, 1);
+    const sk = o.skin, lid = o.brow || o.hair;
+    // one smooth head shape: full skull narrowing to the chin
+    const skull = new T.SphereGeometry(.113, 40, 32), v = skull.attributes.position;
+    for (let k = 0; k < v.count; k++) {
+      const y = v.getY(k) / .113, z = v.getZ(k), low = Math.max(0, -y);
+      v.setX(k, v.getX(k) * .93 * (1 - .3 * low * low));
+      v.setY(k, v.getY(k) * 1.13);
+      v.setZ(k, z > 0 ? z * (1 - .04 * low) : z * (1 - .25 * low));
+    }
+    skull.computeVertexNormals(); add(h, skull, sk);
     const eyes = [];
     for (const d of [-1, 1]) {
-      const e = joint(h, d * .038, .012, .1); eyes.push(e);
-      ball(e, .017, '#f6f1ea', 0, 0, 0, 1.15, .75, .6, 60);
-      ball(e, .0088, o.eye || '#4a2c18', 0, 0, .009, 1, 1, .5, 90);
-      ball(e, .0042, '#0b0705', 0, 0, .0135);
-      ball(e, .0018, '#ffffff', .003, .003, .0165);
-      ball(h, .019, o.skin, d * .038, .025, .099, 1.2, .35, .6);
-      ball(h, .02, o.brow || o.hair, d * .04, .042, .103, 1.25, .2, .4).rotation.z = -d * .12;
-      ball(h, .025, o.skin, d * .108, -.005, 0, .45, 1.2, .85);
-      if (o.glasses) add(h, new T.TorusGeometry(.026, .0028, 8, 24), '#2a2a2a', d * .039, .012, .118);
+      const e = joint(h, d * .037, .008, .099); eyes.push(e);
+      ball(e, .0125, '#efe9e2', 0, 0, 0, 1.25, .68, .55, 40);
+      ball(e, .0068, o.eye || '#4a2c18', 0, 0, .0058, 1, 1, .45, 90);
+      ball(e, .0032, '#0b0705', 0, 0, .0085, 1, 1, .5);
+      ball(e, .0013, '#ffffff', .0024, .0022, .0103);
+      ball(h, .016, sk, d * .037, .019, .097, 1.15, .34, .7);   // upper lid
+      ball(h, .016, lid, d * .037, .0165, .1035, 1.05, .09, .3); // lash line
+      ball(h, .019, lid, d * .039, .038, .1025, 1.15, .15, .35).rotation.z = -d * .1;
+      ball(h, .024, sk, d * .104, -.008, -.006, .38, 1.15, .75);
+      ball(h, .012, '#b97c62', d * .112, -.008, -.002, .3, 1, .6);
+      if (o.female && !o.child) ball(h, .009, '#d8b45a', d * .11, -.036, -.004);
+      if (o.glasses) add(h, new T.TorusGeometry(.025, .0024, 8, 24), '#3a3030', d * .038, .008, .116);
     }
-    ball(h, .013, o.skin, 0, -.008, .108, .7, 2, .9);
-    ball(h, .016, o.skin, 0, -.027, .114, 1.15, .8, .9);
-    ball(h, .02, o.lip || '#a85a52', 0, -.057, .099, 1.2, .24, .55, 40);
-    ball(h, .019, o.lip || '#b8675c', 0, -.066, .096, 1.1, .3, .55, 40);
-    if (o.beard) ball(h, .07, o.hair, 0, -.092, .048, 1.15, .75, .85);
-    if (o.glasses) add(h, new T.BoxGeometry(.028, .004, .004), '#2a2a2a', 0, .018, .119);
-    if (o.old) for (const y of [.068, .082]) add(h, new T.BoxGeometry(.06, .0018, .003), '#a9765c', 0, y, .103 - (y - .068) * .5);
+    add(h, new T.CylinderGeometry(.0055, .0105, .052, 10), sk, 0, -.012, .108).rotation.x = -.22;
+    ball(h, .0118, sk, 0, -.036, .112, 1.05, .85, .9);
+    for (const d of [-1, 1]) ball(h, .0072, sk, d * .01, -.038, .106);
+    ball(h, .016, o.lip || '#a8605a', 0, -.061, .1, 1.15, .2, .45, 40);
+    ball(h, .015, o.lip || '#b56c62', 0, -.069, .098, 1.05, .28, .45, 40);
+    if (o.beard) { ball(h, .066, o.hair, 0, -.092, .04, 1.18, .62, .95); ball(h, .022, o.hair, 0, -.051, .101, 1.35, .25, .45); }
+    if (o.glasses) add(h, new T.BoxGeometry(.028, .003, .003), '#3a3030', 0, .012, .117);
+    if (o.old) for (const y of [.062, .076]) add(h, new T.BoxGeometry(.055, .0014, .002), '#a9765c', 0, y, .106 - (y - .062) * .5);
     hairdo(h, o);
+    if (o.style === 'long') { ball(h, .1, o.hair, 0, -.055, -.055, 1.12, 1.5, .62, 30); for (const d of [-1, 1]) ball(h, .045, o.hair, d * .092, -.09, -.012, .65, 2.2, .8, 30); }
     return eyes;
   }
 
   function human(o) {
     const g = new T.Group(), body = joint(g, 0, 0), top = joint(body, 0, .92);
-    top.rotation.x = o.old ? .2 : 0;
-    const w = o.female ? .88 : 1;
-    lathe(top, [[0, -.02], [.15 * (o.female ? 1.04 : .95), 0], [.125 * w, .18], [.17 * w, .38], [.18 * w, .48], [.06, .57], [0, .58]], o.shirt, .68);
-        add(top, new T.CylinderGeometry(.04, .048, .1, 14), o.skin, 0, .6);
-    const head = joint(top, 0, .73); head.scale.setScalar(o.head || 1);
-    const eyes = face(head, o);
-    let skirt = null;
-    if (o.skirt) {
-      skirt = joint(body, 0, 0);
-      lathe(skirt, [[.268, .34], [.245, .5], [.21, .68], [.175, .84], [.148, .96]], o.skirt, .8).material.side = T.DoubleSide;
-      for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7; add(skirt, new T.BoxGeometry(.008, .56, .008), o.fold || '#2c1f40', Math.sin(a) * .222, .62, Math.cos(a) * .178).rotation.set(-Math.cos(a) * .15, 0, Math.sin(a) * .19); }
-      add(skirt, new T.TorusGeometry(.266, .009, 6, 40), o.fold || '#2c1f40', 0, .345, 0, 1, .8, 1).rotation.x = Math.PI / 2;
+    top.rotation.x = o.old ? .16 : 0;
+    const f = o.female, w = f ? .9 : 1, trim = o.collar || '#f1ece2';
+    const legC = o.skirt ? (o.child ? '#3f5f8a' : o.old ? '#4a4f5c' : '#2f3a52') : o.pants;
+    const coat = f && !o.child;
+    // torso: hips, waist, chest, shoulders
+    lathe(top, [[0, -.05], [.14, -.035], [.152 * (f ? 1.06 : .97), .03], [.126 * w, .17], [.158 * w, .33], [.178 * w, .45], [.15 * w, .52], [.06, .575], [0, .58]], o.shirt, .66);
+    if (coat) { // jacket hem over the hips, open front with shirt and lapels
+      lathe(top, [[.178, -.085], [.166, .01], [.132, .14]], o.shirt, .7).material.side = T.DoubleSide;
+      add(top, new T.BoxGeometry(.05, .5, .012), trim, 0, .21, .1);
+      for (const d of [-1, 1]) add(top, new T.BoxGeometry(.035, .17, .014), o.shirt, d * .04, .41, .116).rotation.z = -d * .28;
+      for (let i = 0; i < 3; i++) ball(top, .008, '#3a2a20', .034, .06 + i * .09, .108);
+    } else {
+      add(top, new T.BoxGeometry(.012, .4, .006), trim, 0, .28, .115);
+      for (let i = 0; i < 4; i++) ball(top, .007, '#e8e2d6', 0, .13 + i * .1, .12);
+      add(top, new T.CylinderGeometry(.141, .143, .045, 24), '#3a2a20', 0, .0, 0, 1, 1, .7);
+      add(top, new T.BoxGeometry(.04, .032, .01), '#c9a85a', 0, 0, .104);
     }
-    // waistband or belt, buckle, collar and buttons
-    add(top, new T.CylinderGeometry(.15 * (o.female ? 1.03 : .96), .15 * (o.female ? 1.04 : .97), .05, 24), o.belt || '#3a2a20', 0, .03, 0, 1, 1, .72);
-    add(top, new T.BoxGeometry(.045, .036, .012), '#d8b45a', 0, .03, .11);
-    add(top, new T.TorusGeometry(.05, .014, 8, 24), o.collar || '#f1ece2', 0, .565, 0, 1, .85, 1).rotation.x = Math.PI / 2;
-    for (let i = 0; i < 4; i++) ball(top, .009, o.collar || '#f1ece2', 0, .14 + i * .1, .1 + (i === 3 ? .022 : i === 2 ? .016 : 0) - (i === 0 ? .004 : 0));
+    add(top, new T.CylinderGeometry(.038, .047, .11, 18), o.skin, 0, .61);
+    for (const d of [-1, 1]) add(top, new T.BoxGeometry(.062, .02, .05), coat ? o.shirt : trim, d * .034, .566, .048).rotation.set(.45, d * .5, -d * .45);
+    const head = joint(top, 0, .735); head.scale.setScalar(o.head || 1);
+    const eyes = face(head, o);
+    // seat of the trousers joins the two legs
+    ball(body, .128, legC, 0, .89, 0, f ? 1.12 : 1.02, .72, .74);
     const legs = [-1, 1].map(d => {
-      const hip = joint(body, d * .082, .9); bone(hip, .078, .052, .42, o.skirt || o.pants);
-      const knee = joint(hip, 0, -.42); bone(knee, .052, .036, .41, o.skirt ? (o.leggings || '#2b2433') : o.shorts ? o.skin : o.pants);
-      ball(knee, .058, o.shoe, 0, -.43, .045, .95, .7, 1.95, 30);
-      add(knee, new T.BoxGeometry(.1, .022, .22), '#1c1614', 0, -.468, .045);
-      if (!o.skirt && !o.shorts) add(knee, new T.CylinderGeometry(.043, .043, .03, 14), o.pants, 0, -.39);
+      const hip = joint(body, d * .075, .9); bone(hip, .08 * (f ? 1.02 : .98), .054, .42, legC);
+      const knee = joint(hip, 0, -.42); bone(knee, .055, .042, .39, legC);
+      add(knee, new T.CylinderGeometry(.046, .046, .035, 18), legC, 0, -.375);
+      ball(knee, .046, o.shoe, 0, -.42, .004, 1, .85, 1.1, 30);
+      ball(knee, .048, o.shoe, 0, -.438, .065, .95, .62, 1.55, 40);
+      ball(knee, .05, '#eae4da', 0, -.458, .045, 1, .22, 1.95);
       return { hip, knee };
     });
     const arms = [-1, 1].map(d => {
-      const sh = joint(top, d * .2 * w, .46); sh.rotation.z = d * .09; bone(sh, .05, .036, .28, o.shirt);
-      const el = joint(sh, 0, -.28); bone(el, .034, .024, .25, o.female && !o.child ? o.shirt : o.skin);
-      if (o.female && !o.child) add(el, new T.CylinderGeometry(.028, .028, .03, 14), o.collar || '#f1ece2', 0, -.235);
-      else { add(sh, new T.CylinderGeometry(.042, .042, .025, 14), o.collar || '#f1ece2', 0, -.2); if (d < 0 && !o.child) add(el, new T.CylinderGeometry(.029, .029, .025, 14), '#22262b', 0, -.22); }
-      ball(el, .032, o.skin, 0, -.28, 0, .65, 1.25, 1);
-      for (let i = 0; i < 4; i++) bone(joint(el, 0, -.305, -.022 + i * .015), .0075, .006, .045, o.skin);
-      bone(joint(el, -d * .012, -.27, .028), .009, .007, .04, o.skin);
+      const sh = joint(top, d * .188 * w, .455); sh.rotation.z = d * .09;
+      ball(sh, .058, o.shirt, -d * .012, -.004, 0, 1, .9, .9); bone(sh, .048, .036, .28, o.shirt);
+      const el = joint(sh, 0, -.28), sleeve = coat ? o.shirt : o.skin; bone(el, .035, .025, .245, sleeve);
+      if (coat) add(el, new T.CylinderGeometry(.03, .03, .03, 16), trim, 0, -.235);
+      else { add(sh, new T.CylinderGeometry(.042, .042, .03, 16), o.shirt, 0, -.25); if (d < 0 && !o.child) add(el, new T.CylinderGeometry(.029, .029, .025, 16), '#22262b', 0, -.22); }
+      ball(el, .03, o.skin, 0, -.278, 0, .62, 1.2, 1);
+      for (let i = 0; i < 4; i++) bone(joint(el, 0, -.3, -.02 + i * .0135), .0072, .0058, .042, o.skin);
+      bone(joint(el, -d * .012, -.266, .026), .0088, .007, .036, o.skin);
       return { sh, el, d };
     });
-    if (o.female && !o.child) {
-      const strap = add(top, new T.BoxGeometry(.018, .52, .012), '#5a3520', .02, .3, .118); strap.rotation.z = .62;
-      add(top, new T.BoxGeometry(.075, .15, .17), '#7a4a28', -.215, .04, 0); add(top, new T.BoxGeometry(.08, .05, .175), '#5a3520', -.215, .1, 0);
+    if (coat) {
+      add(top, new T.BoxGeometry(.016, .5, .01), '#5a3520', .02, .28, .12).rotation.z = .64;
+      ball(top, .085, '#7a4a28', -.215, .02, 0, .5, .95, 1.1, 30); ball(top, .086, '#5a3520', -.218, .055, 0, .52, .5, 1.12, 30);
     }
     if (o.cane) add(g, new T.CylinderGeometry(.012, .012, .85, 8), '#5a3a20', .32, .43, .14);
     return { g, anim(p, a, t, hold) {
@@ -97,8 +120,6 @@ window.TwinTrekExtras = (() => {
         r.el.rotation.x = held ? -.08 : -.15 - Math.max(0, -s) * .45 * a;
       });
       body.position.y = Math.abs(Math.cos(p)) * .025 * a;
-      // the skirt widens with each step so legs stay inside it
-      if (skirt) skirt.scale.z = 1 + Math.abs(Math.sin(p)) * .65 * a;
       top.rotation.y = Math.sin(p) * .07 * a;
       top.scale.z = 1 + Math.sin(t * 2) * .015;
       head.rotation.y = Math.sin(t * .5) * .25 * (1 - a);
