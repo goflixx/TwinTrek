@@ -337,7 +337,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
 let digging=false,pads=[],live=null,bridge,gate,door,lampsM=[],exitLadder,seen=-1,holding=false,air={y:0,me:0},S3=null,bad=0;
 const climbs={},LADDERS=[47,69];
 // the lock: three floor switches each flip some lamps; then three valves in the order the dials give
-const FLIP=[[0,1,2],[1,3],[0,3]],ORDER=[2,0,1],COL=['#e0463c','#2f8fe0','#3fbf6a'];
+const FLIP=[[0,1,2],[1,3],[0,3]],ORDER=[2,0,1];
 const fresh=()=>({lamps:[1,1,0,1],door:false,seq:[],open:false});S3=fresh();
 const tell=()=>send({t:'pit',level,d:deaths,s:S3});
 const grate=canvasTex(128,g=>{g.fillStyle='#596069';g.fillRect(0,0,128,128);g.fillStyle='#22262c';for(let y=6;y<128;y+=20)for(let x=4;x<128;x+=32){g.fillRect(x+(y/20|0)%2*14,y,22,8)}g.strokeStyle='#8d949c';g.lineWidth=3;g.strokeRect(1,1,126,126)});
@@ -345,15 +345,15 @@ const node=(parent=live)=>{const g=new THREE.Group();parent.add(g);return g};
 const part=(p,geom,c,x,y,z)=>{const q=new THREE.Mesh(geom,paint(c,{shininess:60}));q.position.set(x,y,z);q.castShadow=true;p.add(q);return q};
 const bx=(p,c,w,h,d,x,y,z)=>part(p,box(w,h,d),c,x,y,z),cy=(p,c,r,h,x,y,z,s=14)=>part(p,new THREE.CylinderGeometry(r,r,h,s),c,x,y,z);
 function ladder(x){const g=node(),Y='#d99a12',top=1.05,h=top-DEEP;
-  for(const d of[-.34,.34]){cy(g,Y,.045,h,x+d,DEEP+h/2,-.62);const hoop=part(g,new THREE.TorusGeometry(.2,.045,10,16,Math.PI),Y,x+d,top,-.82);hoop.rotation.y=1.5708;
-    for(const y of[DEEP+.5,DEEP+1.9,-.25]){bx(g,'#4a4f57',.07,.07,.34,x+d,y,-.79);bx(g,'#4a4f57',.16,.16,.03,x+d,y,-.96);for(const e of[-.05,.05])cy(g,'#cfd6dc',.018,.02,x+d+e,y,-.94,8).rotation.x=1.5708}
-    bx(g,'#1b1d21',.14,.07,.14,x+d,DEEP+.04,-.62)}
-  for(let y=DEEP+.3;y<.1;y+=.3){cy(g,'#b9c0c7',.032,.68,x,y,-.62,10).rotation.z=1.5708;for(const d of[-.34,.34])cy(g,'#7d848c',.06,.07,x+d,y,-.62,10)}
+  for(const d of[-.34,.34]){cy(g,Y,.045,h,x+d,DEEP+h/2,1.04);const hoop=part(g,new THREE.TorusGeometry(.2,.045,10,16,Math.PI),Y,x+d,top,1.24);hoop.rotation.y=1.5708;
+    for(const y of[DEEP+.5,DEEP+1.9,-.25]){bx(g,'#4a4f57',.07,.07,.34,x+d,y,.95);bx(g,'#4a4f57',.16,.16,.03,x+d,y,.87);for(const e of[-.05,.05])cy(g,'#cfd6dc',.018,.02,x+d+e,y,.89,8).rotation.x=1.5708}
+    bx(g,'#1b1d21',.14,.07,.14,x+d,DEEP+.04,1.04)}
+  for(let y=DEEP+.3;y<.1;y+=.3){cy(g,'#b9c0c7',.032,.68,x,y,1.04,10).rotation.z=1.5708;for(const d of[-.34,.34])cy(g,'#7d848c',.06,.07,x+d,y,1.04,10)}
   return g}
 function pad(x,y,col){const g=node();cy(g,'#3a3f46',.72,.08,x,y+.04,0,24);const ring=part(g,new THREE.TorusGeometry(.66,.035,8,28),'#f2c230',x,y+.09,0);ring.rotation.x=1.5708;
   for(let k=0;k<6;k++)cy(g,'#cfd6dc',.035,.05,x+Math.cos(k*1.047)*.57,y+.1,Math.sin(k*1.047)*.57,8);
-  const top=node(g);cy(top,col,.45,.14,x,y+.14,0,24);cy(top,'#ffffff',.14,.02,x,y+.22,0,16);const q={x,y,m:top,on:false};pads.push(q);return q}
-function dial(x,y,col,level){const g=node();bx(g,'#2b2f36',1.15,1.3,.12,x,y,-3.1);cy(g,col,.5,.1,x,y+.05,-3.02,28).rotation.x=1.5708;cy(g,'#f7f3e8',.42,.11,x,y+.05,-3,28).rotation.x=1.5708;
+  const top=node(g);const cap=cy(top,'#7f8791',.45,.14,x,y+.14,0,24);cy(top,'#ffffff',.14,.02,x,y+.22,0,16);const q={x,y,m:top,cap,on:false};pads.push(q);return q}
+function dial(x,y,col,level){const g=node();for(let n=0;n<col;n++)cy(g,'#f7f3e8',.06,.06,x+(n-(col-1)/2)*.2,y-.54,-3.02).rotation.x=1.5708;bx(g,'#2b2f36',1.15,1.3,.12,x,y,-3.1);cy(g,'#59616c',.5,.1,x,y+.05,-3.02,28).rotation.x=1.5708;cy(g,'#f7f3e8',.42,.11,x,y+.05,-3,28).rotation.x=1.5708;
   for(let k=0;k<9;k++){const a=3.66-k*.524;const t=bx(g,'#22262c',.09,.022,.02,x+Math.cos(a)*.34,y+.05+Math.sin(a)*.34,-2.93);t.rotation.z=a}
   const a=3.66-level*1.048,n=bx(g,'#c4121f',.34,.035,.025,x+Math.cos(a)*.15,y+.05+Math.sin(a)*.15,-2.91);n.rotation.z=a;cy(g,'#22262c',.055,.05,x,y+.05,-2.9).rotation.x=1.5708;
   for(const d of[-.47,.47])for(const e of[-.54,.54])cy(g,'#cfd6dc',.03,.03,x+d,y+e,-3.02,8).rotation.x=1.5708;cy(g,'#9aa0a6',.07,y-.65,x,(y-.65)/2,-3.12)}
@@ -383,20 +383,24 @@ function dig(){digging=true;pads=[];lampsM=[];live=node(world);const w=PIT[1]-PI
   sign('METRO WORK',3.6,49.5,3.1,-3,'#f2c230','#10151c');for(const d of[-1.6,1.6])C('#59616c',.07,2.7,49.5+d,1.35,-3.05);
   bridge=node();for(let k=0;k<10;k++){const x=56.25+k*.5;bx(bridge,'#6d747d',.46,.1,1.6,x,-.07,0);for(const z of[-.75,.75]){bx(bridge,'#f2b51d',.46,.1,.09,x,0,z);cy(bridge,'#cfd6dc',.035,.04,x,.06,z,8)}}
   ladder(LADDERS[0]);exitLadder=ladder(LADDERS[1]);
-  pad(50.2,0,'#e0463c');pad(55,DEEP,'#2f8fe0');                                   // gate, bridge
-  [62.5,64.5,66.5].forEach(x=>pad(x,0,'#e8b320'));[61,63,65].forEach((x,i)=>pad(x,DEEP,COL[i]));pad(70.6,0,'#e9eef2'); // switches, valves, power
+  pad(50.2,0);pad(55,DEEP);                                   // gate, bridge
+  [62.5,64.5,66.5].forEach(x=>pad(x,0));[61,63,65].forEach((x,i)=>{pad(x,DEEP);const g=node();for(let n=0;n<=i;n++)cy(g,'#f7f3e8',.1,.05,x+(n-i/2)*.28,DEEP+.2,1.05)});pad(70.6,0); // switches, valves, power
   gate=node();door=node();for(const[g,x]of[[gate,52.5],[door,58.5]]){for(let k=0;k<6;k++)cy(g,'#59616c',.055,2.5,x,DEEP+1.25,-1.1+k*.44,10);for(const y of[DEEP+.3,DEEP+2.4]){bx(g,'#8a3f24',.14,.14,2.45,x,y,0);for(let k=0;k<6;k++)cy(g,'#cfd6dc',.02,.03,x+.08,y,-1.1+k*.44,8).rotation.z=1.5708}}
   // lamp board over the steam-door, one lamp per bit
   const panel=node();bx(panel,'#2b2f36',3.2,.8,.14,64.5,1.9,-3.1);for(const d of[-1.4,1.4])cy(panel,'#59616c',.06,1.6,64.5+d,.8,-3.15);
   for(let i=0;i<4;i++){const x=63.4+i*.74;cy(panel,'#cfd6dc',.27,.08,x,1.9,-3.02,20).rotation.x=1.5708;lampsM.push(part(panel,ball(.2),'#333333',x,1.9,-2.95))}
   // dials: the fuller the needle, the later its valve
-  [0,1,2].forEach(i=>dial(68.2+i*1.3,1.9,COL[i],[2,4,0][i]));
+  [0,1,2].forEach(i=>dial(68.2+i*1.3,1.9,i+1,[2,4,0][i]));
+  // low light: shade the earth behind and under the children, leaving warm pools at the lamps
+  const shade=(w,h,x,y,z,o,flat)=>{const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:'#05060c',transparent:true,opacity:o,depthWrite:false}));q.position.set(x,y,z);if(flat)q.rotation.x=-Math.PI/2;live.add(q)};
+  shade(w,3.4,mid,DEEP+1.7,-1.93,.68);shade(w,7,mid,DEEP+.115,1.55,.55,true);
+  const halo=canvasTex(64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'rgba(255,190,90,.75)');q.addColorStop(1,'rgba(255,190,90,0)');g.fillStyle=q;g.fillRect(0,0,64,64)});
+  for(let x=PIT[0]+2;x<PIT[1];x+=4){const q=new THREE.Mesh(new THREE.PlaneGeometry(2.8,2.4),new THREE.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));q.position.set(x+1.1,-1.15,-1.9);live.add(q)}
   digging=false}
-const down=()=>pads.map(q=>q.on);
 const pitMove=moveWorld;moveWorld=function(dt,t){pitMove(dt,t);if(!mine()||!live)return;
   if(seen!==deaths){seen=deaths;if(cpi<3)S3=fresh();for(const k in climbs)delete climbs[k]}
   if(cpi>=3)S3.open=true;
-  pads.forEach((q,i)=>{const near=p=>Math.abs(p.x-q.x)<(q.on?.95:.7)&&Math.abs(p.y-q.y)<.3,was=q.on;q.on=near(P)||near(F);q.m.position.y=q.on?-.08:0;
+  pads.forEach((q,i)=>{const near=p=>Math.abs(p.x-q.x)<(q.on?.95:.7)&&Math.abs(p.y-q.y)<.3,was=q.on;q.on=near(P)||near(F);q.m.position.y=q.on?-.08:0;q.cap.material.emissive.set(q.on?'#8a5c08':'#000000');
     if(q.on&&!was&&playing){sfx('button');if(!near(P))return;   // each phone only reports its own child's steps
       if(i>=2&&i<5&&!S3.door){FLIP[i-2].forEach(n=>S3.lamps[n]^=1);S3.door=S3.lamps.every(v=>v);tell()}
       else if(i>=5&&i<8&&S3.door&&!S3.open&&pads[8].on){S3.seq.push(i-5);if(S3.seq.some((v,n)=>v!==ORDER[n])){S3.seq=[];bad=1.2;sfx('fall')}else S3.open=S3.seq.length===3;tell()}}});
@@ -414,7 +418,7 @@ const pitStep=step;step=function(dt,t){const x0=P.x;pitStep(dt,t);if(!mine()||!p
   if(!c&&holding&&P.on){const i=ladderAt(P);if(i>=0){c=climbs[me]={x:LADDERS[i],y:P.y,dir:P.y>-1?-1:1};sfx('box')}}
   if(c){if(holding)c.y=Math.max(DEEP,Math.min(0,c.y+c.dir*1.7*dt));P.x=c.x;P.y=c.y;P.vy=P.vx=0;P.buf=0;P.on={t:'k',d:0,dy:0};air={y:c.y,me};
     if(c.y===(c.dir<0?DEEP:0)){delete climbs[me];holding=false}return}
-  if(P.y<-.8&&inPit(P.x))for(const[x,open]of[[52.5,pads[0].on],[58.5,S3.door]])if(!open&&(x0-x)*(P.x-x)<=0){P.x=x+(x0<x?-.45:.45);P.vx=0}
+  if(P.y<-.8&&inPit(P.x))for(const[x,g]of[[52.5,gate],[58.5,door]])if(g.position.y>-2.2&&((x0-x)*(P.x-x)<=0||Math.abs(P.x-x)<.45)){P.x=x+(x0<x?-.46:.46);P.vx=0}
   // a fall is leaving the walkway and dropping; switching children is not
   if(P.on||air.me!==me)air={y:P.y,me};else if(air.y>-.3&&P.y<-2&&inPit(P.x)){air.y=P.y;die()}};
 // the other child rests on a ladder too
@@ -428,7 +432,7 @@ const pitConnect=connect;connect=function(...a){pitConnect(...a);const was=ws.on
   if(m.t==='pit'){if(m.level===level&&m.d===deaths)S3=m.s;return}was(e);if(m.t==='back'&&mine())tell()}};
 // on a ladder a child turns to face it and climbs hand over hand
 const pitDraw=gl.render;gl.render=(s,c)=>{if(s===scene&&mine())kids.forEach((k,i)=>{const p=i===me?P:F;
-    if(p.y>DEEP+.04&&p.y<-.04&&LADDERS.some(x=>Math.abs(p.x-x)<.08)){const q=p.y*10.5,[l,r,a,b]=k.limbs;k.rotation.y=Math.PI;k.position.z=-.22;k.body.rotation.set(0,0,0);k.body.position.set(0,0,0);
+    if(p.y>DEEP+.04&&p.y<-.04&&LADDERS.some(x=>Math.abs(p.x-x)<.08)){const q=p.y*10.5,[l,r,a,b]=k.limbs;k.rotation.y=Math.PI;k.position.z+=(1.36-k.position.z)*Math.min(1,Math.min(-p.y,p.y-DEEP)/.18);k.body.rotation.set(0,0,0);k.body.position.set(0,0,0);
       [[a,1],[b,-1]].forEach(([g,d])=>{g.rotation.set(-2.45+d*Math.sin(q)*.42,0,0);g.joint.rotation.x=-.45-Math.max(0,-d*Math.sin(q))*.8});
       [[l,-1],[r,1]].forEach(([g,d])=>{const u=Math.max(0,d*Math.sin(q));g.rotation.set(-.2-u*.9,0,0);g.joint.rotation.x=.3+u*1.2})}});
   pitDraw(s,c)};
