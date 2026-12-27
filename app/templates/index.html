@@ -21,10 +21,11 @@
 <div id="playScr" hidden>
  <div class="actions"><button id="solo">Solo (control both)</button><button id="pub">Public match</button><button id="create">Private room</button></div>
  <div class="tools"><div class="joinrow"><input id="code" placeholder="CODE" maxlength="4" aria-label="Room code"><button id="join">Join friend</button></div>
- <label class="region">Server region<select id="region"><option value="">Auto</option></select></label></div>
+ <button id="region" aria-haspopup="dialog"></button></div>
 <b id="done"></b><div id="levels"></div>
  <button id="back">Back</button></div>
 </div>
+<dialog id="regionDlg" aria-labelledby="regionH"><h3 id="regionH">Match region</h3><p>Public match pairs you with players in this region. Auto matches with anyone.</p><div id="regionList"></div><button id="regionClose">Close</button></dialog>
 <dialog id="del"><h3>Delete your account?</h3><p>This permanently removes your name, email, coins, maps and outfits. It cannot be undone.</p><input id="delpw" type="password" placeholder="Your password" autocomplete="current-password"><p id="delmsg" role="alert"></p><button id="delno">Keep account</button> <button id="delyes">Delete forever</button></dialog>
 <dialog id="prof"><button id="px" aria-label="Close">✕</button>
 <aside><div class="ring"><div><img id="pface" alt="Your character"></div></div><h3 id="pname"></h3><p id="pid"></p>
