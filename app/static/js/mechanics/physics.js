@@ -12,10 +12,10 @@ function step(dt,t){
   const wall=crates.some(c=>c.by<0&&P.y<c.y+.7&&P.y>c.y-.6&&Math.abs(nx-c.x)<.6&&nearer(c.x));
   const shut=gates.some(g=>(g.clear??g.k)<.75&&P.y<g.y+5&&P.y>g.y-1&&Math.abs(nx-g.x)<(g.half||.45)&&nearer(g.x));
   const far=!gone&&Math.abs(nx-F.tx)>30&&!nearer(F.tx);
-  let mate=!gone&&P.on&&Math.abs(P.y-F.y)<.6&&Math.abs(nx-F.x)<.5&&nearer(F.x);
+  let mate=!gone&&!window.TwinTrekBeside?.(nx)&&P.on&&Math.abs(P.y-F.y)<.6&&Math.abs(nx-F.x)<.5&&nearer(F.x);
   // village and jungle: walking into your friend pushes them along, if there is ground and no closed exit ahead
-  if(mate&&dir&&(L.theme==='village'||L.theme==='jungle')&&!P.ladder){const x=nx+dir*.5;
-    if(x>-5.6&&x<L.end-.5&&!gates.some(g=>(g.clear??g.k)<.75&&Math.abs(x-g.x)<.45)&&plats.some(q=>q.solid&&Math.abs(surf(q,x)-F.y)<.3&&x>q.a+q.off-.25&&x<q.b+q.off+.25)){
+  if(mate&&dir&&(L.theme==='village'||L.theme==='jungle'||L.theme==='desert')&&!P.ladder){const x=nx+dir*.5;
+    if(!window.TwinTrekBlocked?.(x,F.y)&&x>-5.6&&x<L.end-.5&&!gates.some(g=>(g.clear??g.k)<.75&&Math.abs(x-g.x)<.45)&&plats.some(q=>q.solid&&Math.abs(surf(q,x)-F.y)<.3&&x>q.a+q.off-.25&&x<q.b+q.off+.25)){
       F.x=F.tx=x;F.held=performance.now()+300;P.pushing=true;mate=false;if(!solo)send({t:'push',level,x,dir})}}
   if(!far&&!wall&&!mate&&!shut&&nx>-5.6&&nx<L.end-.5&&!plats.some(q=>q.t==='g'&&P.y<surf(q,nx)-.3&&nx>q.a-.25&&nx<q.b+.25&&!(P.x>q.a-.25&&P.x<q.b+.25)))P.x=nx;else P.vx=0;
   P.vy-=22*(Math.abs(P.vy)<2?.7:P.vy<0?1.1:1)*dt;let ny=P.y+P.vy*dt;const stood=P.on&&P.on.t==='g';P.on=null;
@@ -33,7 +33,7 @@ function step(dt,t){
   for(const g of gates){const dx=Math.abs(P.x-g.x);if(!g.climb||(g.clear??g.k)<.75||dx>=1)continue;const h=g.y+2.27*Math.min(1,(1-dx)/.55);
     if(P.vy<=0&&(P.y<=h||(was&&P.y-h<.6))){P.y=h;P.vy=0;P.on={t:'k',d:0,dy:0};P.climbing=true;P.ladder=dx>.38}}
   if(P.on){P.coy=.14;P.ground=P.on}else P.coy=(P.coy||0)-dt;
-  if(P.buf>0){P.buf-=dt;if(P.coy>0&&!(L.theme==='village'&&(P.climbing||P.ground?.t==='m'))){sfx(kids[me].girl?'girl':'boy');kids[me].squash=-.8;P.vy=8.4;P.on=null;P.coy=P.buf=0}}
+  if(P.buf>0){P.buf-=dt;if(P.coy>0&&!(L.theme==='village'&&(P.climbing||P.ground?.t==='m'))&&!(L.theme==='desert'&&P.ground?.t==='m')){sfx(kids[me].girl?'girl':'boy');kids[me].squash=-.8;P.vy=8.4;P.on=null;P.coy=P.buf=0}}
   if(solo){rest(dt);trySwap(dt)}
   if(P.y<-4.6||hurts(P)||(solo&&(F.y<-4.6||hurts(F))))return die();
   if(solo||!me){

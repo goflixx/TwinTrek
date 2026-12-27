@@ -198,10 +198,15 @@ def pal(mine, theirs):   # the other player, for the friend request
 waiting = {}   # public waiting room: id -> player
 
 
+def together(a, b):
+    """Same map, and the same match region unless one of them chose Auto."""
+    return a["map"] == b["map"] and (not a["region"] or not b["region"] or a["region"] == b["region"])
+
+
 async def roster():
     for k, p in list(waiting.items()):
         await send(p["ws"], {"t": "players", "region": REGION, "list": [{"id": i, "name": q["name"]}
-                   for i, q in list(waiting.items()) if i != k and q["map"] == p["map"]]})
+                   for i, q in list(waiting.items()) if i != k and together(p, q)]})
 
 
 @router.websocket("/lobby")
@@ -211,13 +216,14 @@ async def lobby(ws: WebSocket):
     name = await asyncio.to_thread(auth.user_name, sid) if auth.URI else "Player " + key[:4]
     if not name:
         return await send(ws, {"t": "error", "msg": "Sign in to play online."})
-    me = waiting[key] = {"ws": ws, "name": name, "asked": set(), "map": mapno(ws.query_params.get("map"))}
+    me = waiting[key] = {"ws": ws, "name": name, "asked": set(), "map": mapno(ws.query_params.get("map")),
+                         "region": ws.query_params.get("region", "")[:3]}
     try:
         await roster()
         while True:
             m = await ws.receive_json()
             t, other = m.get("t"), waiting.get(str(m.get("id")))
-            if not other or other is me or other["map"] != me["map"]:
+            if not other or other is me or not together(me, other):
                 continue
             if t == "cancel":
                 me["asked"].discard(str(m["id"]))

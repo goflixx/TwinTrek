@@ -172,15 +172,17 @@ function poseKid(k,i,ms,run,air,carry,s,c,y,playing){
       else if(cheer)j=.25;
       ease(g.foot.rotation,'x',toe)}
     else{z=out*.08;j=-.2;a=Math.sin(ms*.002+i)*.05;
-      if(carry){a=-1.1;j=-.65}
+      if(ms<k.shove){a=-1.45;j=-.12;z=out*.03}
+      else if(k.torch&&n===2){a=-.9;j=-1;z=out*.12}
+      else if(carry){a=-1.1;j=-.65}
       else if(cheer){a=-2.8+Math.sin(ms*.016+n*2)*.3;z=out*.35;j=-.3}
       else if(falling){a=-2.4+Math.sin(ms*.03+n*3)*.6;z=out*.7;j=-.3}
       else if(rising){a=up?(n%2?.6-.3*tuck:-2.3+.7*tuck):-.6;z=out*(up?.25:1);j=up?-.8:-.45}
       else if(run){a=-S1*d*.95-.1;j=-.3-1.05*g1-Math.max(0,S1*d)*.45}
       else if(wave&&n===3){a=0;z=2.5+Math.sin(ms*.012)*.35;j=-.3}
-      ease(g.fingers.rotation,'x',run||carry?-1.5:cheer||falling||wave?0:-.4)}
+      ease(g.fingers.rotation,'x',run||carry||k.torch&&n===2?-1.5:cheer||falling||wave?0:-.4)}
     ease(g.rotation,'x',a);ease(g.rotation,'z',z);ease(g.joint.rotation,'x',j)});
-  const lean=run?.08+.16*g1:air?(up?.14:.02):0;ease(k.body.rotation,'x',lean);ease(k.body.rotation,'y',run?S1*.2:0);ease(k.body.rotation,'z',run?c*.035*g1:0);
+  const lean=ms<k.shove?.46:run?.08+.16*g1:air?(up?.14:.02):0;ease(k.body.rotation,'x',lean);ease(k.body.rotation,'y',run?S1*.2:0);ease(k.body.rotation,'z',run?c*.035*g1:0);
   k.body.position.z=-Math.sin(k.body.rotation.x)*.74;k.body.position.y=(1-Math.cos(k.body.rotation.x))*.74+(run?Math.abs(Math.sin(k.phase))*.065*g1:air?0:Math.sin(ms*.003+i)*.014);
   if(cheer)k.position.y+=Math.abs(Math.sin(ms*.012))*.18;
   const h=k.head.rotation;ease(h,'y',playing?0:-Math.sin(k.rotation.y)*.15+(k.idle>70?Math.sin(ms*.0009+i*2)*.12:0));ease(h,'x',falling?.2:rising?(up?-.2:.12):run?-.14*g1:0);h.z=happy?Math.sin(ms*.008)*.1:0;

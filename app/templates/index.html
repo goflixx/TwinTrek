@@ -12,16 +12,20 @@
 <b style="font-size:48px">Twin<span style="color:#ffb422">Trek</span></b><span>Loading…</span></div>
 <script>addEventListener('load',()=>document.getElementById('boot')?.remove())</script>
 <div id="hud">Level 1</div><div id="toast" role="status"></div><div id="flash"></div>
-<button class="pad" id="l" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8"/></svg></button><button class="pad" id="r" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button><button class="pad" id="j" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M12 21V4M5 11l7-7 7 7"/></svg></button><button class="pad" id="a" aria-label="Pick up"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V11V4a1.5 1.5 0 013 0v7V5.5a1.5 1.5 0 013 0V13V9.5a1.5 1.5 0 013 0V15a7 7 0 01-7 7h-1a7 7 0 01-5.5-2.7L3 14.500a1.6 1.6 0 012.5-2L8 15"/></svg></button><button class="pad" id="sw" aria-label="Switch player" hidden>⇄</button><button id="snd" aria-label="Sound settings">🔊</button><div id="sndbox" hidden><button id="mus"></button><button id="fx"></button></div><button id="home" onclick="quit()">✕</button><div id="rotate">📱 ↻<br>Turn your phone sideways</div>
+<button class="pad" id="l" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 4L7 12l8 8"/></svg></button><button class="pad" id="r" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button><button class="pad" id="j" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M12 21V4M5 11l7-7 7 7"/></svg></button><button class="pad" id="a" aria-label="Pick up"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V11V4a1.5 1.5 0 013 0v7V5.5a1.5 1.5 0 013 0V13V9.5a1.5 1.5 0 013 0V15a7 7 0 01-7 7h-1a7 7 0 01-5.5-2.7L3 14.500a1.6 1.6 0 012.5-2L8 15"/></svg></button><button class="pad" id="sw" aria-label="Switch player" hidden>⇄</button><button id="snd" aria-label="Sound settings">🔊</button><div id="sndbox" hidden><button id="mus"></button><button id="fx"></button></div><button id="msgBtn" aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16a2 2 0 012 2v11a2 2 0 01-2 2H10l-6 4v-4a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg><b id="mNew" hidden></b></button><button id="home" onclick="quit()">✕</button><div id="rotate">📱 ↻<br>Turn your phone sideways</div>
 <div id="menu">
 <div id="mid"><div class="lead"><div id="msg">Two friends, one forest. Reach the gate together.</div><button id="nextBtn">Start next level</button>
 </div>
 </div>
 <div id="shop" hidden></div>
-<div id="playScr" hidden><b id="done"></b><div id="levels"></div>
- <div class="row"><button id="solo">Solo (control both)</button><button id="pub">Public match</button><button id="create">Private room</button></div>
- <div class="row"><input id="code" placeholder="CODE" maxlength="4"><button id="join">Join friend</button><button id="back">Back</button></div></div>
+<div id="playScr" hidden>
+ <div class="actions"><button id="solo">Solo (control both)</button><button id="pub">Public match</button><button id="create">Private room</button></div>
+ <div class="tools"><div class="joinrow"><input id="code" placeholder="CODE" maxlength="4" aria-label="Room code"><button id="join">Join friend</button></div><button id="region" aria-haspopup="dialog"></button>
+ </div>
+<b id="done"></b><div id="levels"></div>
+ <button id="back">Back</button></div>
 </div>
+<dialog id="regionDlg" aria-labelledby="regionH"><h3 id="regionH">Match region</h3><p>Public match pairs you with players who picked the same region, or Auto.</p><div id="regionList"></div><button id="regionClose">Close</button></dialog>
 <dialog id="del"><h3>Delete your account?</h3><p>This permanently removes your name, email, coins, maps and outfits. It cannot be undone.</p><input id="delpw" type="password" placeholder="Your password" autocomplete="current-password"><p id="delmsg" role="alert"></p><button id="delno">Keep account</button> <button id="delyes">Delete forever</button></dialog>
 <dialog id="prof"><button id="px" aria-label="Close">✕</button>
 <aside><div class="ring"><div><img id="pface" alt="Your character"></div></div><h3 id="pname"></h3><p id="pid"></p>
@@ -40,6 +44,17 @@
 <script src="/static/js/characters/female.js"></script>
 <script src="/static/js/characters/male.js"></script>
 <script src="/static/js/characters/character.js"></script>
+<script src="/static/js/characters/rig.js"></script>
+<script src="/static/js/characters/man.js"></script>
+<script src="/static/js/characters/woman.js"></script>
+<script src="/static/js/characters/boy.js"></script>
+<script src="/static/js/characters/girl.js"></script>
+<script src="/static/js/characters/toddler.js"></script>
+<script src="/static/js/characters/grandpa.js"></script>
+<script src="/static/js/characters/grandma.js"></script>
+<script src="/static/js/characters/couple.js"></script>
+<script src="/static/js/characters/dog.js"></script>
+<script src="/static/js/characters/cat.js"></script>
 <script src="/static/js/levels/level-builder.js"></script>
 <script src="/static/js/levels/lantern-village.js"></script>
 <script src="/static/js/levels/jungle.js"></script>
@@ -63,6 +78,10 @@
 <script src="/static/js/game.js"></script>
 <script src="/static/js/levels/lantern-village-world.js"></script>
 <script src="/static/js/levels/jungle-world.js"></script>
+<script src="/static/js/levels/city-world.js"></script>
+<script src="/static/js/levels/desert-animals.js"></script>
+<script src="/static/js/levels/desert-world.js"></script>
+<script src="/static/js/levels/desert-tasks.js"></script>
 <script src="/static/js/ui/voice-chat.js"></script>
 <link rel="stylesheet" href="/static/css/polish.css">
 <div id="update" hidden>
@@ -72,3 +91,4 @@ A new version is ready <button id="up-now">Update</button><button id="up-later">
 
 <script src="/static/js/ui/home-screen.js"></script>
 <script src="/static/js/ui/matchmaking.js"></script>
+<script src="/static/js/ui/mode-select.js"></script>
