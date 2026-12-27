@@ -90,6 +90,14 @@ const make={
     for(const d of[-1,1]){const h=joint(g,.14,.07,d*.06);h.rotation.y=-d*.5;blob(l,h,.08,0,0,.08,.022,.022);blob(c,h,.19,0,0,.065,.03,.045)}
     const tail=joint(g,-.11,.08,0);[[-.05,.03],[-.1,.09],[-.11,.17],[-.07,.24],[0,.27]].forEach(([x,y],i)=>blob(c,tail,x,y,0,.042-i*.004,.042-i*.004,.035));cone('#1c100a',tail,.018,.08,.06,.25,0,-2.2);
     return(a,t)=>{const s=pace(t,a),w=s.moving?Math.sin(t*16):0;legs.forEach((h,i)=>h.rotation.y=w*(i%4<2?.35:-.35));tail.rotation.z=Math.sin(t*2+a.phase)*.12;return s}},
+  snake(g){const skin=g.userData.color||'#8a7a2e',band='#3a2c12';
+    const segs=Array.from({length:12},(_,i)=>{const s=joint(g,-i*.11,.07,0),r=.085-i*.005;blob(i%3===2?band:skin,s,0,0,0,.09,r*.8,r);return s});
+    const head=joint(g,.12,.09,0);blob(skin,head,.04,0,0,.13,.07,.095);eyes(head,.09,.04,.065,.022);
+    const tongue=joint(head,.16,-.01,0);for(const d of[-1,1])part(new THREE.BoxGeometry(.11,.008,.008),'#d8242c',tongue,.055,0,d*.012).rotation.y=-d*.25;
+    return(a,t)=>{const s=pace(t,a),up=a.rear||0;
+      segs.forEach((q,i)=>{q.position.z=Math.sin(t*4-i*.75)*.075*Math.min(1,i/3);q.position.y=.07+(i<5?up*(5-i)*.085:0)});
+      head.position.set(.12+(a.lunge||0)*.45,.09+up*.46-(a.lunge||0)*.22,0);head.rotation.z=up*.25-(a.lunge||0)*.3;
+      tongue.visible=Math.sin(t*9+a.phase)>0||up>.3;return s}},
   eagle(g){const dark='#4a2e1c',mid='#6b4528';
     blob(dark,g,0,0,0,.36,.14,.14);blob('#f1e9d8',g,.37,.07,0,.12,.1,.1);cone('#f2b52a',g,.045,.16,.52,.045,0,-1.9);eyes(g,.43,.1,.08,.02);
     const tail=part(new THREE.ConeGeometry(.17,.34,4),'#f1e9d8',g,-.45,0,0);tail.rotation.z=-1.57;tail.scale.z=1.6;tail.scale.x=.25;
