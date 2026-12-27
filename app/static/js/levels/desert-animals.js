@@ -90,14 +90,45 @@ const make={
     for(const d of[-1,1]){const h=joint(g,.14,.07,d*.06);h.rotation.y=-d*.5;blob(l,h,.08,0,0,.08,.022,.022);blob(c,h,.19,0,0,.065,.03,.045)}
     const tail=joint(g,-.11,.08,0);[[-.05,.03],[-.1,.09],[-.11,.17],[-.07,.24],[0,.27]].forEach(([x,y],i)=>blob(c,tail,x,y,0,.042-i*.004,.042-i*.004,.035));cone('#1c100a',tail,.018,.08,.06,.25,0,-2.2);
     return(a,t)=>{const s=pace(t,a),w=s.moving?Math.sin(t*16):0;legs.forEach((h,i)=>h.rotation.y=w*(i%4<2?.35:-.35));tail.rotation.z=Math.sin(t*2+a.phase)*.12;return s}},
-  snake(g){const skin=g.userData.color||'#8a7a2e',band='#3a2c12';
-    const segs=Array.from({length:12},(_,i)=>{const s=joint(g,-i*.11,.07,0),r=.085-i*.005;blob(i%3===2?band:skin,s,0,0,0,.09,r*.8,r);return s});
-    const head=joint(g,.12,.09,0);blob(skin,head,.04,0,0,.13,.07,.095);eyes(head,.09,.04,.065,.022);
-    const tongue=joint(head,.16,-.01,0);for(const d of[-1,1])part(new THREE.BoxGeometry(.11,.008,.008),'#d8242c',tongue,.055,0,d*.012).rotation.y=-d*.25;
-    return(a,t)=>{const s=pace(t,a),up=a.rear||0;
-      segs.forEach((q,i)=>{q.position.z=Math.sin(t*4-i*.75)*.075*Math.min(1,i/3);q.position.y=.07+(i<5?up*(5-i)*.085:0)});
-      head.position.set(.12+(a.lunge||0)*.45,.09+up*.46-(a.lunge||0)*.22,0);head.rotation.z=up*.25-(a.lunge||0)*.3;
-      tongue.visible=Math.sin(t*9+a.phase)>0||up>.3;return s}},
+  snake(g){const base=g.userData.color||'#8a7a2e';
+    // scales, a diamond pattern down the back and a pale banded belly, painted in code
+    const c=document.createElement('canvas');c.width=512;c.height=128;const q=c.getContext('2d');
+    q.fillStyle=base;q.fillRect(0,0,512,128);
+    q.fillStyle='#e8d6a4';q.fillRect(0,46,512,36);q.fillStyle='rgba(120,90,40,.55)';for(let x=0;x<512;x+=14)q.fillRect(x,46,3,36);
+    for(const y of[0,128])for(let x=20;x<512;x+=52){for(const[r,f]of[[25,'#f0d890'],[20,'#2a1a0a'],[9,'#9a6a28']]){q.fillStyle=f;q.beginPath();q.moveTo(x-r,y);q.lineTo(x,y-r);q.lineTo(x+r,y);q.lineTo(x,y+r);q.fill()}}
+    q.fillStyle='#2a1a0a';for(const y of[30,98])for(let x=46;x<512;x+=52){q.beginPath();q.ellipse(x,y,9,6,0,0,7);q.fill()}
+    q.strokeStyle='rgba(20,12,4,.45)';q.lineWidth=1.4;for(let y=0,n=0;y<=128;y+=8,n++)for(let x=(n%2)*5;x<512;x+=10){q.beginPath();q.arc(x,y,5.5,-1.2,1.2);q.stroke()}
+    const map=new THREE.CanvasTexture(c);map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    const N=44,M=14,L=1.75,pos=new Float32Array((N+1)*(M+1)*3),uv=[],ix=[];
+    for(let i=0;i<=N;i++)for(let j=0;j<=M;j++){uv.push(i/N*2.6,j/M);if(i<N&&j<M){const a=i*(M+1)+j,b=a+M+1;ix.push(a,b,a+1,a+1,b,b+1)}}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(ix);
+    const body=new THREE.Mesh(geo,new THREE.MeshPhongMaterial({map,shininess:45,specular:'#4a4030'}));body.frustumCulled=false;body.castShadow=true;joint(g).add(body);
+    // head: skull, snout, brows, slit eyes, nostrils, a jaw that opens, fangs and a forked tongue
+    const head=joint(g);
+    blob(base,head,.04,.01,0,.12,.062,.095);blob(base,head,.14,0,0,.085,.043,.062);blob('#2a1a0a',head,.03,.066,0,.09,.012,.022);
+    for(const d of[-1,1]){blob(base,head,.075,.05,d*.06,.045,.017,.028);blob('#f2c21a',head,.09,.028,d*.077,.024,.024,.015);blob('#100804',head,.094,.028,d*.091,.006,.021,.004);blob('#ffffff',head,.104,.038,d*.09,.005,.005,.003);blob('#100804',head,.215,.008,d*.022,.007,.006,.006);
+      cone('#fdf8e8',head,.009,.062,.165,-.055,d*.026,3.1416)}
+    blob('#a82838',head,.085,-.022,0,.095,.01,.048);
+    const jaw=joint(head,.02,-.028,0);blob('#e8d6a4',jaw,.09,-.012,0,.105,.018,.058);blob('#c2485a',jaw,.095,.004,0,.08,.006,.038);
+    const tongue=joint(head,.19,-.022,0);part(new THREE.BoxGeometry(.11,.007,.011),'#8a1020',tongue,.055,0,0);
+    for(const d of[-1,1])part(new THREE.BoxGeometry(.065,.006,.007),'#8a1020',tongue,.135,0,d*.018).rotation.y=-d*.55;
+    const pts=Array.from({length:N+1},()=>new THREE.Vector3()),T=new THREE.Vector3(),side=new THREE.Vector3(),top=new THREE.Vector3(),Z=new THREE.Vector3(0,0,1);
+    const radius=s=>s<.12?.052+s*.1:s<.5?.064+(s-.12)*.066:Math.max(.006,.089*(1-Math.pow((s-.5)/.5,1.4)));
+    let wave=0,last=0;
+    return(a,t)=>{const m=pace(t,a),up=a.rear||0,hit=a.lunge||0;
+      wave+=Math.min(.1,Math.max(0,t-last))*(up>.3?2.5:a.mode==='wait'||!a.held?6:2);last=t;
+      pts.forEach((p,i)=>{const s=i/N,front=Math.max(0,1-s/.42),lift=up*Math.pow(front,1.25);
+        p.set(.25-s*L*.93+lift*.16+hit*.55*Math.max(0,1-s/.5),radius(s)+lift*.6-hit*.26*front,Math.sin(s*11-wave)*.14*Math.min(1,s*3)*(1-lift*.7))});
+      for(let i=0;i<=N;i++){const s=i/N,p=pts[i];T.subVectors(pts[Math.max(0,i-1)],pts[Math.min(N,i+1)]).normalize();
+        side.copy(Z).addScaledVector(T,-T.z).normalize();top.crossVectors(side,T);
+        const r=radius(s),hood=1+up*1.7*Math.exp(-Math.pow((s-.17)/.085,2));        // the neck spreads when it is angry
+        for(let j=0;j<=M;j++){const u=j/M*6.2832,x=Math.sin(u)*r*hood,y=Math.cos(u)*r,k=(i*(M+1)+j)*3;
+          pos[k]=p.x+side.x*x+top.x*y;pos[k+1]=p.y+side.y*x+top.y*y;pos[k+2]=p.z+side.z*x+top.z*y}}
+      geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();
+      head.position.copy(pts[0]);head.position.x+=.03;head.rotation.set(0,Math.sin(t*1.7+a.phase)*.18*(1-hit),-hit*.15);
+      jaw.rotation.z=-Math.max(hit*.95,up*.28);
+      tongue.visible=hit<.2&&Math.sin(t*7+a.phase)>-.2;tongue.rotation.z=Math.sin(t*23)*.25;
+      return m}},
   eagle(g){const dark='#4a2e1c',mid='#6b4528';
     blob(dark,g,0,0,0,.36,.14,.14);blob('#f1e9d8',g,.37,.07,0,.12,.1,.1);cone('#f2b52a',g,.045,.16,.52,.045,0,-1.9);eyes(g,.43,.1,.08,.02);
     const tail=part(new THREE.ConeGeometry(.17,.34,4),'#f1e9d8',g,-.45,0,0);tail.rotation.z=-1.57;tail.scale.z=1.6;tail.scale.x=.25;
