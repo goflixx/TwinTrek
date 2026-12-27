@@ -5,7 +5,8 @@
 const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
 const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
-let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1;
+let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,within=false,dark=0;
+const veil=document.createElement('div');veil.style.cssText='position:fixed;inset:0;background:#0b0603;opacity:0;pointer-events:none';gl.domElement.after(veil);
 const shuffled=()=>{const a=[0,1,2,3];for(let i=3;i;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const fresh=()=>({bx:BLOCK,done:false,moving:false,rope:false,holder:-1,code:shuffled(),n:0,lock:false,pull:0,last:-1,open:false});
 const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
@@ -115,10 +116,10 @@ function make(){
   const n=90,pos=new Float32Array(n*3);for(let i=0;i<n;i++)pos.set([IN+rnd2(i)*W,rnd2(i+100)*6,-1.8+rnd2(i+200)*3],i*3);
   const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(pos,3));v.dust=new THREE.Points(dg,new THREE.PointsMaterial({color:'#e8c48a',size:.045,transparent:true,opacity:.55}));o.add(v.dust);
   v.lights=(LOW?[0,1]:[0,1,2,3]).map(()=>{const l=new THREE.PointLight('#ff8c30',0,12,2);o.add(l);return l});
-  // the pyramid seen from outside: no door, its front fades away as you walk in
-  v.front=new THREE.Group();world.add(v.front);v.skin=[];
+  // the pyramid seen from outside: no door, solid, with no door: players walk into its slope
+  v.front=new THREE.Group();world.add(v.front);
   const tri=(pts,c,z)=>{const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(...p))),map=masonry.clone();map.needsUpdate=true;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(1/7,1/7);
-    const m=new THREE.MeshLambertMaterial({color:c,map,transparent:true});v.skin.push(m);add(new THREE.ShapeGeometry(sh),m,0,0,z,v.front)};
+    const m=new THREE.MeshLambertMaterial({color:c,map,transparent:true});add(new THREE.ShapeGeometry(sh),m,0,0,z,v.front)};
   tri([[58.4,-.3],[86,27],[99,-.3]],'#f0d4a4',1.7);tri([[99,-.3],[86,27],[114,-.3]],'#a8845c',1.69);
   tri([[84,25],[86,27],[88,25]],'#ffcf4a',1.72);
   plats.push({a:LEDGE[0],b:LEDGE[1],top:H,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
@@ -146,10 +147,12 @@ function run(dt){const who=byKid();
 
 // ---------- what each phone shows ----------
 function draw(v,dt,t){const who=byKid();
-  // one view for both phones: it opens as soon as the child further ahead reaches the slope
-  const ahead=gone?P.x:Math.max(P.x,F.x);
-  fade+=((ahead>57.6?0:1)-fade)*Math.min(1,dt*3);v.o.visible=ahead>58.6||fade<.5;
-  v.front.visible=fade>.02;v.skin.forEach(m=>m.opacity=fade);
+  // the pyramid stays solid: both walk into it, the screen darkens softly, and then they are inside
+  const far=gone?P.x:Math.max(P.x,F.x),behind=gone?P.x:Math.min(P.x,F.x);
+  const go=within?far>=59:behind>60.2||far>66;
+  if(go!==within){dark=Math.min(1,dark+dt*2.5);if(dark===1)within=go}else dark=Math.max(0,dark-dt*1.8);
+  veil.style.opacity=dark;fade=within?0:1;
+  v.o.visible=within;v.front.visible=!within;
   const moved=Math.abs(S.bx-v.bx)>.001&&!S.done;v.bx+=(S.bx-v.bx)*Math.min(1,dt*14);
   v.block.position.set(v.bx,v.block.position.y+((S.done?-2.1:0)-v.block.position.y)*Math.min(1,dt*3),0);
   v.grit.forEach((g,i)=>{g.visible=S.moving||moved;const k=(t*2+i*.13)%1;g.position.set(v.bx-.9+rnd2(i)*.3-k*.5,.1+Math.sin(k*3.1)*.22,(rnd2(i+3)-.5)*1.8)});
@@ -190,7 +193,7 @@ function solid(px,py,dt){
   if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?LEDGE[0]-.3:LEDGE[1]+.3;P.vx=0;
     if(left&&S.rope&&keys.r){P.y=py+2.2*dt;P.vy=0;if(P.y>H-.32){P.y=H;P.x=LEDGE[0]+.1}}}}
 
-const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;fade=1;R=make()};
+const oldBuild=build;build=function(n){oldBuild(n);R=null;veil.style.opacity=0;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;fade=1;within=false;dark=0;R=make()};
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
   if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:P.x,y:P.y};sfx('box');return}   // hands reach the edge
   if(host())press[me]=1;else send({t:'dtuse',level})};
