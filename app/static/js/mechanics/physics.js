@@ -12,7 +12,7 @@ function step(dt,t){
   const wall=crates.some(c=>c.by<0&&P.y<c.y+.7&&P.y>c.y-.6&&Math.abs(nx-c.x)<.6&&nearer(c.x));
   const shut=gates.some(g=>(g.clear??g.k)<.75&&P.y<g.y+5&&P.y>g.y-1&&Math.abs(nx-g.x)<(g.half||.45)&&nearer(g.x));
   const far=!gone&&Math.abs(nx-F.tx)>30&&!nearer(F.tx);
-  let mate=!gone&&P.on&&Math.abs(P.y-F.y)<.6&&Math.abs(nx-F.x)<.5&&nearer(F.x);
+  let mate=!gone&&!window.TwinTrekBeside?.(nx)&&P.on&&Math.abs(P.y-F.y)<.6&&Math.abs(nx-F.x)<.5&&nearer(F.x);
   // village and jungle: walking into your friend pushes them along, if there is ground and no closed exit ahead
   if(mate&&dir&&(L.theme==='village'||L.theme==='jungle'||L.theme==='desert')&&!P.ladder){const x=nx+dir*.5;
     if(!window.TwinTrekBlocked?.(x,F.y)&&x>-5.6&&x<L.end-.5&&!gates.some(g=>(g.clear??g.k)<.75&&Math.abs(x-g.x)<.45)&&plats.some(q=>q.solid&&Math.abs(surf(q,x)-F.y)<.3&&x>q.a+q.off-.25&&x<q.b+q.off+.25)){
