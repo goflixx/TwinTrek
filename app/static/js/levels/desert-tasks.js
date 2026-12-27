@@ -5,7 +5,8 @@
 const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
 const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
-let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,within=false,dark=0;
+let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,within=false,dark=0,lad=false,auto=false;
+const FOOT=LEDGE[0]-.55;                      // stand here to climb: close to the ladder, not inside the wall
 const veil=document.createElement('div');veil.style.cssText='position:fixed;inset:0;background:#0b0603;opacity:0;pointer-events:none';gl.domElement.after(veil);
 const shuffled=()=>{const a=[0,1,2,3];for(let i=3;i;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const fresh=()=>({bx:BLOCK,done:false,moving:false,rope:false,holder:-1,code:shuffled(),n:0,lock:false,pull:0,last:-1,open:false});
@@ -14,7 +15,7 @@ const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
 const byKid=()=>me?[F,P]:[P,F];
 // no bumping into each other at the face of the stone: there is room to stand side by side
 window.TwinTrekBeside=nx=>mine()&&!!S&&!S.done&&F.y<.2&&F.x>S.bx-1.5&&F.x<S.bx-1&&nx>S.bx-1.9;
-window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<1.15)||(y<H-.3&&x>LEDGE[0]-.3&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
+window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<1.15)||(y<H-.3&&x>LEDGE[0]-.55&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
 
 // ---------- painted stone and signs, made in code ----------
 const rnd2=i=>{const v=Math.sin(i*127.1)*43758.5453;return v-Math.floor(v)};
@@ -76,7 +77,7 @@ function make(){
     v.fires.push(fire(o,x,3.72,-1.94,1))}
   // 1: a great stone that only two people can shift, and the slot it drops into
   const slot=add(new THREE.PlaneGeometry(2,2.3),new THREE.MeshBasicMaterial({color:'#070504'}),SLOT,.095,-.2);slot.rotation.x=-Math.PI/2;
-  for(const d of[-1.08,1.08])B(.16,.1,2.3,SLOT+d,.11,-.2,'#c4a67c');
+  v.slot=[slot,...[-1.08,1.08].map(d=>B(.16,.1,2.3,SLOT+d,.11,-.2,'#c4a67c'))];
   v.block=new THREE.Group();o.add(v.block);B(1.8,2.2,2,0,1.1,-.25,'#cdb08a',true,v.block);
   for(const y of[.25,1.95])B(1.86,.16,2.06,0,y,-.25,'#8a7050',true,v.block);
   const face=art2(128,128,g=>{g.strokeStyle='#3c220e';sign(g,2,64,64,44)});const fm=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshPhongMaterial({map:face.t,transparent:true}));fm.position.set(0,1.1,.77);v.block.add(fm);
@@ -155,6 +156,7 @@ function draw(v,dt,t){const who=byKid();
   v.o.visible=within;v.front.visible=!within;
   const moved=Math.abs(S.bx-v.bx)>.001&&!S.done;v.bx+=(S.bx-v.bx)*Math.min(1,dt*14);
   v.block.position.set(v.bx,v.block.position.y+((S.done?-2.1:0)-v.block.position.y)*Math.min(1,dt*3),0);
+  const sunk=S.done&&v.block.position.y<-1.95;v.block.visible=!sunk;v.slot.forEach(m=>m.visible=!sunk);   // ends as plain floor
   v.grit.forEach((g,i)=>{g.visible=S.moving||moved;const k=(t*2+i*.13)%1;g.position.set(v.bx-.9+rnd2(i)*.3-k*.5,.1+Math.sin(k*3.1)*.22,(rnd2(i+3)-.5)*1.8)});
   if(S.moving||moved)who.forEach((p,i)=>{if(Math.abs(p.x-v.bx)<1.8&&p.y<.3)kids[i].shove=performance.now()+180});
   if(P.pushing)kids[me].shove=performance.now()+180;
@@ -181,6 +183,23 @@ function draw(v,dt,t){const who=byKid();
   const near=v.fires.slice().sort((p,q)=>Math.abs(p.position.x-camX)-Math.abs(q.position.x-camX));
   v.lights.forEach((l,i)=>{const f=near[i];l.position.set(f.position.x,3.9,-1.2);l.intensity=(v.o.visible?1.25:0)+Math.sin(t*13+i*2)*.12+Math.sin(t*29+i)*.06})}
 
+// snakes and scorpions near the path: they creep up slowly, rear back, then strike. Jump over them
+function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
+  for(const a of A.animals){if((a.type!=='snake'&&a.type!=='scorpion')||a.x0>58)continue;
+    if(a.hx===undefined)Object.assign(a,{hx:a.x0,hz:a.z,px:a.x0,pz:a.z,face:1,mode:'wait',clock:0,held:true});
+    const prey=(gone?[P]:[P,F]).filter(p=>p.y<2.5&&Math.abs(p.x-a.px)<3.5&&Math.abs(p.x-a.hx)<5).sort((p,q)=>Math.abs(p.x-a.px)-Math.abs(q.x-a.px))[0];
+    a.clock+=dt;a.rear=a.rear||0;a.lunge=0;let tz=a.hz,rear=0;
+    if(a.mode==='wait'){const tx=prey?prey.x:a.hx,d=tx-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(!prey||Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),.6*dt)}
+      if(prey){tz=.15;if(Math.abs(d)<1.1&&Math.abs(a.pz-tz)<.4){a.mode='ready';a.clock=0}}}
+    else if(a.mode==='ready'){tz=.15;rear=1;if(a.clock>.9){a.mode='strike';a.clock=0;a.hit=false}}
+    else if(a.mode==='strike'){tz=.15;rear=.6;a.lunge=Math.sin(Math.min(1,a.clock/.5)*Math.PI);
+      if(!a.hit&&a.clock>.25){const d=(P.x-a.px)*a.face;if(d>-.2&&d<1.1&&P.y<a.root.position.y+.5){a.hit=true;P.x-=a.face<0?.9:-.9;P.vx=0;P.vy=5;P.on=null;sfx('fall')}}
+      if(a.clock>.5){a.mode='rest';a.clock=0}}
+    else{tz=.15;if(a.clock>2.5){a.mode='wait';a.clock=0}}
+    a.pz+=Math.sign(tz-a.pz)*Math.min(Math.abs(tz-a.pz),1.1*dt);a.rear+=(rear-a.rear)*Math.min(1,dt*5);
+    a.pose(a,t);a.root.position.set(a.px,A.groundAt(a.px,a.pz),a.pz);a.root.rotation.y=a.face>0?0:Math.PI;
+    if(a.type==='scorpion')a.root.rotation.z=a.face*0+a.rear*.35-a.lunge*.6}}
+
 // walls and doors stop this phone's own player
 function solid(px,py,dt){
   const wall=(x,half,top,open)=>{if(!open&&P.y<top&&Math.abs(P.x-x)<half){const left=px<x;P.x=x+(left?-half:half);P.vx=0;return left}};
@@ -189,19 +208,24 @@ function solid(px,py,dt){
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
   // pulling yourself up from your friend's shoulders
   if(climb){climb.t+=dt/.8;const k=Math.min(1,climb.t);P.y=climb.y+(H-climb.y)*Math.min(1,k*1.4);P.x=climb.x+(LEDGE[0]+.25-climb.x)*Math.max(0,(k-.55)/.45);P.vx=P.vy=0;if(k===1)climb=null;return}
-  const inside=P.x>LEDGE[0]-.3&&P.x<LEDGE[1]+.3;
-  if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?LEDGE[0]-.3:LEDGE[1]+.3;P.vx=0;
-    if(left&&S.rope&&keys.r){P.y=py+2.2*dt;P.vy=0;if(P.y>H-.32){P.y=H;P.x=LEDGE[0]+.1}}}}
+  // the ladder: hold → (or tap the hand) to climb up, ← to climb down
+  if(lad&&Math.abs(px-FOOT)>.5)lad=false;
+  if(!lad&&S.rope&&keys.r&&py<.2&&px>FOOT-.3&&px<FOOT+.1){lad=true;auto=false}
+  if(lad){const dir=keys.l?-1:keys.r||auto?1:0;P.x=FOOT;P.y=Math.max(0,py+dir*1.3*dt);P.vx=P.vy=0;P.on=null;P.buf=0;
+    if(P.y>=H){P.y=H;P.x=LEDGE[0]+.15;lad=false}else if(dir<0&&P.y===0)lad=false;return}
+  const inside=P.x>LEDGE[0]-.55&&P.x<LEDGE[1]+.3;
+  if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?FOOT:LEDGE[1]+.3;P.vx=0}}
 
-const oldBuild=build;build=function(n){oldBuild(n);R=null;veil.style.opacity=0;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;fade=1;within=false;dark=0;R=make()};
+const oldBuild=build;build=function(n){oldBuild(n);R=null;veil.style.opacity=0;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;lad=false;fade=1;within=false;dark=0;R=make()};
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
-  if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:P.x,y:P.y};sfx('box');return}   // hands reach the edge
+  if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:Math.min(P.x,FOOT+.1),y:P.y};sfx('box');return}   // hands reach the edge
+  if(S.rope&&P.y<H-.3&&Math.abs(P.x-FOOT)<.6){lad=true;auto=true;P.x=FOOT;sfx('box');return}
   if(host())press[me]=1;else send({t:'dtuse',level})};
 const oldStep=step;step=function(dt,t){if(!mine()||!R)return oldStep(dt,t);
   const n=performance.now();
   if(playing&&host()){run(dt);press=[0,0];if(n-sent>80){sent=n;send({t:'st',dt:S,level})}}
   else if(playing&&n-keyAt>100){keyAt=n;send({t:'dtkey',r:keys.r,level})}
-  const px=P.x,py=P.y;oldStep(dt,t);if(playing)solid(px,py,dt);draw(R,dt,t)};
+  const px=P.x,py=P.y;oldStep(dt,t);if(playing){solid(px,py,dt);if(freeze<=0)hunt(dt,t)}draw(R,dt,t)};
 const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
   if(!mine()||m.level!==level)return;
   if(m.t==='dtuse'&&host())press[1]=1;if(m.t==='dtkey'&&host())want=m.r;if(m.t==='st'&&m.dt&&!host())S=m.dt;
@@ -216,6 +240,15 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     const face=S.bx-1.15,near=[P,F].map(p=>!S.done&&p.y<.2&&p.x>face-.9&&p.x<face+.5);
     R.peek+=((near[0]&&near[1]?1:0)-R.peek)*.08;c.position.y+=2.2*R.peek;c.position.x-=6.5*R.peek;c.lookAt(camX,camY+1+.7*k-.4*R.peek,0);
     [0,1].forEach(i=>{R.side[i]+=((near[i===me?0:1]?1:0)-R.side[i])*.15;kids[i].position.z+=((i?.62:-.62)-kids[i].position.z)*R.side[i]});
+    // climbing: hand over hand on the rungs, knees stepping up
+    [0,1].forEach(i=>{const p=i===me?P:F,pull=i===me&&climb;
+      if(!pull&&!(S.rope&&p.y>.06&&p.y<H-.03&&p.x>FOOT-.35&&p.x<LEDGE[0]+.05))return;
+      const k=kids[i],w=Math.sin(p.y*7.5);k.rotation.y=1.55;k.position.z=.35;if(p.x<FOOT+.1)k.position.x=p.x+.22;   // lean in so the hands reach the rungs
+     
+      k.body.rotation.set(.08,0,0);k.body.position.set(0,0,-.06);
+      k.limbs.forEach((g,n)=>{const d=n%2?-1:1;
+        if(n<2){g.rotation.set(-.65-d*w*.45,0,0);g.joint.rotation.x=1.15+d*w*.6;g.foot.rotation.x=-.2}
+        else{g.rotation.set(-2.15+d*w*.45,0,-d*.06);g.joint.rotation.x=-.5-d*w*.3;g.fingers.rotation.x=-1.6}})});
     // the torch sits in the holder's right hand
     if(S.holder>=0){const hand=kids[S.holder].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(R.torch.position);R.torch.position.y+=.2;
       R.torch.rotation.z=-byKid()[S.holder].face*.15;R.glow.position.set(R.torch.position.x,R.torch.position.y+.55,R.torch.position.z+.35)}}
