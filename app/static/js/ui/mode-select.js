@@ -37,6 +37,14 @@ document.head.insertAdjacentHTML('beforeend',`<link rel="stylesheet" href="https
 #playScr[data-mode=online] #solo{display:none}
 #playScr[data-mode=offline] .actions{grid-template-columns:minmax(0,320px);justify-content:center}
 #playScr[data-mode=online] .actions{grid-template-columns:repeat(2,1fr)}
+/* compact cards */
+#modeScr{gap:2.5vh}
+#modeScr .board{width:min(560px,100%);padding:clamp(14px,3.500vh,26px) clamp(14px,3vw,28px);border-width:8px;border-radius:22px}
+#modeScr h2{margin-bottom:clamp(12px,3vh,20px);font-size:clamp(18px,5vh,26px)}
+#modeScr .modes{gap:clamp(12px,3vw,24px)}
+#modeScr [data-mode]{gap:8px;width:min(190px,100%);min-height:48px;margin:0 auto;padding:8px 12px;border-radius:14px;font-size:clamp(18px,5vh,23px);outline:1px solid #ffffff40;outline-offset:-5px;text-shadow:0 1px 2px #0006}
+#modeScr p{margin-top:12px;max-width:22ch;font-size:clamp(12px,3.300vh,15px)}
+#modeBack{padding:6px 34px;border-radius:12px;font-size:16px}
 </style>`);
 const show=on=>{scr.hidden=!on};
 $('aPlay').onclick=()=>show(true);
