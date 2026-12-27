@@ -66,3 +66,16 @@ go=function(n){show(card,false);unjoin();play(n)};
 const notice=say;
 say=function(text){unjoin();notice(text)};   // errors and "friend left" must not stay hidden behind it
 })();
+
+// Messages button, server region picker
+(()=>{
+$('msgBtn').onclick=()=>openMessages();
+const pickRegion=$('region');
+fetch('/servers').then(r=>r.json()).then(({current,list})=>{
+  pickRegion.options[0].textContent=current?`Auto (${current})`:'Auto';
+  for(const s of list)if(s.name!==current)pickRegion.add(new Option(s.name,s.url));
+}).catch(()=>{});
+// each region is its own server, so choosing one opens the game there
+pickRegion.onchange=()=>{if(pickRegion.value)location.href=pickRegion.value.replace(/\/$/,'')+'/?play'};
+if(new URLSearchParams(location.search).has('play'))openPlay();
+})();
