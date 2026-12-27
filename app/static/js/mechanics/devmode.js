@@ -1,4 +1,4 @@
-// Developer mode (solo only). Tap "Cleared x of 4 maps" 5 times, then type the developer ID.
+// Developer mode (solo only). Tap "Cleared x of 4 maps" or the in-game "Level" bar 5 times, then type the developer ID.
 (()=>{
 const DEV_ID='harshi-dev';                 // change this to your own ID
 let on=false,fly=false,up=0,down=0,taps=0,timer=0;
@@ -45,13 +45,16 @@ const lastNext=next;next=function(n){if(!active())return lastNext(n);
   const to=n%LEVELS.length;playing=false;pick=to;cards();say('Developer mode: map finished (not saved)');
   $('menu').classList.add('won');$('nextBtn').onclick=()=>go(to)};
 
-$('done').addEventListener('click',()=>{
+const tap5=()=>{
   clearTimeout(timer);timer=setTimeout(()=>taps=0,2000);
   if(++taps<5)return;taps=0;
   if(on){on=fly=false;flyBtn.textContent='Fly: off';alert('Developer mode off')}
   else if(prompt('Developer ID')===DEV_ID){on=true;alert('Developer mode on')}
   else return;
   try{sessionStorage.setItem('dev',on?'1':'0')}catch{}
-  pick=null;cards()});
+  pick=null;cards()};
+// works on the maps screen text and on the "Level 1" bar inside a map
+$('hud').style.cssText+=';pointer-events:auto;cursor:pointer';
+for(const id of['done','hud'])$(id).addEventListener('click',tap5);
 if(on)cards();
 })();
