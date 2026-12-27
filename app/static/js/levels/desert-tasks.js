@@ -1,7 +1,8 @@
-// Map 4, Task 1: inside the pyramid. Two players only, and nothing is explained: the room itself has to be read.
+// Map 4, Task 1: inside the pyramid. Every room needs both characters: two players, or one player switching with ⇄.
+// Nothing is explained: the room itself has to be read.
 // The host owns progress (S) and sends it in 'st'. The old desert tasks are in git history.
 (()=>{
-const mine=()=>LEVELS[level].theme==='desert',host=()=>!me;
+const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
 const IN=60,OUT=112,GATE=70,PLATE=[66.5,73.5],LEDGE=[81,87],H=2.6,TORCH=90,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,TWIN=[103.8,108],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
 let S,press=[0,0],sent=0,R=null;
@@ -99,7 +100,8 @@ function run(dt){const who=[P,F];
     if(!S.lock&&at(who[1-i],TORCH,.9)){const k=STONES.findIndex(x=>at(p,x));
       if(k>=0){if(k===S.code[S.n]){S.n++;sfx('button')}else{S.n=0;S.code=shuffled();sfx('fall')}if(S.n===4){S.lock=true;sfx('win')}}}
     const d=TWIN.findIndex(x=>at(p,x));if(d>=0)S.t[i]=1.2});
-  const two=TWIN.every(x=>who.some((p,i)=>at(p,x)&&S.t[i]>0));
+  // one player alone cannot press twice at once: with both characters on the plates, one press is enough
+  const two=TWIN.every(x=>who.some((p,i)=>at(p,x)&&(solo||S.t[i]>0)))&&S.t.some(n=>n>0);
   if(S.lock&&!S.open&&two){S.open=true;sfx('win')}}
 
 // ---------- what each phone shows ----------
@@ -147,9 +149,4 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
       c.position.y-=1.7*k;c.position.z*=1-.1*k;c.lookAt(camX,camY+1+.7*k,0)}}
   render(s,c)};
 
-// ---------- two players, always ----------
-const need='The Lost Desert Kingdom needs two players. Use a private room or a public match.';
-const oldCards=cards;cards=function(){oldCards();const two=LEVELS[pick]?.theme==='desert';$('solo').disabled=two;$('solo').textContent=two?'Needs 2 players':'Solo (control both)'};
-const oldGo=go;go=function(n){if(solo&&LEVELS[n].theme==='desert'){playing=false;say(need);return}oldGo(n)};
-cards();
 })();
