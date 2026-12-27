@@ -5,10 +5,10 @@
 const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
 const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
-LEVELS[3].checks[0]={x:IN+3,y:0};              // direct entry: the map starts inside
+LEVELS[3].checks.length=1;                   // every restart goes back to the very beginning
 // no old wooden exit door: move it out of sight just before it is built
 const oldHz=horizon;horizon=function(end,T){oldHz(end,T);if(T===THEMES.desert)LEVELS[3].door=-400};
-let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1;
+let held=false,lad=[null,null],S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1;
 const shuffled=()=>{const a=[0,1,2,3];for(let i=3;i;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const fresh=()=>({bx:BLOCK,done:false,moving:false,rope:false,holder:-1,code:shuffled(),n:0,lock:false,pull:0,last:-1,open:false});
 const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
@@ -60,10 +60,10 @@ function make(){
   const flat=(w,h,tex,x,y,z,glow)=>add(new THREE.PlaneGeometry(w,h),new (glow?THREE.MeshBasicMaterial:THREE.MeshPhongMaterial)({map:tex,transparent:true}),x,y,z);
   const W=OUT-IN,mid=(IN+OUT)/2,v={o};
   // the hall: stone on every side, so no sky is seen once inside
-  B(W+40,8,.5,mid,3.6,-2.7,'#b49a78');
+  B(W+24,8,.5,mid+8,3.6,-2.7,'#b49a78');
   B(W+40,24,.4,mid,19.5,-2.9,'#4a3a2a');
-  B(W+40,.12,3.6,mid,.02,-.6,'#8f7a60');
-  B(W+40,.7,16,mid,-.24,9.2,'#4a3b2c');
+  B(W+20,.12,3.6,mid+10,.02,-.6,'#8f7a60');
+  B(W+20,.7,16,mid+10,-.24,9.2,'#4a3b2c');
   for(let x=IN+3;x<OUT;x+=5.2)B(.8,.7,2.2,x,7.5,-1.9,'#7a6248');              // ceiling beams
   const carving=art2(1024,128,g=>{g.fillStyle='#4a2f18';g.fillRect(0,0,1024,128);g.fillStyle='#a88654';g.fillRect(0,8,1024,112);g.strokeStyle='#3a2010';for(let i=0;i<14;i++)sign(g,(i*3+1)%4,40+i*73,64,30)});
   for(let x=IN+4;x<OUT-2;x+=8.4)flat(7,.88,carving.t,x,5.4,-2.43);
@@ -81,10 +81,6 @@ function make(){
   flat(3.9,5.6,road.t,D,2.8,-2.4,true);
   for(const x of[D-2.6,D+2.6]){B(1.3,7.6,1,x,3.8,-2,'#c4a67c');v.fires.push(fire(o,x,3.4,-1.35,.9))}
   B(6.5,1.1,1.2,D,6.2,-2,'#a98c66');
-  // darkness over every task not reached yet
-  const sh=art2(256,4,g=>{const q=g.createLinearGradient(0,0,14,0);q.addColorStop(0,'rgba(0,0,0,0)');q.addColorStop(1,'rgba(0,0,0,.95)');g.fillStyle=q;g.fillRect(0,0,256,4)});
-  v.dark=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshBasicMaterial({map:sh.t,transparent:true,depthTest:false,depthWrite:false,fog:false}));
-  v.dark.renderOrder=20;o.add(v.dark);v.lit=79;
   // 1: a great stone that only two people can shift, and the slot it drops into
   const slot=add(new THREE.PlaneGeometry(2,2.3),new THREE.MeshBasicMaterial({color:'#070504'}),SLOT,.095,-.2);slot.rotation.x=-Math.PI/2;
   for(const d of[-1.08,1.08])B(.16,.1,2.3,SLOT+d,.11,-.2,'#c4a67c');
@@ -129,8 +125,15 @@ function make(){
   v.lights=(LOW?[0,1]:[0,1,2,3]).map(()=>{const l=new THREE.PointLight('#ff8c30',0,12,2);o.add(l);return l});
   // the pyramid seen from outside: its front fades away as you step through the door
   v.front=new THREE.Group();world.add(v.front);v.skin=[];
+  const tri=(pts,c,z)=>{const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(...p))),map=masonry.clone();map.needsUpdate=true;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(1/7,1/7);
+    const m=new THREE.MeshLambertMaterial({color:c,map,transparent:true});v.skin.push(m);add(new THREE.ShapeGeometry(sh),m,0,0,z,v.front)};
+  tri([[58.4,-.3],[86,27],[99,-.3]],'#f0d4a4',1.7);tri([[99,-.3],[86,27],[114,-.3]],'#a8845c',1.69);tri([[84,25],[86,27],[88,25]],'#ffcf4a',1.72);
   plats.push({a:LEDGE[0],b:LEDGE[1],top:H,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
   coins=coins.filter(c=>c.position.x<IN-3||c.position.x>OUT||(world.remove(c),false));
+  v.lit={value:79};
+  o.traverse(q=>{if(!q.isMesh)return;q.material.onBeforeCompile=sh=>{sh.uniforms.uLit=v.lit;
+    sh.vertexShader='varying float ttX;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nttX=(modelMatrix*vec4(transformed,1.)).x;');
+    sh.fragmentShader='uniform float uLit;varying float ttX;\n'+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=mix(vec3(1.),vec3(.035,.04,.07),smoothstep(uLit-5.,uLit+3.,ttX));')}});
   v.shown='';v.bx=BLOCK;v.peek=0;v.side=[0,0];return v}
 
 // ---------- the rules (host only). Every room is a different kind of problem ----------
@@ -154,7 +157,7 @@ function run(dt){const who=byKid();
 
 // ---------- what each phone shows ----------
 function draw(v,dt,t){const who=byKid();
-  fade+=((P.x>59.2?0:1)-fade)*Math.min(1,dt*3);v.o.visible=P.x>58.6||fade<.5;
+  fade+=((P.x>56?0:1)-fade)*Math.min(1,dt*3);v.o.visible=P.x>58.6||fade<.5;
   v.front.visible=fade>.02;v.skin.forEach(m=>m.opacity=fade);
   const moved=Math.abs(S.bx-v.bx)>.001&&!S.done;v.bx+=(S.bx-v.bx)*Math.min(1,dt*14);
   v.block.position.set(v.bx,v.block.position.y+((S.done?-2.1:0)-v.block.position.y)*Math.min(1,dt*3),0);
@@ -179,13 +182,12 @@ function draw(v,dt,t){const who=byKid();
   v.door.position.set(DOOR,v.door.position.y+((S.lock?4.6:0)-v.door.position.y)*Math.min(1,dt*1.8),0);
   v.chains.forEach(c=>{c.tug=Math.max(0,c.tug-dt);c.g.position.y=-Math.sin(c.tug/.3*3.14)*.4});
   v.seal.position.set(SEAL,v.seal.position.y+((S.open?4.6:S.pull*.45)-v.seal.position.y)*Math.min(1,dt*4),0);
-  const to=!S.done?79:!S.rope?88.5:!S.lock?101:150;v.lit+=(to-v.lit)*Math.min(1,dt*1.6);
-  v.dark.position.set(v.lit+28.5,6,1.8);v.dark.visible=v.lit<140;
-  if(v.torch.position.x>v.lit)v.glow.intensity=0;
-  v.fires.forEach(f=>{f.visible=f.position.x<v.lit;f.burn(t)});
+  const to=!S.done?79:!S.rope?88.5:!S.lock?101:125,edge=v.lit.value=Math.min(to,v.lit.value+2.2*dt);   // light creeps forward
+  v.torch.visible=v.torch.position.x<edge;if(!v.torch.visible)v.glow.intensity=0;
+  v.fires.forEach(f=>{f.on=f.position.x<edge?Math.min(1,(f.on||0)+dt/1.8):0;f.visible=f.on>0;f.scale.setScalar(f.on||.001);f.burn(t)});   // torches catch one by one
   const a=v.dust.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*(.08+(i%5)*.03);a.setY(i,y<0?6:y)}a.needsUpdate=true;
   const near=v.fires.slice().sort((p,q)=>Math.abs(p.position.x-camX)-Math.abs(q.position.x-camX));
-  v.lights.forEach((l,i)=>{const f=near[i];l.position.set(f.position.x,3.9,-1.2);l.intensity=(v.o.visible&&f.visible?1.25:0)+Math.sin(t*13+i*2)*.12+Math.sin(t*29+i)*.06})}
+  v.lights.forEach((l,i)=>{const f=near[i];l.position.set(f.position.x,3.9,-1.2);l.intensity=(v.o.visible?1.25*f.on:0)+Math.sin(t*13+i*2)*.12+Math.sin(t*29+i)*.06})}
 
 // walls and doors stop this phone's own player
 function solid(px,py,dt){
@@ -193,14 +195,17 @@ function solid(px,py,dt){
   if(wall(S.bx,1.15,2.2,S.done)&&keys.r)P.pushing=true;
   wall(DOOR,.65,4.6,S.lock);wall(SEAL,.65,4.6,S.open);
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
-  if(P.x<IN+.6){P.x=IN+.6;P.vx=0}
   // over the top: hang on the edge, press up, knee over, stand
   if(climb){climb.t+=dt/1.4;const k=Math.min(1,climb.t),part=(a,b)=>Math.max(0,Math.min(1,(k-a)/(b-a)));
     P.y=climb.y+(H-.85-climb.y)*part(0,.4)+.7*part(.4,.75)+.15*part(.75,1);P.x=climb.x+(LEDGE[0]+.3-climb.x)*part(.6,1);P.vx=P.vy=0;if(k===1)climb=null;return}
   const inside=P.x>LEDGE[0]-.3&&P.x<LEDGE[1]+.3;
   if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?LEDGE[0]-.3:LEDGE[1]+.3;P.vx=0;
-    if(left&&S.rope&&keys.r){P.y=py+1.3*dt;P.vy=0;if(P.y>=H-1.15)climb={t:0,x:P.x,y:P.y}}}
-  else if(S.rope&&!keys.l&&P.y>.1&&P.y<H-1.1&&Math.abs(P.x-LEDGE[0]+.3)<.06){P.y=py;P.vy=0}}   // hold on to the ladder
+  }
+  const foot=LEDGE[0]-.3;
+  if(lad[me]!==null&&(keys.l||!S.rope||Math.abs(P.x-foot)>.7))lad[me]=null;        // back arrow lets go
+  if(lad[me]===null&&held&&S.rope&&P.x>foot-.6&&P.x<foot+.1&&P.y<H-1.15)lad[me]=P.y;
+  if(lad[me]!==null){if(held)lad[me]+=1.1*dt;P.x=foot;P.y=lad[me];P.vx=P.vy=P.buf=P.coy=0;P.on={t:'k',d:0,dy:0};
+    if(P.y>=H-1.15){climb={t:0,x:foot,y:P.y};lad[me]=null}}}
 
 // climbing body: taken from the height, so both phones show the same for both children
 function climbPose(){[P,F].forEach((p,n)=>{const i=n?1-me:me,k=kids[i],top=p.y>H-1.15;
@@ -208,7 +213,7 @@ function climbPose(){[P,F].forEach((p,n)=>{const i=n?1-me:me,k=kids[i],top=p.y>H
   const [l,r,a,b]=k.limbs,set=(g,x,j)=>{g.rotation.set(x,0,0);g.joint.rotation.x=j};
   let lean=0;k.rotation.y=Math.PI/2;k.position.z=.35;
   if(!top){const q=p.y*9;k.position.x-=.2;
-    [[a,1],[b,-1]].forEach(([g,d])=>set(g,-2.45+d*Math.sin(q)*.42,-.45-Math.max(0,-d*Math.sin(q))*.8));
+    [[a,1],[b,-1]].forEach(([g,d])=>set(g,-2.45+d*Math.sin(q)*.55,-.45-Math.max(0,-d*Math.sin(q))*.8));
     [[l,-1],[r,1]].forEach(([g,d])=>{const u=Math.max(0,d*Math.sin(q));set(g,-.2-u*.9,.3+u*1.2)})}
   else{const m=(p.y-H+1.15)/1.15,c=v=>Math.max(0,Math.min(1,v)),pull=c(m/.3),press=c((m-.3)/.5),up=c((m-.8)/.2);
     k.position.x-=.2*c((.7-m)/.3);lean=.55*press*(1-up);
@@ -216,7 +221,11 @@ function climbPose(){[P,F].forEach((p,n)=>{const i=n?1-me:me,k=kids[i],top=p.y>H
     set(l,-.25*(1-up),.4*(1-up));set(r,(-.25-1.5*press)*(1-up),(.4+1.6*press)*(1-up))}
   k.body.rotation.set(lean,0,0);k.body.position.set(0,(1-Math.cos(lean))*.74,-Math.sin(lean)*.74)})}
 
-const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;fade=0;R=make();LEVELS[3].door=111.2};
+const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;fade=1;held=false;lad=[null,null];R=make();LEVELS[3].door=111.2};
+$('a').addEventListener('pointerdown',()=>held=true);for(const e of['pointerup','pointercancel','pointerleave'])$('a').addEventListener(e,()=>held=false);
+addEventListener('keydown',e=>{if(e.key==='e')held=true});addEventListener('keyup',e=>{if(e.key==='e')held=false});addEventListener('blur',()=>held=false);
+// solo: a child left on the ladder stays there
+const oldRest=rest;rest=function(dt){const h=lad[1-me];if(mine()&&h!==null){F.y=F.ty=h;F.vy=0;return}oldRest(dt)};
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
   if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:P.x,y:P.y};sfx('box');return}   // hands reach the edge
   if(host())press[me]=1;else send({t:'dtuse',level})};
