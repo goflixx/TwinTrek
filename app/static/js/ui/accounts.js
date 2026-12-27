@@ -106,7 +106,7 @@ function bubble(m){const p=el('p','',m.mine?'mine':''),meta=el('small',clock(m.a
   if(inv){const b=el('button','Join','go');b.type='button';b.style.cssText='display:block;margin-top:6px';b.onclick=()=>joinRoom(inv[1],inv[2]);p.append(b)}
   return p}
 // an invite in chat: go to the maps screen, select the host's map and join
-function joinRoom(code,map){lobby();$('prof').close();openPlay();const i=map-1;
+function joinRoom(code,map){$('playScr').dataset.mode='online';lobby();$('prof').close();openPlay();const i=map-1;
   if(map&&LEVELS[i]){if(i>saved())return say(otherMap(i));pick=i;cards()}
   joinByCode(code.toUpperCase())}
 const toEnd=()=>$('clog').scrollTop=$('clog').scrollHeight;
