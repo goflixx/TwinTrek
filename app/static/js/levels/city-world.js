@@ -457,7 +457,7 @@ const atRing=p=>Math.abs(p.x-RING)<.9&&Math.abs(p.y)<.3;
 const atCart=p=>p.y<DEEP+.3&&p.x<S3.cart-.9&&p.x>S3.cart-2.2;
 const canDump=p=>S3.fill>=1&&S3.cart>=DUMP-.05&&p.y<DEEP+.3&&Math.abs(p.x-S3.cart)<1.8;
 function dump(){S3.loads++;S3.fill=0;tipped=performance.now();sfx('box');tell({tip:1})}
-const pitStep=step;step=function(dt,t){const x0=P.x;pitStep(dt,t);if(!mine()||!playing||freeze>0)return;
+const pitStep=step;step=function(dt,t){const x0=P.x,m0=me;pitStep(dt,t);if(!mine()||!playing||freeze>0||me!==m0)return;
   const now=performance.now();if(now-beat>500){beat=now;tell()}
   let c=climbs[me];
   if(!c&&holding&&P.on){const i=ladderAt(P);if(i>=0){c=climbs[me]={x:LADDERS[i],y:P.y,dir:P.y>-1?-1:1};sfx('box')}}
@@ -472,13 +472,12 @@ const pitStep=step;step=function(dt,t){const x0=P.x;pitStep(dt,t);if(!mine()||!p
   if(P.y<-.8&&inPit(P.x)){
     hint('pit','Stand behind the trolley and hold ✋ to push it under the pipe.');
     // one child pushes by hand. An empty trolley stops under the chute, a full one goes on to the drop
-    const limit=S3.fill>=1?DUMP:CHUTE;
-    // hold the hand button behind the trolley: the child takes the handle at arm's length and walks it along
-    if(holding&&P.on&&atCart(P)){const want=S3.cart-GRIP,step3=Math.max(-3*dt,Math.min(3*dt,want-x0));P.x=x0+step3;P.vx=0;P.face=1;pushAt[me]=now;
-      if(Math.abs(P.x-want)<.06){if(S3.cart<limit){S3.cart=Math.min(limit,S3.cart+1.2*dt);P.x=S3.cart-GRIP;if(S3.cart===limit)tell({push:1})}
-        else if(S3.cart>limit){S3.cart=Math.max(limit,S3.cart-1.2*dt);P.x=S3.cart-GRIP;if(S3.cart===limit)tell({push:1})}
-        else if(S3.fill<1&&S3.loads<LOADS)hint('wait','Trolley is under the pipe. Friend: turn the ring above.')}
-      say({push:1})}
+    const lo=S3.cart<CHUTE?START:CHUTE,hi=S3.fill>=1||S3.cart>CHUTE?DUMP:CHUTE,dir=keys.r-keys.l;
+    // hold the hand button behind the trolley, then walk forward to push or back to pull
+    if(holding&&P.on&&atCart(P)){const want=S3.cart-GRIP,step3=Math.max(-3*dt,Math.min(3*dt,want-x0));P.x=x0+step3;P.vx=0;P.face=1;
+      if(dir)pushAt[me]=now;
+      if(dir&&Math.abs(P.x-want)<.06){S3.cart=Math.max(lo,Math.min(hi,S3.cart+dir*1.2*dt));P.x=S3.cart-GRIP}
+      if(dir)say({push:1})}
     if(canDump(P))hint('dump'+S3.loads,'Press ✋ to tip the concrete.');
     // solid sides: trolley and finished steps
     if(P.y<DEEP+.85&&Math.abs(P.x-S3.cart)<1.1){P.x=S3.cart+(x0<S3.cart?-1.1:1.1);P.vx=0}}
@@ -494,7 +493,7 @@ addEventListener('keydown',e=>{if(e.key==='e'&&!e.repeat)hold(true)});addEventLi
 const pitConnect=connect;connect=function(...a){pitConnect(...a);const was=ws.onmessage;ws.onmessage=e=>{const m=JSON.parse(e.data);
   if(m.t==='pit'){if(m.level===level&&m.d===deaths){const n=m.s;
       if(n.loads>S3.loads){if(m.tip)tipped=performance.now();S3={loads:n.loads,fill:n.fill,cart:n.cart}}
-      else if(n.loads===S3.loads){S3.fill=Math.max(S3.fill,n.fill);S3.cart=(S3.loads&&!S3.fill&&!n.fill?Math.min:Math.max)(S3.cart,n.cart)}
+      else if(n.loads===S3.loads){S3.fill=Math.max(S3.fill,n.fill);if(m.push)S3.cart=n.cart}
       if(m.pour){turnAt[1-me]=performance.now();pourUntil=turnAt[1-me]+500}if(m.push)pushAt[1-me]=performance.now()}return}
   was(e);if(m.t==='back'&&mine())tell()}};
 // on a ladder a child faces it and climbs hand over hand, then steps across to the lane over half a second
@@ -567,12 +566,12 @@ const netBuild=build;build=function(n){netBuild(n);net=null;if(n!==2)return;
 
 let hit=0,taps=0,tapAt=-1e4;
 const netStep=step;step=function(dt,t){
-  const live2=level===2&&playing&&freeze<=0,now=performance.now(),pad=plats.find(q=>q.pad),mid=P.x>NA+.35&&P.x<NB-.35,x0=P.x;
+  const live2=level===2&&playing&&freeze<=0,now=performance.now(),pad=plats.find(q=>q.pad),mid=P.x>NA+.35&&P.x<NB-.35,x0=P.x,m0=me;
   if(live2&&P.buf>0){
     if(mid&&(P.on?.pad||(P.vy<0&&Math.abs(P.y-NY)<.7))){taps++;tapAt=now;P.buf=0;if(P.on?.pad&&!hit)hit=now}
     else if(P.on?.pad)P.buf=0}   // no jumping off the frame rods
   netStep(dt,t);
-  if(!live2||!pad)return;
+  if(!live2||!pad||me!==m0)return;
   if(who!==me){who=me;power=-1;hit=taps=0;wasOn=false}
   if(!hinted&&P.x>NA-4&&P.y<1){hinted=true;toast('On the net, tap jump once each time you touch it.')}
   // the net frame is solid from the street
@@ -647,8 +646,8 @@ const L=LEVELS[2];L.checks.push({x:129.6,y:DY});
 
 const hStep=step;step=function(dt,t){
   if(level!==2)return hStep(dt,t);
-  const x0=P.x,crawl=inDuct(P)&&P.x>DA;if(crawl)P.buf=0;   // no room to jump
-  hStep(dt,t);if(!playing||freeze>0||!V)return;
+  const x0=P.x,m0=me,crawl=inDuct(P)&&P.x>DA;if(crawl)P.buf=0;   // no room to jump
+  hStep(dt,t);if(!playing||freeze>0||!V||me!==m0)return;
   if(crawl){P.x=x0+Math.max(-1.6*dt,Math.min(1.6*dt,P.x-x0));P.vx=Math.max(-1.6,Math.min(1.6,P.vx))}
   if(P.y<DY-.2)for(const w of[DA,DB])if((x0-w)*(P.x-w)<=0||Math.abs(P.x-w)<.4){if(Math.abs(x0-w)>=.39){P.x=w+(x0<w?-.4:.4);P.vx=0}}
   if(inDuct(P)&&(OPEN.some(([a,b],i)=>P.x>a+.15&&P.x<b-.15&&look(i)===2)||FIRE.some((x,i)=>burning(i)&&Math.abs(P.x-x)<.55)))die()};
