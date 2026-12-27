@@ -336,10 +336,36 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
 // ---------- metro work pit: nothing is explained, the players work it out ----------
 let digging=false,live=null,bridge,gate,exitLadder,seen=-1,holding=false,air={y:0,me:0},S3=null,bad=0;
 const climbs={},LADDERS=[47,63,71];
-// teamwork: wind for each other, push the cart together, stand on each other for the key, carry it to the lock
+// teamwork: wind for each other, one reads the signal board and the other pulls the levers to free the brake,
+// push the cart together, stand on each other for the key, carry it to the lock
 const CART=57.6,CART_END=66.2,WINCH=[{x:50.2,y:0},{x:54.5,y:DEEP}],KEY={x:68,y:DEEP+2.8},LOCK=69.7;
-const fresh=()=>({w:[0,0],cart:CART,key:-1,open:false});let cart,wheels=[],keyM,cage,cartWheels=[],friendPush=0,told=0,lockM;S3=fresh();
-const tell=extra=>send(Object.assign({t:'pit',level,d:deaths,s:{cart:S3.cart,key:S3.key,open:S3.open}},extra));
+const fresh=()=>({w:[0,0],cart:CART,key:-1,open:false,brake:true,r:0,n:0});const WIND=7;   // seconds a full winch lasts
+// the signal lock: the order is shown only to whoever stands by the board; the levers are down in the pit
+const LEVERS=[60.4,61.8,63.2],BOARD=65.8,SIGNS=['#e5484d','#f5c518','#3b82f6'],SALT=Math.random()*1e4|0;
+let arms=[],shoe,boardTex,boardCtx,drawn='',pulled=0,warned=false;
+// same on both phones (room code + falls + wrong tries), new after every mistake
+const order=()=>{let h=solo?SALT:[...room].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7);h=Math.imul(h^(deaths*7919+S3.r*104729),2654435761)>>>0;
+  const o=[];for(let i=0;i<4;i++){o.push(h%3);h=h/3|0}return o};
+function shape(g,k,x,y,r,col){g.fillStyle=col;g.beginPath();if(k===0){g.moveTo(x,y-r);g.lineTo(x+r,y+r*.8);g.lineTo(x-r,y+r*.8)}else if(k===1)g.arc(x,y,r,0,7);else g.rect(x-r*.85,y-r*.85,r*1.7,r*1.7);g.fill()}
+function paintBoard(show){const code=order(),key=show?code.join('')+S3.n+S3.brake:'off'+S3.brake;if(key===drawn)return;drawn=key;const g=boardCtx;
+  g.fillStyle='#10151c';g.fillRect(0,0,512,160);g.fillStyle='#8d949c';g.font='bold 30px sans-serif';g.textAlign='center';g.fillText(S3.brake?'SIGNAL 7 · BRAKE ON':'SIGNAL 7 · CLEAR',256,40);
+  for(let i=0;i<4;i++){const x=88+i*112;g.strokeStyle=i<S3.n||!S3.brake?'#39ff6a':'#39404a';g.lineWidth=6;g.strokeRect(x-44,60,88,88);
+    if(show&&S3.brake)shape(g,code[i],x,104,30,SIGNS[code[i]]);else{g.fillStyle=S3.brake?'#39404a':'#39ff6a';g.fillRect(x-22,101,44,7)}}
+  boardTex.needsUpdate=true}
+function signals(){arms=LEVERS.map((x,i)=>{const g=node();bx(g,'#39404a',.55,.5,.35,x,DEEP+.25,-1.3);const a=node(g);a.position.set(x,DEEP+.5,-1.3);
+    cy(a,'#cfd6dc',.04,.8,0,.4,0);part(a,new THREE.SphereGeometry(.13,12,9),SIGNS[i],0,.82,0);
+    const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');q.fillStyle='#f4f1ea';q.fillRect(0,0,64,64);shape(q,i,32,32,22,SIGNS[i]);
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(.34,.34),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));m.position.set(x,DEEP+.26,-1.11);g.add(m);return a});
+  const c=document.createElement('canvas');c.width=512;c.height=160;boardCtx=c.getContext('2d');boardTex=new THREE.CanvasTexture(c);drawn='';
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(4,1.25),new THREE.MeshBasicMaterial({map:boardTex}));m.position.set(BOARD,2.2,-1.1);live.add(m);
+  for(const d of[-1.6,1.6])cy(live,'#59616c',.06,1.7,BOARD+d,.85,-1.15);
+  shoe=node();bx(shoe,'#c4121f',.3,.34,1.9,0,DEEP+.2,0)}
+const leverAt=p=>p.y<DEEP+.3?LEVERS.findIndex(x=>Math.abs(p.x-x)<.6):-1;
+function pull(i){const now=performance.now();if(now-pulled<400)return;pulled=now;
+  if(order()[S3.n]===i){S3.n++;sfx('button');if(S3.n===4){S3.brake=false;sfx('coin');toast('Brake released.')}}
+  else{S3.r++;S3.n=0;sfx('fall');toast('Wrong lever. The signal has changed.')}
+  tell()}let cart,wheels=[],keyM,cage,cartWheels=[],friendPush=0,told=0,lockM;S3=fresh();
+const tell=extra=>send(Object.assign({t:'pit',level,d:deaths,s:{cart:S3.cart,key:S3.key,open:S3.open,brake:S3.brake,r:S3.r,n:S3.n}},extra));
 const grate=canvasTex(128,g=>{g.fillStyle='#596069';g.fillRect(0,0,128,128);g.fillStyle='#22262c';for(let y=6;y<128;y+=20)for(let x=4;x<128;x+=32){g.fillRect(x+(y/20|0)%2*14,y,22,8)}g.strokeStyle='#8d949c';g.lineWidth=3;g.strokeRect(1,1,126,126)});
 const node=(parent=live)=>{const g=new THREE.Group();parent.add(g);return g};
 const part=(p,geom,c,x,y,z)=>{const q=new THREE.Mesh(geom,paint(c,{shininess:60}));q.position.set(x,y,z);q.castShadow=true;p.add(q);return q};
@@ -383,6 +409,7 @@ function dig(){digging=true;wheels=[];cartWheels=[];friendPush=0;live=node(world
   WINCH.forEach(q=>winch(q.x,q.y));
   gate=node();for(let k=0;k<5;k++)cy(gate,'#59616c',.05,2.5,52.5,DEEP+1.25,-.7+k*.35,10);for(const y of[DEEP+.3,DEEP+2.4])bx(gate,'#8a3f24',.12,.14,1.55,52.5,y,0);
   B('#39404a',.3,.12,1.8,52.5,DEEP+.07,0);
+  signals();
   // the mine cart and the buffer it has to reach
   cart=node();bx(cart,'#6b4630',1.5,.1,1.3,0,DEEP+.3,0);for(const z of[-.66,.66]){bx(cart,'#7d5a3c',1.5,.56,.08,0,DEEP+.62,z);for(const x of[-.66,0,.66])bx(cart,'#2b2f36',.09,.6,.1,x,DEEP+.62,z*1.02)}
   for(const x of[-.74,.74])bx(cart,'#7d5a3c',.08,.56,1.3,x,DEEP+.62,0);for(let k=0;k<26;k++)part(cart,new THREE.DodecahedronGeometry(.13+hash(k)*.09),['#55504a','#6e675e','#857c70'][k%3],-.55+hash(k*3)*1.1,DEEP+.78+hash(k*5)*.14,-.45+hash(k*7)*.9);
@@ -399,8 +426,8 @@ function dig(){digging=true;wheels=[];cartWheels=[];friendPush=0;live=node(world
   for(let x=PIT[0]+2;x<PIT[1];x+=4){const q=new THREE.Mesh(new THREE.PlaneGeometry(2.8,2.4),new THREE.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));q.position.set(x+1.1,-1.15,-1.9);live.add(q)}
   digging=false}
 const pitMove=moveWorld;moveWorld=function(dt,t){pitMove(dt,t);if(!mine()||!live)return;
-  if(seen!==deaths){seen=deaths;if(cpi<3)S3=fresh();for(const k in climbs)delete climbs[k]}
-  if(cpi>=3)Object.assign(S3,{open:true,cart:CART_END});
+  if(seen!==deaths){seen=deaths;warned=false;if(cpi<3)S3=fresh();for(const k in climbs)delete climbs[k]}
+  if(cpi>=3)Object.assign(S3,{open:true,cart:CART_END,brake:false});
   S3.w=S3.w.map(v=>Math.max(0,v-dt));
   const deck=plats.find(q=>q.a===BRIDGE.a&&q.b===BRIDGE.b);if(deck)deck.solid=S3.w[1]>.3;
   const top=plats.find(q=>q.cart);if(top)Object.assign(top,{a:S3.cart-.5,b:S3.cart+.5});
@@ -408,6 +435,10 @@ const pitMove=moveWorld;moveWorld=function(dt,t){pitMove(dt,t);if(!mine()||!live
   gate.position.y+=(-2.6*Math.min(1,S3.w[0]/2)-gate.position.y)*Math.min(1,dt*7);
   const out=Math.min(1,S3.w[1]/1.5);bridge.position.z=-3.2*(1-out);bridge.visible=out>0;
   wheels.forEach((w,i)=>w.rotation.z=-S3.w[i]*2.2);
+  // board, levers and the red shoe under the cart's wheel
+  paintBoard(P.y>-.5&&Math.abs(P.x-BOARD)<2);
+  arms.forEach((a,i)=>a.rotation.z+=((performance.now()-pulled<350&&leverAt(P)===i?-.7:.5)-a.rotation.z)*Math.min(1,dt*12));
+  shoe.visible=S3.brake;shoe.position.x=S3.cart+.85;
   cart.position.x=S3.cart;cartWheels.forEach(w=>w.rotation.z=-S3.cart/.2);
   const free=S3.cart>=CART_END-.01;cage.position.y+=((free?1.3:0)-cage.position.y)*Math.min(1,dt*3);cage.visible=cage.position.y<1.2;
   if(free&&S3.key<0&&playing&&Math.abs(P.x-KEY.x)<.55&&Math.abs(P.y+.8-KEY.y)<.3){S3.key=me;sfx('coin');tell()}
@@ -425,23 +456,24 @@ const pitStep=step;step=function(dt,t){const x0=P.x;pitStep(dt,t);if(!mine()||!p
   if(c){if(holding)c.y=Math.max(DEEP,Math.min(0,c.y+c.dir*1.7*dt));P.x=c.x;P.y=c.y;P.vy=P.vx=0;P.buf=0;P.on={t:'k',d:0,dy:0};air={y:c.y,me};
     if(c.y===(c.dir<0?DEEP:0)){delete climbs[me];holding=false}return}
   const now=performance.now(),say=extra=>{if(now-told>150){told=now;tell(extra)}};
-  const i=holding&&P.on?winchAt(P):-1;if(i>=0){S3.w[i]=Math.min(9,S3.w[i]+dt*4);say({i,w:S3.w[i]})}
+  const i=holding&&P.on?winchAt(P):-1;if(i>=0){S3.w[i]=Math.min(WIND,S3.w[i]+dt*4);say({i,w:S3.w[i]})}
   if(P.y<-.8&&inPit(P.x)){
     if(gate.position.y>-2.2&&((x0-52.5)*(P.x-52.5)<=0||Math.abs(P.x-52.5)<.7)){P.x=x0<52.5?51.8:53.2;P.vx=0}
     // the cart is too heavy for one
-    if(S3.cart<CART_END&&keys.r&&atCart(P)){say({push:1});if(solo?atCart(F):now-friendPush<600){S3.cart=Math.min(CART_END,S3.cart+.9*dt);say();if(solo)F.x=F.tx=S3.cart-(F.x>P.x?1.06:1.65)}}   // the waiting child shoves along
+    if(S3.brake&&keys.r&&atCart(P)&&!warned){warned=true;toast('The cart will not budge. Something is holding it.')}
+    if(!S3.brake&&S3.cart<CART_END&&keys.r&&atCart(P)){say({push:1});if(solo?atCart(F):now-friendPush<600){S3.cart=Math.min(CART_END,S3.cart+.9*dt);say();if(solo)F.x=F.tx=S3.cart-(F.x>P.x?1.06:1.65)}}   // the waiting child shoves along
     if(P.y<DEEP+.85&&Math.abs(P.x-S3.cart)<1.05){P.x=S3.cart+(x0<S3.cart?-1.05:1.05);P.vx=0}}
   // a fall is leaving the walkway and dropping; switching children is not
   if(P.on||air.me!==me)air={y:P.y,me};else if(air.y>-.3&&P.y<-2&&inPit(P.x)){air.y=P.y;die()}};
 // the other child rests on a ladder too
 const pitRest=rest;rest=function(dt){const c=climbs[1-me];if(c){F.x=F.tx=c.x;F.y=F.ty=c.y;F.vy=0;return}pitRest(dt)};
 const hold=v=>holding=v;
-const pitAct=act;act=function(){if(mine()&&playing&&P.on&&(ladderAt(P)>=0||winchAt(P)>=0))return;pitAct()};
+const pitAct=act;act=function(){if(mine()&&playing&&P.on){if(S3.brake&&freeze<=0&&leverAt(P)>=0)return pull(leverAt(P));if(ladderAt(P)>=0||winchAt(P)>=0)return}pitAct()};
 $('a').onpointerdown=()=>{hold(true);act()};for(const e of['pointerup','pointercancel','pointerleave'])$('a').addEventListener(e,()=>hold(false));
 addEventListener('keydown',e=>{if(e.key==='e')hold(true)});addEventListener('keyup',e=>{if(e.key==='e')hold(false)});addEventListener('blur',()=>hold(false));
 // keep the two phones the same: the cart only goes forward and the key and lock never undo
 const pitConnect=connect;connect=function(...a){pitConnect(...a);const was=ws.onmessage;ws.onmessage=e=>{const m=JSON.parse(e.data);
-  if(m.t==='pit'){if(m.level===level&&m.d===deaths){S3.cart=Math.max(S3.cart,m.s.cart);if(m.s.key>=0)S3.key=m.s.key;S3.open=S3.open||m.s.open;if(m.i>=0)S3.w[m.i]=Math.max(S3.w[m.i],m.w);if(m.push)friendPush=performance.now()}return}
+  if(m.t==='pit'){if(m.level===level&&m.d===deaths){S3.cart=Math.max(S3.cart,m.s.cart);if(m.s.key>=0)S3.key=m.s.key;S3.open=S3.open||m.s.open;S3.brake=S3.brake&&m.s.brake!==false;if(m.s.r>S3.r){S3.r=m.s.r;S3.n=m.s.n}else if(m.s.r===S3.r)S3.n=Math.max(S3.n,m.s.n);if(m.i>=0)S3.w[m.i]=Math.max(S3.w[m.i],m.w);if(m.push)friendPush=performance.now()}return}
   was(e);if(m.t==='back'&&mine())tell()}};
 // on a ladder a child turns to face it and climbs hand over hand
 const pitDraw=gl.render;gl.render=(s,c)=>{if(s===scene&&mine())kids.forEach((k,i)=>{const p=i===me?P:F;
