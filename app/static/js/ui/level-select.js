@@ -1,7 +1,7 @@
 let pick=null,camX=2;
 const art=[];
 function paint(i){if(art[i])return art[i];const c=document.createElement('canvas'),W=c.width=480,H=c.height=300,g=c.getContext('2d');let n=i*97+13;const R=()=>(n=(n*16807)%2147483647)/2147483647;
-  const P=[['#3f86c9','#cfeaf7','#8fb3c4','#4d7f6a','#1f4a2c','#2c7896'],['#4a2d6b','#ffb45e','#b4677a','#7c3f42','#2f1b1c','#8a5560'],['#050a24','#31467a','#2b3d68','#172744','#07101f','#14284c'],['#6d8299','#dfe8ef','#a9bccd','#6f859b','#33465a','#8aa2b5']][i];
+  const P=[['#3f86c9','#cfeaf7','#8fb3c4','#4d7f6a','#1f4a2c','#2c7896'],['#4a2d6b','#ffb45e','#b4677a','#7c3f42','#2f1b1c','#8a5560'],['#050a24','#31467a','#2b3d68','#172744','#07101f','#14284c'],['#6d8299','#dfe8ef','#a9bccd','#6f859b','#33465a','#8aa2b5']][i%4];
   const grad=(y0,y1,a,b)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,a);q.addColorStop(1,b);return q};
   const dot=(x,y,r,col,a=1)=>{g.globalAlpha=a;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=1};
   const glow=(x,y,r,col)=>{const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,col);q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2)};
@@ -25,7 +25,13 @@ function paint(i){if(art[i])return art[i];const c=document.createElement('canvas
 const thumb=i=>`<img alt="" src="${paint(i)}">`;
 const state=(i,done)=>i<done?'Cleared':i>done?'Locked':'Ready to play';
 function cards(){const open=Math.min(saved(),LEVELS.length-1);$('done').textContent=`Cleared ${Math.min(saved(),LEVELS.length)} of ${LEVELS.length} maps`;if(pick===null)pick=open;
-  $('levels').innerHTML=LEVELS.map((L,i)=>`<button class="lv${i===pick?' sel':''}" data-i="${i}"${i>open?' disabled':''}>${thumb(i)}<b>${L.name}</b><small>${state(i,saved())}</small></button>`).join('')+`<button class="lv soon" disabled>${thumb(3)}<b>Next map</b><small>Coming soon</small></button>`}
+  // Four maps make one season. New maps added to LEVELS replace the "Coming soon" cards by themselves.
+  const card=(L,i)=>`<button class="lv${i===pick?' sel':''}" data-i="${i}"${i>open?' disabled':''}>${thumb(i)}<b>${L.name}</b><small>${state(i,saved())}</small></button>`;
+  const soon=`<button class="lv soon" disabled>${thumb(7)}<b>Next map</b><small>Coming soon</small></button>`;
+  const seasons=Math.max(SEASONS_SHOWN,Math.ceil(LEVELS.length/PER_SEASON));
+  $('levels').innerHTML=Array.from({length:seasons},(_,n)=>{const from=n*PER_SEASON,maps=LEVELS.slice(from,from+PER_SEASON);
+    return `<section class="season"><h3 aria-label="Season ${n+1}">S${String(n+1).padStart(2,'0')}</h3><div class="maps">${maps.map((L,k)=>card(L,from+k)).join('')}${maps.length<PER_SEASON?soon:''}</div></section>`}).join('')}
+const PER_SEASON=4,SEASONS_SHOWN=3;
 $('levels').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){pick=+b.dataset.i;cards()}};
 // picture and name of the selected map, shown on the room screens
 const mapTag=i=>{const e=el('div','','mtag');e.innerHTML=`${thumb(i)}<span><small>Map ${i+1}</small>${LEVELS[i].name}</span>`;return e};
