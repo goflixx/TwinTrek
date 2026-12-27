@@ -434,7 +434,7 @@ function stream(ms){requestAnimationFrame(stream);if(!flow.getClientRects().leng
   for(let i=0;i<7;i++){const p=(t*.12+i/7)%1;dot(1202+p*34,630-p*80,4+p*15,`rgba(222,216,212,${.4*(1-p)})`)}}
 let again;repaint();requestAnimationFrame(stream);addEventListener('resize',()=>{repaint(false);clearTimeout(again);again=setTimeout(repaint,100)});
 document.body.insertAdjacentHTML('beforeend', '<dialog id="info"><p></p><form method="dialog"><button>OK</button></form></dialog>');
-document.body.insertAdjacentHTML('beforeend', `<dialog id="set">Settings<button id="sMus"></button><button id="sFx"></button><button id="sPads">Customise controls</button><button id="sAuth"></button><button id="sInst">Install app</button><button id="sDel">Delete account</button><form method="dialog"><button>Close</button></form></dialog>`);
+document.body.insertAdjacentHTML('beforeend', `<dialog id="set"><h2>Settings</h2><button id="sMus"></button><button id="sFx"></button><button id="sPads">Controls</button><button id="sInst">Install app</button><button id="sAuth"></button><button id="sDel">Delete account</button><form method="dialog"><button>Close</button></form></dialog>`);
 $('mid').querySelector('.lead').insertAdjacentHTML('beforeend', '<button id="aHome">Home</button>');
 
 const tell = text => { $('info').querySelector('p').textContent = text; $('info').showModal(); };
@@ -451,7 +451,8 @@ $('aPlus').onclick = async () => { const m = await claim(); if (m) tell(m); };
 $('aPlay').onclick = openPlay;
 const sync2 = () => {
   labels();
-  $('sMus').textContent = $('mus').textContent; $('sFx').textContent = $('fx').textContent;
+  $('sMus').textContent = 'Music'; $('sMus').setAttribute('aria-pressed', S.music !== false);
+  $('sFx').textContent = 'Sound'; $('sFx').setAttribute('aria-pressed', S.sound !== false);
   $('sAuth').textContent = user ? 'Sign out' : 'Sign in';
   $('sInst').hidden = !ask; $('sDel').hidden = !user;
 };
