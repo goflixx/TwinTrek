@@ -185,7 +185,7 @@ function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
     const prey=(gone?[P]:[P,F]).filter(p=>p.y<2.5&&Math.abs(p.x-a.px)<3.5&&Math.abs(p.x-a.hx)<5).sort((p,q)=>Math.abs(p.x-a.px)-Math.abs(q.x-a.px))[0];
     if(a.deaths!==deaths){Object.assign(a,{deaths,px:a.hx,pz:a.hz,mode:'wait',clock:0,rear:0})}   // after a fall they go home
     a.clock+=dt;a.rear=a.rear||0;a.lunge=0;let tz=a.hz,rear=0;
-    if(a.mode==='wait'){const tx=prey?prey.x:a.hx,d=tx-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(!prey||Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),.6*dt)}
+    if(a.mode==='wait'){const tx=prey?prey.x:a.hx+2.5+Math.sin(t*.3+a.phase)*3,d=tx-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(!prey||Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),.6*dt)}
       if(prey){tz=.15;if(Math.abs(d)<1.1&&Math.abs(a.pz-tz)<.4){a.mode='ready';a.clock=0}}}
     else if(a.mode==='ready'){tz=.15;rear=1;if(a.clock>.9){a.mode='strike';a.clock=0;a.hit=false}}
     else if(a.mode==='strike'){tz=.15;rear=.6;a.lunge=Math.sin(Math.min(1,a.clock/.5)*Math.PI);
@@ -274,7 +274,7 @@ const FIRST=L.checks.findIndex(c=>c.x===START);
 const trap=(t,x,o)=>Object.assign({t,x,y:0},o);
 L.hz=L.hz.filter(h=>h.x<112).concat([trap('spikes',120,{w:1.1}),trap('fire',130,{ph:0}),trap('fire',133.5,{ph:1.1}),
   trap('log',139,{ph:0}),trap('spikes',144.5,{w:1.3})]);
-L.door=DOOR;L.noDoor=true;
+L.door=DOOR;L.noDoor=true;L.reach=-1;   // the map ends over the last wall, not at a door
 
 let fx=[],swing=null,fly=0,skip=-1,ropes=[],lamps=[],flames=[],who=0;
 const let_go=()=>{const s=swing;swing=null;skip=s.i;fly=s.w*LEN*Math.cos(s.a)*1.1;if(s.w>0)fly=Math.max(4.3,fly);P.vy=Math.max(5.6,s.w*LEN*Math.sin(s.a)+4.5);P.buf=P.coy=0;sfx('box')};
@@ -385,6 +385,10 @@ function make(){
   for(const[x,y,w,a]of[[-.6,2.5,2,.24],[.2,2,1.2,.18]]){const r=plane(w,7,E+x-1.4,y,-.6,[[0,`rgba(255,235,185,${a})`],[1,'rgba(255,210,140,0)']],THREE.AdditiveBlending);r.rotation.z=-1.1}
   const day=new THREE.PointLight('#ffe2ae',1.7,13,2);day.position.set(E-.5,3,.5);g.add(day);
   add(new THREE.BoxGeometry(8,.1,30),M('#c59a66',2,8),Z+4,.02,9.4);   // sandy stone floor at the way out
+  // the last big wall across the desert, turned to face the players
+  const last=new THREE.Group();last.position.set(WX,0,-.35);last.rotation.y=-.95;g.add(last);
+  for(let row=0,n=0;row<9;row++)for(let x=-6+(row%2)*.6;x<6;x+=1.2)add(new THREE.BoxGeometry(1.19,.52,.6),M(['#c8a270','#b38d60','#d2ae7c'][n++%3],.6,.3),x,.26+row*.52,-.05,last);
+  B(12.6,.3,.9,'#a8845a',0,4.8,-.05,last);for(const x of[-6.3,6.3]){B(1.1,5.6,1.1,'#b38d60',x,2.8,-.05,last);B(1.4,.4,1.4,'#e0bd86',x,5.8,-.05,last)}
   plane(E-150,1.6,(E+150)/2,.85,-6.95,[[0,'rgba(0,0,0,0)'],[1,'rgba(10,5,0,.65)']]);
   B(8,14,24,'#4a3826',Z+4,-7.08,6,g,6);   // solid rock under the way out, no sky in the pit
   // outside: pyramids, dunes, palms and water, where the map ends
@@ -404,25 +408,52 @@ function ropeStep(dt,t){ropes.forEach((r,i)=>{
   r.x=r.ax+Math.sin(r.a)*LEN;r.y=AY-Math.cos(r.a)*LEN;r.g.rotation.z=r.a})}
 
 let blobs=[];
-const oldBuild=build;build=function(n){swing=null;fly=0;skip=-1;oldBuild(n);if(!mine())return;make();who=me;
+// ---------- the ladder, the bag and the way over the last wall ----------
+const WX=251,TOP=4.6,SPOT=136;
+let bag={got:false,placed:false},up=-1,item,lean;
+function ladder(h){const l=new THREE.Group(),m=new THREE.MeshPhongMaterial({color:'#9a6a34',map:TEX.wood||null});
+  const part=(w,ht,d,x,y)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,ht,d),m);o.position.set(x,y,0);o.castShadow=true;l.add(o)};
+  for(const x of[-.3,.3])part(.09,h,.09,x,h/2);for(let y=.3;y<h;y+=.38)part(.6,.07,.07,0,y);return l}
+function props(){item=ladder(2.6);item.position.set(SPOT,0,-.85);item.rotation.z=-.22;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,8,32,5.2),new THREE.MeshBasicMaterial({color:'#ffd45a'}));ring.position.set(0,1.3,.12);item.add(ring);world.add(item);
+  lean=ladder(5);lean.position.set(WX-.5,0,-.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.1);lean.visible=false;world.add(lean)}
+const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
+const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
+const ui=document.createElement('div');ui.style.cssText='position:fixed;top:10px;right:128px;z-index:50;font:600 14px system-ui;color:#fff;text-align:right';ui.hidden=true;
+ui.innerHTML='<button style="width:44px;height:44px;min-width:0;padding:0;margin:0;line-height:44px;border-radius:12px;border:1px solid #567;background:rgba(10,18,26,.8);font-size:22px">🎒</button><div hidden style="margin-top:6px;padding:10px 14px;border-radius:12px;background:rgba(10,18,26,.92);text-align:left;min-width:170px;line-height:1.9"></div>';
+document.body.append(ui);const[btn,list]=ui.children;
+function show(){list.innerHTML='<b>Your bag</b><br>'+(S&&mine()&&P.x>112?'🏺 Task 1 passed<br>':'')+(bag.got?(bag.placed?'🪜 Ladder (on the wall)':'🪜 Ladder'):'Nothing yet')}
+btn.onclick=()=>{list.hidden=!list.hidden;show()};
+setInterval(()=>{ui.hidden=!(mine()&&playing);if(ui.hidden)list.hidden=true},300);
+const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='bag'&&m.level===level&&mine()){bag={got:bag.got||m.bag.got,placed:bag.placed||m.bag.placed};show()}})};
+
+const oldBuild=build;build=function(n){swing=null;fly=0;skip=-1;oldBuild(n);if(!mine())return;make();bag={got:false,placed:false};up=-1;props();who=me;
   gl.shadowMap.type=THREE.PCFSoftShadowMap;sun.shadow.radius=4;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});
   const soft=art2(64,64,q=>{const r=q.createRadialGradient(32,32,2,32,32,32);r.addColorStop(0,'rgba(0,0,0,.6)');r.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=r;q.fillRect(0,0,64,64)}).t;
   blobs=[0,1].map(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.8),new THREE.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false}));m.rotation.x=-1.5708;world.add(m);return m})};
-const oldAct=act;act=function(){if(!mine()||P.x<START-1)return oldAct();if(!playing||freeze>0)return;swing?let_go():grab()};
+const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
+    if(!bag.got&&Math.abs(P.x-SPOT)<1.3&&P.y<1){bag.got=true;share();tell('🪜 Ladder added to your bag');return}
+    if(P.x>WX-2.4){if(!bag.got)return tell('You need the ladder to get over');if(!bag.placed){bag.placed=true;share();return}if(up<0){up=P.y;return}return}}
+  if(!mine()||P.x<START-1)return oldAct();if(!playing||freeze>0)return;swing?let_go():grab()};
 
 const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   if(who!==me){who=me;swing=null;fly=0}
-  if(P.x>DOOR+.7){P.x=DOOR+.7;P.vx=0}   // the map ends here
   if(playing&&freeze<=0){ropeStep(dt,t);if(swing&&P.buf>0)let_go()}
   if(playing&&freeze<=0&&!swing&&!P.on&&P.x>START)grab();
   const px=P.x;oldStep(dt,t);
   for(const h of hazards)if(h.t==='rocks'){h.shadow.visible=false;h.ball.visible=h.ball.visible&&h.by<h.y+8.95}   // no warning
   if(camX>DOOR-24)fx.forEach(f=>f(t));
   [P,F].forEach((p,i)=>{const b=blobs[i],q=plats.find(q=>p.x>q.a+q.off&&p.x<q.b+q.off&&q.top<=p.y+.2);b.visible=!!q&&p.y-q.top<3;if(b.visible){b.position.set(p.x,q.top+.13,0);b.scale.setScalar(Math.max(.35,1-(p.y-q.top)*.25))}});
+  item.visible=!bag.got;item.children[item.children.length-1].rotation.z=t*2;lean.visible=bag.placed;
   flames.forEach(f=>{f.visible=Math.abs(f.position.x-camX)<22;if(f.visible)f.burn(t)});
   const near=flames.slice().sort((a,b)=>Math.abs(a.position.x-camX)-Math.abs(b.position.x-camX));
   lamps.forEach((l,i)=>{l.position.set(near[i].position.x,3.3,-3.8);l.intensity=camX>150&&camX<226?1.5+Math.sin(t*13+i*2)*.15:0});
   if(!playing||freeze>0)return;
+  const foot=WX-.75;
+  if(up<0&&bag.placed&&P.buf>0&&Math.abs(P.x-foot)<.7){up=P.y;P.buf=0}
+  if(up>=0){up=Math.min(TOP,up+1.9*dt);Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});
+    if(up>=TOP&&(solo||!me&&F.y>TOP-.35&&Math.abs(F.x-WX)<2)){playing=false;finish(level+1)}}
+  else if(P.x>WX-.7){P.x=WX-.7;P.vx=0}
   if(swing){const s=swing,dir=keys.r-keys.l;const pump=dir||(Math.abs(s.a)<.6?Math.sign(s.w||1)*.6:0);s.w+=(-22/LEN*Math.sin(s.a)+pump*2.4*Math.cos(s.a)-s.w*.2)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
     P.x=ropes[s.i].ax+Math.sin(s.a)*LEN;P.y=AY-Math.cos(s.a)*LEN-HAND;P.vx=P.vy=0;P.on=null;P.coy=0}
   else if(P.on){fly=0;skip=-1}
@@ -430,7 +461,7 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
 
 // one player falls, both go back to the last checkpoint together (never back into Task 1)
 const oldDie=die;die=function(){if(mine()&&(P.x>112||solo&&F.x>112))cpi=Math.max(cpi,FIRST-1);oldDie()};
-const oldRestart=restart;restart=function(show){swing=null;fly=0;skip=-1;oldRestart(show)};
+const oldRestart=restart;restart=function(show){up=-1;swing=null;fly=0;skip=-1;oldRestart(show)};
 
 const oldNext=next;next=function(n){const done=mine();oldNext(n);if(!done)return;
   const d=document.createElement('div');d.textContent='🏛 TASK 2 COMPLETED';
