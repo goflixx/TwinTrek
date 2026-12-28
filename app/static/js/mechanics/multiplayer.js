@@ -69,7 +69,7 @@ function follow(dt){const m=F.net;if(!m)return;
   const x=m.x+(q?q.off:0)+m.vx*a,from=m.y+(q?q.top:0);let y=q&&q.wave&&!m.air?surf(q,x):from,vy=0;
   if(m.air){y+=m.vy*a-11*a*a;vy=m.vy-22*a;
     if(vy<0)for(const s of plats)if(s.solid&&s.top<=from+.05&&s.top>y&&x>s.a+s.off-.25&&x<s.b+s.off+.25){y=s.top;vy=0}}
-  const held=F.held>performance.now(),k=1-Math.exp(-dt*18);if(m.air&&!F.air&&m.vy>2&&!gone){sfx(kids[1-me].girl?'girl':'boy');kids[1-me].squash=-.8}F.air=!!m.air&&!gone;F.tx=held?F.x:x;F.ty=y;
+  const held=F.held>performance.now(),k=1-Math.exp(-dt*18);if(m.air&&!F.air&&m.vy>2&&!gone){sfx(kids[1-me].girl?'girl':'boy',kids[1-me].snd||'');kids[1-me].squash=-.8}F.air=!!m.air&&!gone;F.tx=held?F.x:x;F.ty=y;
   if(Math.abs(x-F.x)>3||Math.abs(y-F.y)>3){F.x=F.tx=x;F.y=y;return}   // too far to glide
   if(moving){if(!held)F.x+=m.vx*dt;F.y+=vy*dt}
   if(!held)F.x+=(x-F.x)*k;F.y+=(y-F.y)*k}
