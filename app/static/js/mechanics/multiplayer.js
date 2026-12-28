@@ -8,7 +8,7 @@ function lobby(code){let e=$('lobby');if(!e){if(!code)return;e=document.createEl
   // back to the maps screen, not the home screen
   cancel.onclick=()=>{send({t:'exit'});room='';if(ws){ws.onclose=null;ws.close()}lobby();$('code').value='';openPlay();$('msg').textContent='Two friends, one forest. Reach the gate together.'}}
 function say(text){lobby();$('menu').classList.remove('won');document.body.classList.remove('playing');$('msg').textContent=text;$('menu').hidden=false}
-function go(n){lobby();$('menu').classList.remove('won');playing=false;build(n);$('sw').hidden=!solo;playing=true;document.body.classList.add('playing');$('menu').hidden=true}
+function go(n){lobby();$('menu').classList.remove('won');playing=false;build(n);$('sw').hidden=!solo;playing=true;document.body.classList.add('playing');$('menu').hidden=true;window.report&&report('opened map '+(n+1))}
 function finish(n){
   if(ws&&!solo)ws.send(JSON.stringify({t:'level',n}));
   next(n)}
