@@ -276,7 +276,7 @@ const span=[stone(157.8,159.8),stone(161.6,162.9),fall(164.7,165.9),stone(167.7,
   ...[[207,208.2,.6],[210,211.2,1.2],[213,214.2,1.8],[216.4,218,.9]].map(([a,b,top],i)=>stone(a,b,{top,vy:.25,ph:i*2,float:true}))];
 // jwalamukhi: lava vents in the gaps. They glow first, then erupt
 const VENTS=[[160.7,0],[169.8,1.4],[203.2,.7],[215.3,2.1]];
-let vents=[],lava=null,beam=null,pits=[];
+let vents=[],lava=null,fxLava=()=>{},beam=null,pits=[];
 // flat temple floor from Task 1 to the gate: a long run, then the broken bridge
 const flat=(a,b)=>({a,b,top:0,t:'g'}),END=276;
 L.p.splice(0,L.p.length,...L.p.filter(q=>q.a<112).map(q=>Object.assign(q,{b:Math.min(q.b,112)})),flat(112,A),...span,flat(Z,END),
@@ -289,10 +289,15 @@ L.hz=L.hz.filter(h=>h.x<112).concat([trap('spikes',120,{w:1.1}),trap('fire',130,
   trap('log',139,{ph:0}),trap('spikes',144.5,{w:1.3})]);
 L.door=DOOR;L.noDoor=true;L.reach=-1;   // the map ends over the last wall, not at a door
 
-let fx=[],swing=null,fly=0,skip=-1,ropes=[],lamps=[],flames=[],who=0;
-const let_go=()=>{const s=swing;swing=null;skip=s.i;fly=s.w*LEN*Math.cos(s.a)*1.1;if(s.w>0)fly=Math.max(4.3,fly);P.vy=Math.max(5.6,s.w*LEN*Math.sin(s.a)+4.5);P.buf=P.coy=0;sfx('box')};
+let fx=[],swing=null,from=-1,fly=0,skip=-1,ropes=[],lamps=[],flames=[],who=0;
+// the rope moves only as hard as you work it: the release speed is the speed of your swing
+const let_go=()=>{const s=swing,v=s.w*LEN;swing=null;skip=from=s.i;fly=Math.max(-4,Math.min(4.2,v*Math.cos(s.a)));
+  P.vy=Math.max(2.5,Math.min(6,v*Math.sin(s.a)+4));P.buf=P.coy=0;sfx('box')};
+const hold=i=>{const r=ropes[i];swing={i,a:r.a,w:(P.vx||fly||0)/LEN*.35};fly=0;from=-1;sfx('box')};   // a slow start on every rope
 function grab(){for(let i=0;i<ROPE.length;i++){const r=ropes[i];if(i===skip&&!P.on)continue;
-  if(Math.hypot(P.x-r.x,P.y+HAND-r.y)<1.35){swing={i,a:r.a,w:(P.vx||fly||0)/LEN};fly=0;sfx('box');return}}}
+  // flying off one rope, the next is always within reach, so nobody sails straight past it to the floor
+  if(from>=0&&i===from+1&&fly>0&&P.x>r.x-.8&&P.y>-.8&&P.y<3.6)return hold(i);
+  if(Math.hypot(P.x-r.x,P.y+HAND-r.y)<1.35)return hold(i)}}
 
 function make(){
   const g=new THREE.Group();world.add(g);ropes=[];flames=[];fx=[];
@@ -358,17 +363,36 @@ function make(){
   // inside the pyramid: stepped stone vault overhead, narrowing like the real passages
   for(let x=158.5;x<=221;x+=9)for(let k=0;k<4;k++)for(const d of[-1,1])B(1.5,.55,1.6,k%2?'#4a3d35':'#5a4b41',x+d*(4-k*1.15),6.2+k*.55,-5.4,g,1.5);
   B(66,3,1.8,'#2e2621',190,9.8,-5.4,g,3);
-  // lava at the bottom of the pit
-  const lt=art2(256,256,q=>{q.fillStyle='#ff7a00';q.fillRect(0,0,256,256);
-    for(let i=0;i<64;i++){const x=(i%8)*32+16+rnd(i+700)*14-7,y=(i>>3)*32+16+rnd(i+800)*14-7;q.beginPath();
-      for(let k=0;k<7;k++){const a=k*.898,r=10+rnd(i*7+k)*7;q.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}
-      q.closePath();q.fillStyle=['#3a1206','#2a0c04','#54190a'][i%3];q.fill();q.lineWidth=3;q.strokeStyle='#ffb31a';q.stroke()}}).t;
-  lt.wrapS=lt.wrapT=THREE.RepeatWrapping;lt.repeat.set(14,3);lava=lt;
-  const pool=add(new THREE.PlaneGeometry(Z-A+2,13),new THREE.MeshBasicMaterial({map:lt}),(A+Z)/2,-4.35,-1);pool.rotation.x=-1.5708;pool.castShadow=false;
-  plane(Z-A,3.2,(A+Z)/2,-2.8,-4,[[0,'rgba(255,90,0,0)'],[1,'rgba(255,90,0,.55)']],THREE.AdditiveBlending);
-  vents=VENTS.map(([x,ph])=>{add(new THREE.CylinderGeometry(.42,1.15,2,10,1,true),M('#3a2a22',1,1),x,-3.4,0);
-    const mouth=add(new THREE.CircleGeometry(.4,14),new THREE.MeshBasicMaterial({color:'#ff6a00'}),x,-2.42,0);mouth.rotation.x=-1.5708;
-    const jet=fire(g,x,-2.4,0,5);jet.visible=false;return{x,ph,mouth,jet}});
+  // jwalamukhi: molten rock that flows under a cracking black crust
+  const NOISE='float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return n(p)*.57+n(p*2.1)*.29+n(p*4.3)*.14;}';
+  const HEAT='vec3 heat(float k){vec3 c=mix(vec3(.07,.02,.01),vec3(.55,.05,0.),smoothstep(0.,.35,k));c=mix(c,vec3(1.,.34,0.),smoothstep(.35,.68,k));return mix(c,vec3(1.,.86,.35),smoothstep(.68,1.,k));}';
+  lava={value:0};
+  const molten=(vert,frag)=>new THREE.ShaderMaterial({uniforms:{t:lava},vertexShader:'uniform float t;varying vec3 w;varying vec2 u;'+NOISE+vert,fragmentShader:'uniform float t;varying vec3 w;varying vec2 u;'+NOISE+HEAT+frag});
+  const pool=add(new THREE.PlaneGeometry(Z-A+2,13,150,30).rotateX(-Math.PI/2),molten(
+    'void main(){vec3 p=position;vec4 q=modelMatrix*vec4(p,1.);p.y+=(fb(q.xz*.6+vec2(t*.25,0.))-.5)*.55;w=(modelMatrix*vec4(p,1.)).xyz;u=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+    'void main(){vec2 p=vec2(w.x*.85,w.z*.4);vec2 d=vec2(fb(p+t*.07),fb(p+5.2-t*.05))*1.6;float c=fb(p*1.3+d-vec2(t*.12,0.));float seam=1.-smoothstep(0.,.07,abs(c-.5));float hot=smoothstep(.56,.8,fb(p*.55+d*.5+t*.04));float k=max(seam*(.72+.2*sin(t*2.+w.x)),hot*(.6+.4*fb(p*4.-t*.5)));k=max(k,fb(p*5.)*.16);gl_FragColor=vec4(heat(k),1.);}'),(A+Z)/2,-4.35,-1);
+  pool.castShadow=pool.receiveShadow=false;
+  plane(Z-A,3,(A+Z)/2,-2.9,-4,[[0,'rgba(255,90,0,0)'],[1,'rgba(255,90,0,.42)']],THREE.AdditiveBlending);
+  // the cones: broken black rock with glowing streams running down from the mouth
+  const rockFlow=molten(
+    'void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+    'void main(){float a=u.x*18.;float s=fb(vec2(a+fb(vec2(a,u.y*5.))*1.5,u.y*1.2+t*.22));float river=smoothstep(.57,.72,s)*(.45+.55*u.y);float grain=fb(w.xy*7.+w.z*3.);vec3 c=vec3(.11,.075,.06)*(.45+grain*1.3);c=mix(c,heat(.45+river*.5),smoothstep(.04,.4,river));c+=heat(.6)*smoothstep(.85,1.,u.y)*.7;gl_FragColor=vec4(c,1.);}');
+  const dot=(r,g2,b)=>{const c=art2(32,32,q=>{const k=q.createRadialGradient(16,16,0,16,16,16);k.addColorStop(0,`rgba(${r},${g2},${b},1)`);k.addColorStop(1,`rgba(${r},${g2},${b},0)`);q.fillStyle=k;q.fillRect(0,0,32,32)});return c.t};
+  const cloud=(n,size,tex,add2)=>{const a=new Float32Array(n*3),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(a,3));
+    const m=new THREE.Points(geo,new THREE.PointsMaterial({map:tex,size,transparent:true,depthWrite:false,blending:add2?THREE.AdditiveBlending:THREE.NormalBlending}));m.frustumCulled=false;g.add(m);return{m,a,n,geo}};
+  const spark=dot(255,190,70),ash=dot(45,35,32);
+  vents=VENTS.map(([x,ph])=>{const geo=new THREE.CylinderGeometry(.4,1.5,2.1,28,9,true),q=geo.attributes.position;
+    for(let i=0;i<q.count;i++){const X=q.getX(i),Y=q.getY(i),Z2=q.getZ(i),a=Math.round(Math.atan2(Z2,X)*40),k=Y>1?1:.78+rnd(a*7+Math.round(Y*30)+x)*.44;q.setXYZ(i,X*k,Y+(Y>1?(rnd(a+x)-.5)*.24:0),Z2*k)}
+    geo.computeVertexNormals();const cone=add(geo,rockFlow,x,-3.4,0);cone.castShadow=false;
+    for(let i=0;i<10;i++){const a=i*.628;rock(.1+rnd(i+x)*.08,'#2c201a',x+Math.cos(a)*.43,-2.36,Math.sin(a)*.43)}
+    for(let i=0;i<9;i++){const a=i*.698+x;rock(.2+rnd(i*3+x)*.25,'#33241c',x+Math.cos(a)*1.5,-4.25,Math.sin(a)*1.4)}
+    const mouth=add(new THREE.CircleGeometry(.4,20),molten('void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}','void main(){gl_FragColor=vec4(heat(.55+.45*fb(u*5.+vec2(t,-t*1.3))),1.);}'),x,-2.4,0);
+    mouth.rotation.x=-1.5708;mouth.castShadow=false;
+    const jet=fire(g,x,-2.4,0,5);jet.visible=false;
+    return{x,ph,mouth,jet,sparks:cloud(LOW?14:30,.2,spark,true),bombs:cloud(LOW?8:16,.34,spark,true),smoke:cloud(LOW?7:14,.95,ash,false)}});
+  // bubbles that swell and burst on the lake
+  const bubbles=Array.from({length:LOW?8:18},(_,i)=>add(new THREE.SphereGeometry(.3,12,8,0,6.29,0,1.571),new THREE.MeshBasicMaterial({color:'#ffa21a',transparent:true}),A+1+rnd(i+40)*(Z-A-2),-4.3,-3.5+rnd(i+41)*5));
+  fxLava=t=>{bubbles.forEach((b,i)=>{const k=(t*(.35+rnd(i+42)*.4)+rnd(i+43))%1;b.scale.setScalar(.2+k*k*1.3);b.material.opacity=k>.9?(1-k)*10:1})};
   // the way out: no door. The temple wall has collapsed into a rock passage that opens toward the players
   const E=Z+5;
   // the broken wall stands across the path, turned so its mouth faces the players walking up to it
@@ -483,9 +507,16 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
     q.top=-(Math.max(q.a,Math.min(q.b,P.x))-c)*beam.th;q.dy=P.on===q?q.top-P.y:0;if(P.on===q)slide=beam.th*7*dt}
   if(playing&&freeze<=0)P.x+=slide;
   const px=P.x;oldStep(dt,t);
-  if(lava){lava.offset.x=t*.012;lava.offset.y=Math.sin(t*.4)*.05}
+  if(lava){lava.value=t%1000;fxLava(t)}
   pits.forEach(p=>{p.jet.burn(t);const k=(t+p.h.ph)%3.3;p.coal.color.setHSL(.05,1,p.h.hot?.6:.28+(k>1?(k-1)*.3:0))});
-  for(const v of vents){const k=(t+v.ph)%3.2,hot=k>2;v.jet.visible=hot;v.mouth.scale.setScalar(k>1.3?1+Math.sin(t*30)*.12:.6);
+  for(const v of vents){const k=(t+v.ph)%3.2,hot=k>2;v.jet.visible=hot;if(Math.abs(v.x-camX)<22){
+      // sparks always spit; lava bombs fly only during the eruption; smoke drifts up after it
+      const put2=(c,at)=>{for(let i=0;i<c.n;i++)c.a.set(at(i,(t*c.rate+i*.618)%1),i*3);c.geo.attributes.position.needsUpdate=true};
+      v.sparks.rate=1.1;v.bombs.rate=1.25;v.smoke.rate=.3;const R2=i=>{const q=Math.sin(i*78.2+v.x)*43758.5;return q-Math.floor(q)};
+      put2(v.sparks,(i,p)=>[v.x+(R2(i)-.5)*p*1.6,-2.35+p*(1+R2(i+5)*(hot?3:1.1))-p*p*.8,(R2(i+9)-.5)*p]);
+      v.bombs.m.visible=hot;put2(v.bombs,(i,p)=>[v.x+(R2(i+20)-.5)*p*3.4,-2.4+p*(7+R2(i+30)*3)-p*p*9,(R2(i+40)-.5)*p*2]);
+      put2(v.smoke,(i,p)=>[v.x+Math.sin(t+i)*.3*p+(R2(i+50)-.5)*p,-2+p*5.5,-.8-R2(i)*.5]);v.smoke.m.material.opacity=hot?.6:.3}
+    v.mouth.scale.setScalar(k>1.3?1+Math.sin(t*30)*.12:.6);
     if(hot){v.jet.scale.set(.34,1.15*Math.min(1,(k-2)*5,(3.2-k)*5),1);v.jet.burn(t)}
     if(playing&&freeze<=0&&k>2.15&&k<3.05&&(solo?[P,F]:[P]).some(p=>Math.abs(p.x-v.x)<.4&&p.y<1.7)){die();return}}
   for(const h of hazards)if(h.t==='rocks'){h.shadow.visible=false;h.ball.visible=h.ball.visible&&h.by<h.y+8.95}   // no warning
@@ -501,14 +532,15 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   if(up>=0){up=Math.min(TOP,up+1.9*dt);Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});
     if(up>=TOP&&(solo||!me&&F.y>TOP-.35&&Math.abs(F.x-WX)<2)){playing=false;finish(level+1)}}
   else if(P.x>WX-.7){P.x=WX-.7;P.vx=0}
-  if(swing){const s=swing,dir=keys.r-keys.l;const pump=dir||(Math.abs(s.a)<.6?Math.sign(s.w||1)*.6:0);s.w+=(-22/LEN*Math.sin(s.a)+pump*2.4*Math.cos(s.a)-s.w*.2)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
+  if(swing){const s=swing,dir=keys.r-keys.l;// press → as it goes forward and ← as it comes back to build the swing
+    s.w+=(-22/LEN*Math.sin(s.a)+dir*1.15*Math.cos(s.a)-s.w*.22)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
     P.x=ropes[s.i].ax+Math.sin(s.a)*LEN;P.y=AY-Math.cos(s.a)*LEN-HAND;P.vx=P.vy=0;P.on=null;P.coy=0}
-  else if(P.on){fly=0;skip=-1}
+  else if(P.on){fly=0;skip=from=-1}
   else if(fly){fly+=(keys.r-keys.l)*3*dt;P.x=px+fly*dt;P.vx=fly}};
 
 // one player falls, both go back to the last checkpoint together (never back into Task 1)
 const oldDie=die;die=function(){if(mine()&&(P.x>112||solo&&F.x>112))cpi=Math.max(cpi,FIRST-1);oldDie()};
-const oldRestart=restart;restart=function(show){up=-1;swing=null;fly=0;skip=-1;oldRestart(show)};
+const oldRestart=restart;restart=function(show){up=-1;from=-1;swing=null;fly=0;skip=-1;oldRestart(show)};
 
 const oldNext=next;next=function(n){const done=mine();oldNext(n);if(!done)return;
   const d=document.createElement('div');d.textContent='🏛 TASK 2 COMPLETED';
