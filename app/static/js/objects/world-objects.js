@@ -42,7 +42,7 @@ function hazard(h,w){
     for(const x of[h.x-.8,h.x+h.run+.8])stoneAt(x,h.y+.12,-1.35,.42,x|0);}
   else if(h.t==='rocks'){o.ball=part(lump(.5,1,.24,7),'#7c828a',h.x,h.y+9,0,w,'stone');
     o.shadow=part(new THREE.CircleGeometry(.62,20),'#000',h.x,h.y+.03,0);o.shadow.rotation.x=-Math.PI/2;o.shadow.material.transparent=true;o.shadow.castShadow=false;
-    for(let i=0;i<5;i++)put(geo('ledge',()=>lump(1,1,.3,13)),mat('#7d8178','stone'),h.x+i*.55-1.1,h.y+9.2+(i%2)*.4,-.9,{sx:.75,sy:.5,sz:1.1,ry:i})}
+    for(let i=0;i<(level===3?0:5);i++)put(geo('ledge',()=>lump(1,1,.3,13)),mat('#7d8178','stone'),h.x+i*.55-1.1,h.y+9.2+(i%2)*.4,-.9,{sx:.75,sy:.5,sz:1.1,ry:i})}
   else if(h.t==='fire'){put(tube(.5,.62,.2),mat('#5b5e66','stone'),h.x,h.y+.1,0);put(tube(.3,.3,.06),mat('#1c1412'),h.x,h.y+.22,0);
     for(let i=0;i<8;i++)stoneAt(h.x+Math.cos(i*.785)*.6,h.y+.08,Math.sin(i*.785)*.6,.13,i);
     o.flame=new THREE.Group();o.flame.position.set(h.x,h.y+.2,0);w.add(o.flame);
@@ -58,6 +58,8 @@ function gateAt(g,w){const o=Object.assign({k:0,open:false},g),col=KEYCOL[g.keys
   for(let z=-1.05;z<=1.06;z+=.35){mesh(box(.13,5,.13),'#4a4f58',0,2.5,z,o.door);const t=mesh(new THREE.ConeGeometry(.1,.25,6),'#3a3e46',0,-.1,z,o.door);t.rotation.x=Math.PI}
   for(const y of[.6,1.9,3.2,4.5])mesh(box(.18,.14,2.35),y<1?col:'#5a606a',0,y,0,o.door);return o}
 function checkpoint(c,i,w){const o={x:c.x,y:c.y};
+  // Map 4: checkpoints still save, but nothing marks them in the world
+  if(level===3)return Object.assign(o,{cloth:{material:{color:new THREE.Color()},geometry:new THREE.PlaneGeometry(.95,.55,10,1),position:new THREE.Vector3()},fire:new THREE.Group()});
   put(tube(.05,.065,2.3),mat('#7a5434','wood'),c.x,c.y+1.15,-1.4);put(ball(.1),mat('#ffd45a',null,'#552'),c.x,c.y+2.34,-1.4);
   o.cloth=new THREE.Mesh(new THREE.PlaneGeometry(.95,.55,10,1),new THREE.MeshLambertMaterial({color:'#8d96a0',side:THREE.DoubleSide}));o.cloth.position.set(c.x+.52,c.y+1.95,-1.4);o.cloth.castShadow=true;w.add(o.cloth);
   for(let k=0;k<7;k++)stoneAt(c.x-.7+Math.cos(k*.9)*.3,c.y+.05,-1.35+Math.sin(k*.9)*.3,.09,k);
