@@ -4,16 +4,11 @@ const FREE=2,sources=[],info=[];
 const slots=()=>Math.max(FREE,S.slots||FREE);
 const price=()=>100+50*(slots()-FREE);
 const items=()=>sources.flatMap(f=>f());
-// bottom left, just above the left and right arrows
-const ui=document.createElement('div');ui.style.cssText='position:fixed;z-index:50;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:6px;font:600 11px system-ui;color:#fff;pointer-events:none';ui.hidden=true;
+// bottom left, in its own fixed spot: moving the arrow buttons does not move it
+const ui=document.createElement('div');ui.style.cssText='position:fixed;left:35px;bottom:148px;z-index:50;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:6px;font:600 11px system-ui;color:#fff;pointer-events:none';ui.hidden=true;
 const plain='min-width:0;width:auto;margin:0;box-shadow:none;background:rgba(13,30,39,.7);color:#fff;border:1px solid #ffffff66;pointer-events:auto;';
 ui.innerHTML='<button aria-label="Bag" style="'+plain+'width:56px;height:56px;padding:0;border-radius:50%;font-size:28px;line-height:54px"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M5 11a7 7 0 0114 0v8a2 2 0 01-2 2H7a2 2 0 01-2-2zM9 5V4a2 2 0 012-2h2a2 2 0 012 2v1M8 21v-6h8v6M9 9h6"/></svg></button><div hidden style="padding:8px;border-radius:12px;background:rgba(13,30,39,.85);pointer-events:auto;max-height:45vh;overflow:auto"></div>';
 document.body.append(ui);const[btn,list]=ui.children;
-function place(){
-  const l=document.getElementById('l').getBoundingClientRect(),r=document.getElementById('r').getBoundingClientRect();
-  if(!l.width)return;
-  ui.style.left=Math.max(8,(l.left+r.right)/2-78)+'px';ui.style.bottom=(innerHeight-l.top+44)+'px';
-}
 const box=item=>{
   const at=item?item.indexOf(' '):-1;
   return '<div style="width:62px;height:62px;box-sizing:border-box;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px '+(item?'solid #ffffffaa':'dashed #ffffff55')+'">'+
@@ -32,10 +27,9 @@ function buy(){
   S.coins-=cost;S.add-=cost;S.slots=slots()+1;save();keep();sfx('coin');hud();show('Slot added');sync();
 }
 btn.onclick=()=>{list.hidden=!list.hidden;show()};
-addEventListener('resize',place);
 // a tap anywhere outside the bag closes it, including the game buttons
 addEventListener('pointerdown',e=>{if(!ui.contains(e.target))list.hidden=true},true);
 list.onclick=e=>{if(e.target.closest('[data-buy]'))buy()};
-setInterval(()=>{ui.hidden=!playing;if(ui.hidden)list.hidden=true;else place()},300);
+setInterval(()=>{ui.hidden=!playing;if(ui.hidden)list.hidden=true},300);
 return{add:f=>sources.push(f),note:f=>info.push(f),full:()=>items().length>=slots(),show:()=>{if(!list.hidden)show()}};
 })();
