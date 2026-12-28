@@ -153,7 +153,14 @@ const make={
     const inner=shape([[.18,0],[.14,.6],[-.24,.6],[-.2,0]]),outer=shape([[.14,0],[.02,.62],[-.06,.5],[-.12,.66],[-.16,.46],[-.25,.56],[-.24,0]]);
     const wings=[-1,1].map(d=>{const sh=joint(g,0,.04,d*.08),half=(geo,c,p)=>{const m=part(geo,c,p);m.material.side=THREE.DoubleSide;m.scale.z=d;return m};
       half(inner,mid,sh);const el=joint(sh,0,0,d*.6);half(outer,dark,el);return{sh,el,d}});
-    const feet=joint(g,0,-.1,0);for(const d of[-.07,.07]){bar('#f2b52a',feet,.02,.02,.17,0,0,d);blob('#f2b52a',feet,.05,-.17,d,.08,.02,.04)}
+    blob(mid,g,.12,-.04,0,.24,.13,.13);blob('#f1e9d8',g,.27,.04,0,.14,.12,.11);
+    cone('#c98a12',g,.022,.07,.57,.005,0,3.1416);
+    for(const d of[-1,1])blob(dark,g,.42,.135,d*.075,.06,.014,.02);
+    const feather=(p,c,x,y,z,len,w,ry)=>{const m=blob(c,p,x,y,z,len,.008,w);m.rotation.y=ry};
+    for(const{sh,el,d}of wings){for(let i=0;i<5;i++){feather(sh,'#8a6038',-.14,.012,d*(.08+i*.115),.13,.05,d*.12);feather(sh,'#a57a48',-.02,.022,d*(.08+i*.115),.09,.05,d*.1)}
+      for(let i=0;i<5;i++)feather(el,i%2?'#2e1a0e':dark,.07-i*.075,.006,d*(.64-i*.012),.035,.17,d*(.15-i*.17))}
+    for(let i=-3;i<=3;i++)feather(g,i%2?'#f1e9d8':'#d8cdb6',-.55+Math.abs(i)*.012,0,i*.04,.16,.032,i*.15);
+    const feet=joint(g,0,-.1,0);for(const d of[-.07,.07])for(const k of[-1,0,1])cone('#2a1a0c',feet,.009,.06,.11,-.19,d+k*.028,-1.9);for(const d of[-.07,.07]){bar('#f2b52a',feet,.02,.02,.17,0,0,d);blob('#f2b52a',feet,.05,-.17,d,.08,.02,.04)}
     return(a,t)=>{const T=34,k=(t+a.phase*T)%T;
       // circle, glide down to the perch, sit, take off again
       const sit=smooth((k-20)/4)*(1-smooth((k-29)/3)),u=t*a.speed+a.phase*6.28;
@@ -163,7 +170,7 @@ const make={
       const heading=Math.atan2(-Math.cos(u)*.45,-Math.sin(u));
       g.rotation.set(0,sit>.98?-1.1:heading,sit>.02&&sit<.98?.3:0);
       const flying=sit<.98,flap=flying?(Math.sin(t*.7+a.phase*9)>.1||sit>.05?Math.sin(t*7+a.phase)*.62:.09):0;
-      for(const w of wings){w.sh.rotation.x=-w.d*(flying?flap:-1.3);w.sh.rotation.y=flying?0:w.d*1.15;w.el.rotation.x=-w.d*(flying?flap*.7:-.2)}
+      for(const w of wings){w.sh.rotation.x=-w.d*(flying?flap:-1.3);w.sh.rotation.y=flying?0:w.d*1.15;w.el.rotation.x=-w.d*(flying?flap*.7+Math.sin(t*3+a.phase)*.07+.1:-.2)}
       feet.visible=sit>.3;return null}}
 };
 
