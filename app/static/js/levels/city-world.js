@@ -792,7 +792,7 @@ const hStep=step;step=function(dt,t){
   // walking the floor in front of the family: they see you
   if(P.x>SEEN&&P.x<DB&&P.y<DY-.6){caught+=dt;if(caught>.9){caught=0;return die()}}else caught=0;
   // both children standing on the terrace finishes the map
-  const there=p=>Math.abs(p.x-L.door)<3.5&&Math.abs(p.y-TY)<.3;
+  const there=p=>Math.abs(p.x-L.door)<3.5&&Math.abs(p.y-(L.doorY??TY))<.3;
   if((solo||!me)&&P.on&&there(P)&&there(F)){done+=dt;if(done>2){playing=false;finish(level+1)}}else done=0};
 
 const hMove=moveWorld;moveWorld=function(dt,t){hMove(dt,t);if(level!==2||!V)return;
