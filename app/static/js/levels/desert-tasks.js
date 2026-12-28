@@ -179,20 +179,24 @@ function draw(v,dt,t){const who=byKid();
   v.lights.forEach((l,i)=>{const f=near[i];l.position.set(f.position.x,3.9,-1.2);l.intensity=(v.o.visible?1.25:0)+Math.sin(t*13+i*2)*.12+Math.sin(t*29+i)*.06})}
 
 // snakes and scorpions near the path: they creep up slowly, rear back, then strike. Jump over them
+const S2=()=>window.TwinTrekSound();
 function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
   for(const a of A.animals){if((a.type!=='snake'&&a.type!=='scorpion')||a.x0>58)continue;
     if(a.hx===undefined)Object.assign(a,{hx:a.x0,hz:a.z,px:a.x0,pz:a.z,face:1,mode:'wait',clock:0,held:true});
     const prey=(gone?[P]:[P,F]).filter(p=>p.y<2.5&&Math.abs(p.x-a.px)<3.5&&Math.abs(p.x-a.hx)<5).sort((p,q)=>Math.abs(p.x-a.px)-Math.abs(q.x-a.px))[0];
-    if(a.deaths!==deaths){Object.assign(a,{deaths,px:a.hx,pz:a.hz,mode:'wait',clock:0,rear:0})}   // after a fall they go home
-    a.clock+=dt;a.rear=a.rear||0;a.lunge=0;let tz=a.hz,rear=0;
+    if(a.deaths!==deaths&&a.mode!=='strike'){Object.assign(a,{deaths,px:a.hx,pz:a.hz,mode:'wait',clock:0,rear:0})}   // after a fall they go home
+    a.clock+=dt;a.rear=a.rear||0;a.lunge=0;
+    const snake=a.type==='snake',heard=S2()&&Math.abs(a.px-camX)<9,hide=snake&&a.mode==='wait'&&!prey&&(t*.06+a.phase*.17)%1>.68;
+    const was=a.dive||0;a.dive=Math.max(0,Math.min(1,was+(hide?dt*.8:-dt*2.2)));
+    if(heard&&((was===0&&a.dive>0)||(was===1&&a.dive<1)))grit(.6,.14,'bandpass',900,.6,0,350);let tz=a.hz,rear=0;
     const turn=want=>{const d=Math.atan2(Math.sin(want-a.yaw),Math.cos(want-a.yaw)),k=Math.sign(d)*Math.min(Math.abs(d),2.4*dt);a.yaw+=k;a.bend+=((dt?k/dt:0)*.35-a.bend)*Math.min(1,dt*6)};
     a.yaw=a.yaw||0;a.bend=a.bend||0;
     if(a.mode==='wait'&&!prey){const tx=a.hx+2.5+Math.sin(t*.31+a.phase)*2.6+Math.sin(t*.83)*.6,wz=a.hz+Math.sin(t*.57+a.phase*2)*.8+Math.sin(t*1.13)*.25,dx=tx-a.px,dz=wz-a.pz,far=Math.hypot(dx,dz);
       tz=a.pz;if(far>.15&&Math.sin(t*.23+a.phase)<.8){turn(Math.atan2(-dz,dx));const v=Math.min(far,.6*dt);a.px+=Math.cos(a.yaw)*v;a.pz-=Math.sin(a.yaw)*v;tz=a.pz}else turn(a.yaw);a.face=Math.cos(a.yaw)<0?-1:1}
     else if(a.mode==='wait'){const d=prey.x-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),.6*dt)}
-      {tz=.15;if(Math.abs(d)<1.1&&Math.abs(a.pz-tz)<.4){a.mode='ready';a.clock=0}}}
-    else if(a.mode==='ready'){tz=.15;rear=1;if(a.clock>.9){a.mode='strike';a.clock=0;a.hit=false}}
-    else if(a.mode==='strike'){tz=.15;rear=.6;a.lunge=Math.sin(Math.min(1,a.clock/.5)*Math.PI);
+      {tz=.15;if(Math.abs(d)<1.1&&Math.abs(a.pz-tz)<.4&&a.dive<.1){a.mode='ready';a.clock=0;if(snake&&heard){grit(.55,.12,'highpass',4200);grit(.5,.07,'bandpass',6500,3,.3)}}}}
+    else if(a.mode==='ready'){tz=.15;rear=1;a.lunge=-.3*Math.max(0,Math.min(1,(a.clock-.65)/.25));if(a.clock>.9){a.mode='strike';a.clock=0;a.hit=false;if(snake&&heard){grit(.14,.3,'bandpass',2400,1,0,600);grit(.05,.22,'highpass',3000,1,.12);tone(160,.14,'sine',.22,60,.12)}}}
+    else if(a.mode==='strike'){tz=.15;rear=.6;const k=Math.min(1,a.clock/.5);a.lunge=k<.45?Math.sin(k/.45*1.5708):Math.max(0,1-(k-.45)/.55);
       if(!a.hit&&a.clock>.25){a.hit=true;const gy=a.root.position.y;
         if((solo?[P,F]:[P]).some(p=>{const d=(p.x-a.px)*a.face;return d>-.2&&d<1.1&&p.y<gy+.5})){die();return}}   // out, like every other danger
       if(a.clock>.5){a.mode='rest';a.clock=0}}
