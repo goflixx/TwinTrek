@@ -24,7 +24,7 @@ function paint(i){if(art[i])return art[i];const c=document.createElement('canvas
   return art[i]=c.toDataURL('image/jpeg',.88)}
 const thumb=i=>`<img alt="" src="${paint(i)}">`;
 const state=(i,done)=>i<done?'Cleared':i>done?'Locked':'Ready to play';
-function cards(){const open=Math.min(saved(),LEVELS.length-1);$('done').textContent=`Cleared ${Math.min(saved(),LEVELS.length)} of ${LEVELS.length} maps`;if(pick===null)pick=open;
+function cards(){const open=Math.min(saved(),LEVELS.length-1);$('done').textContent=`Level ${open+1}`;if(pick===null)pick=open;
   // Four maps make one season. New maps added to LEVELS replace the "Coming soon" cards by themselves.
   const card=(L,i)=>`<button class="lv${i===pick?' sel':''}" data-i="${i}"${i>open?' disabled':''}>${thumb(i)}<b>${L.name}</b><small>${state(i,saved())}</small></button>`;
   const soon=`<button class="lv soon" disabled>${thumb(7)}<b>Next map</b><small>Coming soon</small></button>`;
