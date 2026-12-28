@@ -26,7 +26,7 @@ function step(dt,t){
     const top=surf(q,P.x);
     if(P.vy<=0&&P.x>q.a+q.off-.25&&P.x<q.b+q.off+.25&&P.y>=top-give&&ny<=top){ny=top;P.vy=0;P.on=q}}
   // walking down a wave: stay on the ground instead of hopping off it
-  if(stood&&P.vy<=0){const q=plats.find(q=>q.wave&&P.x>q.a&&P.x<q.b);if(q&&P.y-surf(q,P.x)<.35){ny=surf(q,P.x);P.vy=0;P.on=q}}
+  if(stood&&P.vy<=0){const q=plats.find(q=>(q.wave||q.slant)&&P.x>q.a&&P.x<q.b);if(q&&P.y-surf(q,P.x)<.35){ny=surf(q,P.x);P.vy=0;P.on=q}}
   P.y=ny;
   // ladder exits: once lowered, climb one rung at a time, cross the wall and climb down
   const was=P.climbing;P.ladder=P.climbing=false;
