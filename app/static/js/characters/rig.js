@@ -111,7 +111,7 @@ window.TwinTrekExtras = (() => {
       ball(top, .085, '#7a4a28', -.215, .02, 0, .5, .95, 1.1, 30); ball(top, .086, '#5a3520', -.218, .055, 0, .52, .5, 1.12, 30);
     }
     if (o.cane) add(g, new T.CylinderGeometry(.012, .012, .85, 8), '#5a3a20', .32, .43, .14);
-    return { g, anim(p, a, t, hold) {
+    return { g, legs, arms, head, top, anim(p, a, t, hold) {
       legs.forEach((l, i) => { const q = p + i * Math.PI; l.hip.rotation.x = -Math.sin(q) * .48 * a; l.knee.rotation.x = .04 + Math.max(0, Math.cos(q)) * .95 * a; });
       arms.forEach((r, i) => {
         const held = hold === r.d, s = Math.sin(p + i * Math.PI);
@@ -167,7 +167,7 @@ window.TwinTrekExtras = (() => {
     });
     root.position.set(at.x || 0, at.y || 0, at.z || 0); scene.add(root);
     const c = { root, parts, x0: root.position.x, range: at.range || 0, speed: at.speed ?? d.speed ?? 1, face: at.face || 0, dir: 1, p: 0, t: Math.random() * 9 };
-    live.push(c); return c;
+    if (!at.posed) live.push(c); return c;   // posed: the caller moves the joints itself
   }
   // call once per frame with seconds since the last frame
   function update(dt) {
