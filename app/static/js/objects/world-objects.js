@@ -29,8 +29,10 @@ function signpost(x,y,text,col){put(box(.12,1.1,.12),mat('#7a5434','wood'),x,y+.
   const m=new THREE.Mesh(new THREE.PlaneGeometry(.52,.52),new THREE.MeshBasicMaterial({map:t,transparent:true}));m.position.set(x,y+1.16,-1.33);world.add(m)}
 function hazard(h,w){
   const o=Object.assign({},h),part=(g,color,x,y,z,parent=w,tex)=>{const e=mesh(g,color,x,y,z,parent);if(tex){e.material.map=TEX[tex]}return e};
-  if(h.t==='spikes'){put(box(h.w+.2,.12,3),mat('#4a3424','dirt'),h.x+h.w/2,h.y+.02,0);
-    for(let x=.12;x<h.w;x+=.23)for(let z=-1.3;z<=1.3;z+=.44){put(geo('stake',()=>new THREE.ConeGeometry(.085,.46,7)),mat('#d9bd7a','wood'),h.x+x,h.y+.29,z+((x*13)%1)*.1,{rz:Math.sin(x*31+z*17)*.14})}}
+  if(h.t==='spikes'){const cx=h.x+h.w/2;put(box(h.w+.1,.02,2.9),mat('#120b07'),cx,h.y+.02,0);   // dug pit with a stone edge
+    for(let k=0;k<8;k++){const z=-1.3+k*.37;for(const x of[h.x-.08,h.x+h.w+.08])put(box(.24,.2,.34),mat(k%2?'#a8805a':'#8d6846','stone'),x,h.y+.08,z,{ry:Math.sin(k*7+x)*.2})}
+    for(let x=h.x-.05;x<h.x+h.w+.1;x+=.34)for(const z of[-1.52,1.52])put(box(.32,.2,.22),mat('#9a744f','stone'),x,h.y+.08,z);
+    for(let x=.16;x<h.w-.08;x+=.23)for(let z=-1.15;z<=1.15;z+=.38)put(geo('stake',()=>new THREE.ConeGeometry(.065,.28,7)),mat('#cfc6b4','stone'),h.x+x,h.y+.15,z)}
   else if(h.t==='log'){for(const d of[-3.7,3.7]){put(tube(.13,.17,5),mat('#6e4c30','bark'),h.x+d,h.y+2.5,-1.55);put(box(.5,.25,.5),mat('#8b939c','stone'),h.x+d,h.y+.1,-1.55)}
     put(box(7.9,.26,.26),mat('#6e4c30','bark'),h.x,h.y+5,-1.55);put(box(.24,.24,1.8),mat('#6e4c30','bark'),h.x,h.y+5,-.75);
     o.arm=new THREE.Group();o.arm.position.set(h.x,h.y+4.9,0);w.add(o.arm);
