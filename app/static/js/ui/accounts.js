@@ -70,13 +70,15 @@ function row(name,note,actions,pic){const p=el('p',''),who=el('span',name,'who')
 // a small photo of the other player's character
 function avatar(f){const img=el('img','','pav');img.alt='';try{img.src=portrait(f.look||{},(f.look||{}).g==='girl')}catch{}return img}
 function ago(t){const m=Math.floor((Date.now()-new Date(t))/60000);
-  return m<1?'just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+' h ago':Math.floor(m/1440)+' d ago'}
+  return m<1?'just now':m<60?m+' min ago':'long time ago'}
 // the button that fits where the two of you stand
 const choices=f=>f.state==='friends'?[['Message',()=>{if(!$('prof').classList.contains('msgs')){$('prof').close();openMessages()}openChat(f.id)},'go']]
   :f.state==='sent'?[['Request sent']]
   :f.state==='received'?[['Accept',b=>post('friend',f.id,b),'go'],['Reject',b=>post('unfriend',f.id,b)]]
   :[['Add friend',b=>post('friend',f.id,b),'go']];
-const recentRow=f=>row(f.name,f.state==='received'?'sent you a request':'played '+ago(f.at),choices(f),avatar(f));
+const dot=f=>el('i',status(f),'st '+(f.online?'on':'off'));
+const recentRow=f=>{const p=row(f.name,f.state==='received'?'sent you a request':'played '+ago(f.at),choices(f),avatar(f));
+  const pal=f.state==='friends'&&store.social?.friends.find(x=>x.id===f.id);if(pal)p.querySelector('.who').append(dot(pal));return p};
 const askRow=f=>row(f.name,'wants to be your friend',choices({...f,state:'received'}),avatar(f));
 const empty=text=>el('p',text,'empty');
 // the "1 new" tag on the profile button
@@ -125,21 +127,22 @@ const openChat=id=>{showChat(id);
 for(const e of '😀 😂 🤣 😊 😍 🥰 😘 😎 🤔 😴 😢 😭 😡 😱 🤯 🥳 👍 👎 👏 🙏 💪 👋 ❤️ 💔 🔥 🎉 ⭐ 🎲 🏆 🌳 🚪 😜'.split(' ')){const b=el('button',e);b.type='button';b.onclick=()=>{$('emo').hidden=true;sendChat(e)};$('emo').append(b)}
 $('emob').onclick=()=>$('emo').hidden=!$('emo').hidden;
 // faster refresh while a chat is open, and an online heartbeat during play
-setInterval(()=>{if(!document.hidden&&$('prof').open&&chat)loadChat().catch(oops)},3000);
-setInterval(()=>{if(playing&&!document.hidden)inbox()},20000);
+let polling=false;   // never two chat requests at once on a slow network
+setInterval(()=>{if(polling||document.hidden||!$('prof').open||!chat)return;polling=true;loadChat().catch(oops).finally(()=>polling=false)},1000);
+setInterval(()=>{if(playing&&!document.hidden)inbox()},5000);
 $('cback').onclick=()=>{showChat(null);($('prof').classList.contains('msgs')?loadChats():card()).catch(oops)};
 // the message shows at once with a clock, then turns into ticks when the server has it
 function sendChat(text,typed){const b=$('csend'),id=chat;if(!text||b.disabled||!id)return;b.disabled=true;
   const p=bubble({mine:true,text,at:new Date(),state:'sending'});$('clog').querySelector('.empty')?.remove();$('clog').append(p);toEnd();
   if(typed)$('ctext').value='';
-  api('message',{id,text}).then(()=>{$('pmsg').textContent='';chatSeen='';return loadChat()})
+  api('message',{id,text}).then(()=>{$('pmsg').textContent='';const t=p.querySelector('i');t.textContent='✓';t.className=t.title='sent';chatSeen='';loadChat().catch(oops)})
     .catch(e=>{p.remove();if(typed&&chat===id&&!$('ctext').value)$('ctext').value=text;oops(e)}).finally(()=>b.disabled=false)}
 $('csend').onclick=()=>sendChat($('ctext').value.trim(),true);
 $('csend').onpointerdown=e=>e.preventDefault(); // keeps the phone keyboard open
 async function loadChats(){drawChats(await getSocial())}
 function drawChats(d){
   const convo=f=>{const p=el('button','','convo '+(f.online?'on':'off')),who=el('span',f.name,'who');p.type='button';
-    who.append(el('small',f.text?(f.mine?'You: ':'')+f.text:'Say hello 👋'));p.append(avatar(f),who);
+    who.append(el('small',f.text?(f.mine?'You: ':'')+f.text:'Say hello 👋'));p.append(avatar(f),who,dot(f));
     if(f.unread)p.append(el('b',f.unread));p.onclick=()=>openChat(f.id);return p};
   const sent=f=>row(f.name,'',[['Request sent'],['Cancel',b=>post('unfriend',f.id,b),'quiet']],avatar(f));
   $('clist').replaceChildren(...d.requests.map(askRow),...d.friends.map(convo),...d.sent.map(sent));
@@ -160,7 +163,7 @@ addEventListener('click',e=>{const b=e.target.closest?.('button,[role=button]');
   if(!b||b.classList.contains('pad')||S.sound===false||!ac)return;
   if(ac.state==='running')clickSound();else ac.resume().then(clickSound).catch(()=>{})},true);
 $('ctext').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')$('csend').click()};
-setInterval(()=>{if(document.hidden||(playing&&!$('prof').open))return;if($('prof').open&&chat)loadChat().catch(oops);else if($('prof').open&&user&&$('prof').classList.contains('msgs'))loadChats().catch(oops);else inbox()},8000);
+setInterval(()=>{if(document.hidden||(playing&&!$('prof').open))return;if($('prof').open&&chat)return;if($('prof').open&&user&&$('prof').classList.contains('msgs'))loadChats().catch(oops);else inbox()},4000);
 const face=()=>{const girl=S.look.g==='girl';$('pface').src=picture(S.look,false,girl);
   for(const b of $('pg').children)b.setAttribute('aria-pressed',(b.dataset.g==='girl')===girl)};
 function openProfile(){$('prof').classList.remove('msgs');$('pmsg').textContent='';$('found').replaceChildren();showChat(null);
