@@ -3,7 +3,7 @@
 // The host owns progress (S) and sends it in 'st'. The old desert tasks are in git history.
 (()=>{
 const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
-const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
+const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,GAP=1.6,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
 let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,lad=false,auto=false;
 const FOOT=LEDGE[0]-.55;                      // stand here to climb: close to the ladder, not inside the wall
@@ -14,8 +14,8 @@ const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
 // the two characters by their own number, which stays the same when a solo player switches
 const byKid=()=>me?[F,P]:[P,F];
 // no bumping into each other at the face of the stone: there is room to stand side by side
-window.TwinTrekBeside=nx=>mine()&&!!S&&!S.done&&F.y<.2&&F.x>S.bx-1.5&&F.x<S.bx-1&&nx>S.bx-1.9;
-window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<1.15)||(y<H-.3&&x>LEDGE[0]-.55&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
+window.TwinTrekBeside=nx=>mine()&&!!S&&!S.done&&F.y<.2&&F.x>S.bx-GAP-.35&&F.x<S.bx-GAP+.15&&nx>S.bx-GAP-.75;
+window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<GAP)||(y<H-.3&&x>LEDGE[0]-.55&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
 
 // ---------- painted stone and signs, made in code ----------
 const rnd2=i=>{const v=Math.sin(i*127.1)*43758.5453;return v-Math.floor(v)};
@@ -65,6 +65,7 @@ function make(){
   slab([[MOUTH,0],[MOUTH,TOP],[OUT+4,TOP],[OUT+4,0]],'#b49a78',-2.45,true);
   slab([[MOUTH,0],[MOUTH,CEIL],[DEEP,CEIL],[DEEP+.6,0]],'#4c3a2c',-2.4,true);       // the shaded tunnel wall
   B(W+4,.12,3.6,mid+2,.02,-.6,'#8f7a60');
+  B(OUT+4-DEEP,.3,4.2,(DEEP+OUT+4)/2,TOP+.15,-.4,'#6a5236');                  // the ceiling: no sky above the walls
   B(W+4,.7,16,mid+2,-.24,9.2,'#4a3b2c');
   for(let x=IN+8.2;x<OUT;x+=5.2)B(.8,.7,2.2,x,7.5,-1.9,'#7a6248');              // ceiling beams
   const carving=art2(1024,128,g=>{g.fillStyle='#4a2f18';g.fillRect(0,0,1024,128);g.fillStyle='#a88654';g.fillRect(0,8,1024,112);g.strokeStyle='#3a2010';for(let i=0;i<14;i++)sign(g,(i*3+1)%4,40+i*73,64,30)});
@@ -131,7 +132,7 @@ function make(){
 function run(dt){const who=byKid();
   // 1: shoulder to shoulder. The stone moves only while both lean on its face
   S.moving=false;
-  if(!S.done){const face=S.bx-1.15,both=solo?keys.r:keys.r&&want;
+  if(!S.done){const face=S.bx-GAP,both=solo?keys.r:keys.r&&want;
     if(both&&who.every(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1)){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.done=true;sfx('win')}}}
   who.forEach((p,i)=>{if(!press[i])return;const other=who[1-i];
     // 2: the one on top lets the ladder down
@@ -208,7 +209,7 @@ function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
 // walls and doors stop this phone's own player
 function solid(px,py,dt){
   const wall=(x,half,top,open)=>{if(!open&&P.y<top&&Math.abs(P.x-x)<half){const left=px<x;P.x=x+(left?-half:half);P.vx=0;return left}};
-  if(wall(S.bx,1.15,2.2,S.done)&&keys.r)P.pushing=true;
+  if(wall(S.bx,GAP,2.2,S.done)&&keys.r)P.pushing=true;
   wall(DOOR,.65,4.6,S.lock);wall(SEAL,.65,4.6,S.open);
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
   // pulling yourself up from your friend's shoulders
@@ -244,9 +245,11 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     sun.intensity*=1-.92*k;hemi.intensity*=1-.68*k;
     if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
     // look down a little while both shoulder the stone, so both are seen side by side
-    const face=S.bx-1.15,near=[P,F].map(p=>!S.done&&p.y<.2&&p.x>face-.9&&p.x<face+.5);
+    const face=S.bx-GAP,near=[P,F].map(p=>!S.done&&p.y<.2&&p.x>face-.9&&p.x<face+.5);
     R.peek+=((near[0]&&near[1]?1:0)-R.peek)*.08;c.position.y+=1.8*R.peek;c.position.x-=1.8*R.peek;c.lookAt(camX,camY+1+.7*k-.4*R.peek,0);
     [0,1].forEach(i=>{R.side[i]+=((near[i===me?0:1]?1:0)-R.side[i])*.15;kids[i].position.z+=((i?.62:-.62)-kids[i].position.z)*R.side[i]});
+    // a friend's position is guessed ahead over the network: never draw anyone inside the stone
+    if(!S.done)kids.forEach(k=>{const q=k.position;if(q.y<2.2&&q.x<R.bx)q.x=Math.min(q.x,R.bx-GAP)});
     // climbing: hand over hand on the rungs, knees stepping up
     [0,1].forEach(i=>{const p=i===me?P:F,pull=i===me&&climb;
       if(!pull&&!(S.rope&&p.y>.06&&p.y<H-.03&&p.x>FOOT-.35&&p.x<LEDGE[0]+.05))return;
