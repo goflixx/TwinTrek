@@ -36,6 +36,7 @@ function ha(p,k){if(!ac||ac.state!=='running')return;const t=ac.currentTime,o=ac
 const FX={boy:()=>ha(150,1),girl:()=>ha(320,1.18),coin:()=>{tone(988,.08,'sine',.2);tone(1319,.25,'sine',.2,0,.08)},
   box:()=>tone(140,.15,'triangle',.3,80),button:()=>tone(440,.25,'triangle',.2,660),fall:()=>{tone(400,.35,'sine',.1,90);grit(.6,.6,'lowpass',2800,.7,.25,250);for(let i=0;i<8;i++)tone(500+Math.random()*700,.07,'sine',.07,1400,.4+Math.random()*.4)},
   win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.35,'triangle',.2,0,i*.14))};
+window.TwinTrekSound=()=>S.sound!==false;
 const sfx=n=>{if(S.sound!==false)FX[n]()};
 // adventure theme: 8 bars of melody, galloping bass, arpeggio and drums
 const hz=m=>440*2**((m-69)/12),ROOTS=[45,41,48,43,45,41,43,40];
