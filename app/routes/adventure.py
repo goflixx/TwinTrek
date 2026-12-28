@@ -1,6 +1,6 @@
 """TwinTrek rooms: two fixed seats that survive dropped connections."""
 import asyncio, os, secrets, time
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from . import accounts as auth
 
 router, rooms = APIRouter(), {}
@@ -146,6 +146,25 @@ async def adv(ws: WebSocket):
             i = room["seats"].index(ws)
             room["seats"][i], room["idle"] = None, time.time()
             post(room["seats"][1 - i], {"t": "away"})
+
+
+reports = []   # times of recent phone reports, so nobody can flood the log
+
+
+@router.post("/api/report", status_code=204)
+async def report(request: Request):
+    """Errors and opened maps from phones, printed where the Koyeb log shows them."""
+    now = time.time()
+    reports[:] = [t for t in reports if now - t < 60]
+    if len(reports) < 60:
+        reports.append(now)
+        text = b""
+        async for chunk in request.stream():
+            text += chunk
+            if len(text) > 500:
+                break
+        clean = lambda s: "".join(c if c.isprintable() else " " for c in s)
+        print(f"phone: {clean(text[:500].decode(errors='replace'))} | {clean(request.headers.get('user-agent', ''))[:160]}", flush=True)
 
 
 talk = {}   # (room, seat) -> voice still waiting to be sent to that phone
