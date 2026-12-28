@@ -21,28 +21,45 @@ const leave=()=>{send({t:'exit'});room='';if(ws){ws.onclose=null;ws.close()}unjo
 const close=()=>{if(lws){lws.onclose=null;lws.close();lws=null}unjoin();show(wait,false)};
 $('pub').onclick=()=>{
   close();immersive();
-  const note=el('p','Connecting…'),list=el('div',''),ask=el('div',''),name=LEVELS[pick].name;
-  list.className='btns';
+  const note=el('p','Connecting…'),list=el('div',''),others=el('div',''),ask=el('div',''),name=LEVELS[pick].name;
+  list.className=others.className='btns';
   const go2=(text,fn)=>{const b=el('button',text,fn);b.className='go';return b};
-  wait.replaceChildren(el('h2','Public waiting room'),mapTag(pick),note,ask,list,el('button','Cancel',close));show(wait,true);
-  lws=new WebSocket(location.origin.replace('http','ws')+'/lobby?map='+pick+'&region='+matchRegion);
-  const tx=m=>lws.send(JSON.stringify(m));
-  lws.onclose=()=>{unjoin();note.textContent='Connection lost. Press Cancel and try again.';list.replaceChildren();ask.replaceChildren()};
-  lws.onmessage=e=>{const m=JSON.parse(e.data);
-    if(m.t==='players'){note.textContent=(m.list.length?'Select a player to start the match':'No one else has selected '+name+' yet. Waiting…')+' (region: '+REGIONS[matchRegion]+')';
-      list.replaceChildren(...m.list.map(p=>el('button',p.name,()=>{tx({t:'invite',id:p.id});connecting('Waiting for '+p.name+' to accept…',()=>{tx({t:'cancel',id:p.id});unjoin()})})))}
-    else if(m.t==='invite'){const row=el('div','');row.className='btns';
-      row.append(go2('Accept',()=>tx({t:'accept',id:m.id})),el('button','Decline',()=>{tx({t:'decline',id:m.id});ask.replaceChildren()}));
+  wait.replaceChildren(el('h2','Public waiting room'),mapTag(pick),note,ask,list,others,el('button','Cancel',close));show(wait,true);
+  let want='';   // the player I am waiting for
+  const tx=m=>{if(lws&&lws.readyState===1)lws.send(JSON.stringify(m))};
+  const clearAsk=()=>{ask.replaceChildren();delete ask.dataset.from};
+  const dial=()=>{const sock=lws=new WebSocket(location.origin.replace('http','ws')+'/lobby?map='+pick+'&region='+matchRegion);
+  // a dropped line (app switched, weak network) reconnects by itself
+  sock.onclose=()=>{unjoin();want='';note.textContent='Connection lost. Reconnecting…';list.replaceChildren();others.replaceChildren();clearAsk();setTimeout(()=>{if(lws===sock)dial()},1500)};
+  sock.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.t==='players'){const here=id=>m.list.some(p=>p.id===id);
+      if(want&&!here(want)){want='';unjoin()}
+      if(ask.dataset.from&&!here(ask.dataset.from))clearAsk();
+      note.textContent=(m.list.length?'Select a player to start the match':'No one else has selected '+name+' yet. Waiting…')+' (region: '+REGIONS[matchRegion]+')';
+      // someone is waiting on another map or region: one tap moves me to them
+      others.replaceChildren(...(m.others||[]).filter(p=>LEVELS[p.map]).map(p=>{const moved=p.map!==pick;
+        return el('button',p.name+(moved?' is on Map '+(p.map+1)+': join':' is in another region: join'),()=>{
+          if(moved){if(p.map>saved()&&!window.devOn)return note.textContent=otherMap(p.map);pick=p.map;cards()}
+          if(p.region&&matchRegion&&p.region!==matchRegion){matchRegion='';try{localStorage.setItem('tt-region','')}catch{}$('region').textContent='Region: Auto'}
+          $('pub').onclick()})}));
+      list.replaceChildren(...m.list.map(p=>el('button',p.name,()=>{want=p.id;tx({t:'invite',id:p.id});connecting('Waiting for '+p.name+' to accept…',()=>{want='';tx({t:'cancel',id:p.id});unjoin()})})))}
+    else if(m.t==='invite'){unjoin();const row=el('div','');row.className='btns';
+      row.append(go2('Accept',()=>tx({t:'accept',id:m.id})),el('button','Decline',()=>{tx({t:'decline',id:m.id});clearAsk()}));
       row.firstChild.addEventListener('click',()=>connecting('Joining '+m.name+'…',close));
       ask.replaceChildren(el('p',m.name+' wants to play '+name+' with you'),row);ask.dataset.from=m.id}
-    else if(m.t==='cancelled'){if(ask.dataset.from===m.id){ask.replaceChildren();unjoin()}}
-    else if(m.t==='declined'){unjoin();note.textContent=m.name+' declined. Choose another player.'}
+    else if(m.t==='cancelled'){if(ask.dataset.from===m.id){clearAsk();unjoin()}}
+    else if(m.t==='gone'){unjoin();want='';if(ask.dataset.from===m.id)clearAsk();note.textContent='That player is no longer waiting. Choose another.'}
+    else if(m.t==='declined'){want='';unjoin();note.textContent=m.name+' declined. Choose another player.'}
     else if(m.t==='match'){close();connecting('Opening the game…',leave);me=m.me;room=m.code;dress(me,S.look);dress(1-me,{});connect(m.code,true)}
     else if(m.t==='error'){close();say(m.msg)}}};
+  dial()};
 $('back').addEventListener('click',()=>{close();show(card,false)});
 
 // joining from a chat invite
 window.joinByCode=code=>{connecting('Joining your friend…',()=>{if(ws){ws.onclose=null;ws.close()}room='';unjoin()});connect(code)};
+
+// joined a private room while the host is in another app: wait here until they return
+window.awaitFriend=()=>{connecting('Waiting for your friend to return to the game…',()=>{if(ws){ws.onclose=null;ws.close()}room='';unjoin()});clearTimeout(slow)};
 
 // friend request after a match
 let pal=null,asked=false;

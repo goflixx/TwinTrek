@@ -1,6 +1,6 @@
 // The bag, on every map. 2 slots are free; each extra slot costs 100, 150, 200... coins.
 const Bag=(()=>{
-const FREE=2,sources=[],info=[];
+const FREE=2,sources=[],info=[],uses=[];
 const slots=()=>Math.max(FREE,S.slots||FREE);
 const price=()=>100+50*(slots()-FREE);
 const items=()=>sources.flatMap(f=>f());
@@ -11,7 +11,7 @@ ui.innerHTML='<button aria-label="Bag" style="'+plain+'width:56px;height:56px;pa
 document.body.append(ui);const[btn,list]=ui.children;
 const box=item=>{
   const at=item?item.indexOf(' '):-1;
-  return '<div style="width:62px;height:62px;box-sizing:border-box;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px '+(item?'solid #ffffffaa':'dashed #ffffff55')+'">'+
+  return '<div '+(item?'data-item="'+item+'" ':'')+'style="width:62px;height:62px;box-sizing:border-box;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px '+(item?'solid #ffffffaa':'dashed #ffffff55')+'">'+
     (item?'<span style="font-size:28px;line-height:1.2">'+item.slice(0,at)+'</span><span style="font-size:11px">'+item.slice(at+1)+'</span>':'')+'</div>';
 };
 function show(note){
@@ -29,7 +29,8 @@ function buy(){
 btn.onclick=()=>{list.hidden=!list.hidden;show()};
 // a tap anywhere outside the bag closes it, including the game buttons
 addEventListener('pointerdown',e=>{if(!ui.contains(e.target))list.hidden=true},true);
-list.onclick=e=>{if(e.target.closest('[data-buy]'))buy()};
+list.onclick=e=>{if(e.target.closest('[data-buy]'))return buy();
+  const it=e.target.closest('[data-item]');if(it&&uses.some(f=>f(it.dataset.item)))list.hidden=true};
 setInterval(()=>{ui.hidden=!playing;if(ui.hidden)list.hidden=true},300);
-return{add:f=>sources.push(f),note:f=>info.push(f),full:()=>items().length>=slots(),show:()=>{if(!list.hidden)show()}};
+return{add:f=>sources.push(f),use:f=>uses.push(f),note:f=>info.push(f),full:()=>items().length>=slots(),show:()=>{if(!list.hidden)show()}};
 })();

@@ -1,6 +1,6 @@
 """TwinTrek rooms: two fixed seats that survive dropped connections."""
 import asyncio, os, secrets, time
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from . import accounts as auth
 
 router, rooms = APIRouter(), {}
@@ -96,8 +96,9 @@ async def adv(ws: WebSocket):
                 return await send(ws, {"t": "error", "msg": "That room is on another map.", "map": r["map"]})
         old = rooms[code]["seats"][me] if code in rooms and me in (0, 1) else None
         # a returning player takes their seat back from their own dead connection
-        # closed: the host cancelled (room removed), or left before anyone joined
-        if code not in rooms or (me == 1 and not back and not rooms[code]["seats"][0]):
+        # closed: the host cancelled (room removed). A host who only switched apps to send the code
+        # is still expected back, so their friend can join and wait
+        if code not in rooms:
             return await send(ws, {"t": "error", "msg": "This room is closed. You can't join.", "closed": True})
         if me not in (0, 1) or (old and not (back and rooms[code]["who"][me] == sid)):
             return await send(ws, {"t": "error", "msg": "This room is full."})
@@ -109,7 +110,8 @@ async def adv(ws: WebSocket):
                 await asyncio.wait_for(old.close(), 2)
             except Exception:
                 pass
-        post(ws, {"t": "joined", "code": code, "me": me, "region": REGION, "ice": ICE})
+        post(ws, {"t": "joined", "code": code, "me": me, "region": REGION, "ice": ICE,
+                  "away": not room["seats"][1 - me]})
         if all(room["seats"]):
             kind = "back" if room["started"] else "start"
             room["started"] = True
@@ -144,6 +146,25 @@ async def adv(ws: WebSocket):
             i = room["seats"].index(ws)
             room["seats"][i], room["idle"] = None, time.time()
             post(room["seats"][1 - i], {"t": "away"})
+
+
+reports = []   # times of recent phone reports, so nobody can flood the log
+
+
+@router.post("/api/report", status_code=204)
+async def report(request: Request):
+    """Errors and opened maps from phones, printed where the Koyeb log shows them."""
+    now = time.time()
+    reports[:] = [t for t in reports if now - t < 60]
+    if len(reports) < 60:
+        reports.append(now)
+        text = b""
+        async for chunk in request.stream():
+            text += chunk
+            if len(text) > 500:
+                break
+        clean = lambda s: "".join(c if c.isprintable() else " " for c in s)
+        print(f"phone: {clean(text[:500].decode(errors='replace'))} | {clean(request.headers.get('user-agent', ''))[:160]}", flush=True)
 
 
 talk = {}   # (room, seat) -> voice still waiting to be sent to that phone
@@ -205,8 +226,12 @@ def together(a, b):
 
 async def roster():
     for k, p in list(waiting.items()):
-        await send(p["ws"], {"t": "players", "region": REGION, "list": [{"id": i, "name": q["name"]}
-                   for i, q in list(waiting.items()) if i != k and together(p, q)]})
+        others = [(i, q) for i, q in list(waiting.items()) if i != k]
+        await send(p["ws"], {"t": "players", "region": REGION,
+                             "list": [{"id": i, "name": q["name"]} for i, q in others if together(p, q)],
+                             # waiting players who cannot be paired yet, so the phone can say why
+                             "others": [{"name": q["name"], "map": q["map"], "region": q["region"]}
+                                        for i, q in list(waiting.items()) if i != k and not together(p, q)][:4]})
 
 
 @router.websocket("/lobby")
@@ -218,13 +243,20 @@ async def lobby(ws: WebSocket):
         return await send(ws, {"t": "error", "msg": "Sign in to play online."})
     me = waiting[key] = {"ws": ws, "name": name, "asked": set(), "map": mapno(ws.query_params.get("map")),
                          "region": ws.query_params.get("region", "")[:3]}
+    print(f"lobby: joined, map {me['map'] + 1}, region {me['region'] if me['region'].isalpha() else 'auto'}, "
+          f"{len(waiting)} waiting", flush=True)
     try:
         await roster()
         while True:
             m = await ws.receive_json()
-            t, other = m.get("t"), waiting.get(str(m.get("id")))
+            t, oid = m.get("t"), str(m.get("id"))
+            other = waiting.get(oid)
             if not other or other is me or not together(me, other):
+                if t in ("invite", "accept"):   # they left: never leave this phone on "Connecting…"
+                    await send(ws, {"t": "gone", "id": oid})
                 continue
+            if t == "invite" and key in other["asked"]:
+                t = "accept"   # both picked each other
             if t == "cancel":
                 me["asked"].discard(str(m["id"]))
                 await send(other["ws"], {"t": "cancelled", "id": key})
@@ -243,6 +275,8 @@ async def lobby(ws: WebSocket):
                 await send(other["ws"], {"t": "match", "code": code, "me": 0})   # both chose the same map
                 await send(ws, {"t": "match", "code": code, "me": 1})
                 await roster()
+            elif t == "accept":   # they cancelled just before
+                await send(ws, {"t": "gone", "id": oid})
     except (WebSocketDisconnect, RuntimeError, ValueError, AttributeError):
         pass
     finally:

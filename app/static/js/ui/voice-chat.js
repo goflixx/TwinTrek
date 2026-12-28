@@ -93,8 +93,11 @@ async function capture(stream) {
 }
 function line(open) {
   if (!open) { if (vsock) vsock.close(); vsock = null; heard = direct = -1e9; return; }
-  if (vsock && vsock.readyState < 2) return;
+  const key = room + '/' + me;   // a new room needs a new line, or voice stays in the old one
+  if (vsock && vsock.readyState < 2 && vsock.key === key) return;
+  if (vsock) vsock.close();
   vsock = new Base(location.origin.replace('http', 'ws') + '/voice?code=' + room + '&me=' + me);
+  vsock.key = key;
   vsock.binaryType = 'arraybuffer';
   vsock.onmessage = e => { if (e.data === 'ok') heard = performance.now(); else if (typeof e.data !== 'string') playRelay(e.data); };
 }

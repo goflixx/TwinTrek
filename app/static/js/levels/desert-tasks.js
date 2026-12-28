@@ -183,7 +183,7 @@ const S2=()=>window.TwinTrekSound();
 function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
   for(const a of A.animals){if((a.type!=='snake'&&a.type!=='scorpion')||a.x0>58)continue;
     if(a.hx===undefined)Object.assign(a,{hx:a.x0,hz:a.z,px:a.x0,pz:a.z,face:1,mode:'wait',clock:0,held:true});
-    const prey=(gone?[P]:[P,F]).filter(p=>p.y<2.5&&Math.abs(p.x-a.px)<3.5&&Math.abs(p.x-a.hx)<5).sort((p,q)=>Math.abs(p.x-a.px)-Math.abs(q.x-a.px))[0];
+    const prey=(gone?[P]:[P,F]).filter(p=>p.y<2.5&&Math.abs(p.x-a.px)<5.5&&Math.abs(p.x-a.hx)<6.5).sort((p,q)=>Math.abs(p.x-a.px)-Math.abs(q.x-a.px))[0];
     if(a.deaths!==deaths&&a.mode!=='strike'){Object.assign(a,{deaths,px:a.hx,pz:a.hz,mode:'wait',clock:0,rear:0})}   // after a fall they go home
     a.clock+=dt;a.rear=a.rear||0;a.lunge=0;
     const snake=a.type==='snake',heard=S2()&&Math.abs(a.px-camX)<9,hide=snake&&a.mode==='wait'&&!prey&&(t*.06+a.phase*.17)%1>.68;
@@ -193,15 +193,15 @@ function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
     a.yaw=a.yaw||0;a.bend=a.bend||0;
     if(a.mode==='wait'&&!prey){const tx=a.hx+2.5+Math.sin(t*.31+a.phase)*2.6+Math.sin(t*.83)*.6,wz=a.hz+Math.sin(t*.57+a.phase*2)*.8+Math.sin(t*1.13)*.25,dx=tx-a.px,dz=wz-a.pz,far=Math.hypot(dx,dz);
       tz=a.pz;if(far>.15&&Math.sin(t*.23+a.phase)<.8){turn(Math.atan2(-dz,dx));const v=Math.min(far,.6*dt);a.px+=Math.cos(a.yaw)*v;a.pz-=Math.sin(a.yaw)*v;tz=a.pz}else turn(a.yaw);a.face=Math.cos(a.yaw)<0?-1:1}
-    else if(a.mode==='wait'){const d=prey.x-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),.6*dt)}
-      {tz=.15;if(Math.abs(d)<1.1&&Math.abs(a.pz-tz)<.4&&a.dive<.1){a.mode='ready';a.clock=0;if(snake&&heard){grit(.55,.12,'highpass',4200);grit(.5,.07,'bandpass',6500,3,.3)}}}}
-    else if(a.mode==='ready'){tz=.15;rear=1;a.lunge=-.3*Math.max(0,Math.min(1,(a.clock-.65)/.25));if(a.clock>.9){a.mode='strike';a.clock=0;a.hit=false;if(snake&&heard){grit(.14,.3,'bandpass',2400,1,0,600);grit(.05,.22,'highpass',3000,1,.12);tone(160,.14,'sine',.22,60,.12)}}}
-    else if(a.mode==='strike'){tz=.15;rear=.6;const k=Math.min(1,a.clock/.5);a.lunge=k<.45?Math.sin(k/.45*1.5708):Math.max(0,1-(k-.45)/.55);
-      if(!a.hit&&a.clock>.25){a.hit=true;const gy=a.root.position.y;
-        if((solo?[P,F]:[P]).some(p=>{const d=(p.x-a.px)*a.face;return d>-.2&&d<1.1&&p.y<gy+.5})){die();return}}   // out, like every other danger
-      if(a.clock>.5){a.mode='rest';a.clock=0}}
-    else{tz=.15;if(a.clock>2.5){a.mode='wait';a.clock=0}}
-    a.pz+=Math.sign(tz-a.pz)*Math.min(Math.abs(tz-a.pz),1.1*dt);a.rear+=(rear-a.rear)*Math.min(1,dt*5);
+    else if(a.mode==='wait'){const d=prey.x-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),2.8*dt)}
+      {tz=.15;if(Math.abs(d)<1.5&&Math.abs(a.pz-tz)<.5&&a.dive<.1){a.mode='ready';a.clock=0;if(snake&&heard){grit(.55,.12,'highpass',4200);grit(.5,.07,'bandpass',6500,3,.3)}}}}
+    else if(a.mode==='ready'){tz=.15;rear=1;a.lunge=-.3*Math.max(0,Math.min(1,(a.clock-.15)/.15));if(a.clock>.32){a.mode='strike';a.clock=0;a.hit=false;if(snake&&heard){grit(.14,.3,'bandpass',2400,1,0,600);grit(.05,.22,'highpass',3000,1,.12);tone(160,.14,'sine',.22,60,.12)}}}
+    else if(a.mode==='strike'){tz=.15;rear=.6;const k=Math.min(1,a.clock/.28);a.lunge=k<.45?Math.sin(k/.45*1.5708):Math.max(0,1-(k-.45)/.55);
+      if(!a.hit&&a.clock>.11){a.hit=true;const gy=a.root.position.y;
+        if((solo?[P,F]:[P]).some(p=>{const d=(p.x-a.px)*a.face;return d>-.2&&d<1.6&&p.y<gy+.5})){die();return}}   // out, like every other danger
+      if(a.clock>.28){a.mode='rest';a.clock=0}}
+    else{tz=.15;if(a.clock>1){a.mode='wait';a.clock=0}}
+    a.pz+=Math.sign(tz-a.pz)*Math.min(Math.abs(tz-a.pz),3.2*dt);a.rear+=(rear-a.rear)*Math.min(1,dt*5);
     a.pose(a,t);a.root.position.set(a.px,A.groundAt(a.px,a.pz),a.pz);if(a.mode!=='wait'||prey)turn(a.face>0?0:Math.PI);a.root.rotation.y=a.yaw;
     if(a.type==='scorpion')a.root.rotation.z=a.face*0+a.rear*.35-a.lunge*.6}}
 
@@ -231,7 +231,7 @@ const oldStep=step;step=function(dt,t){if(!mine()||!R)return oldStep(dt,t);
   const n=performance.now();
   if(playing&&host()){run(dt);press=[0,0];if(n-sent>80){sent=n;send({t:'st',dt:S,level})}}
   else if(playing&&n-keyAt>100){keyAt=n;send({t:'dtkey',r:keys.r,level})}
-  const px=P.x,py=P.y;oldStep(dt,t);if(playing){solid(px,py,dt);if(freeze<=0)hunt(dt,t)}draw(R,dt,t)};
+  const px=P.x,py=P.y;oldStep(dt,t);if(playing){solid(px,py,dt);if(freeze<=0&&!window.TwinTrekCalm)hunt(dt,t)}draw(R,dt,t)};
 const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
   if(!mine()||m.level!==level)return;
   if(m.t==='dtuse'&&host())press[1]=1;if(m.t==='dtkey'&&host())want=m.r;if(m.t==='st'&&m.dt&&!host())S=m.dt;
@@ -240,7 +240,7 @@ const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventList
 // ---------- inside: deep shadow and firelight, with a lower, closer camera ----------
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&R){const out=Math.max(0,Math.min(1,(camX-110)/6,(154-camX)/6),(camX-219)/7),k=(1-fade)*(1-out);   // bright on the desert run
-    sun.intensity*=1-.85*k;hemi.intensity*=1-.6*k;
+    sun.intensity*=1-.92*k;hemi.intensity*=1-.68*k;
     if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
     // look down a little while both shoulder the stone, so both are seen side by side
     const face=S.bx-1.15,near=[P,F].map(p=>!S.done&&p.y<.2&&p.x>face-.9&&p.x<face+.5);
@@ -258,6 +258,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     // the torch sits in the holder's right hand
     if(S.holder>=0){const hand=kids[S.holder].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(R.torch.position);R.torch.position.y+=.2;
       R.torch.rotation.z=-byKid()[S.holder].face*.15;R.glow.position.set(R.torch.position.x,R.torch.position.y+.55,R.torch.position.z+.35)}}
+  if(s===scene)window.TwinTrekClose?.(c);
   render(s,c)};
 })();
 
@@ -268,10 +269,17 @@ const art2=(...a)=>window.TwinTrekStone.art2(...a),L=LEVELS[3],[A,Z]=window.Twin
 const mine=()=>level===3;
 // ---------- course ----------
 const stone=(a,b,o)=>Object.assign({a,b,top:0,t:'s'},o),fall=(a,b)=>({a,b,top:0,t:'c'});
-const span=[stone(157.8,161),stone(163,166),fall(168,169.6),stone(171.2,175),   // 1: broken bridge
-  stone(185,189),                                                               // 2: far side of the ropes
-  stone(190.6,192.4,{amp:.9,ph:0}),fall(194.6,196),stone(197.8,199.4,{vy:.8,ph:1}),stone(201.2,202),stone(203.8,205.6),                                              // 3
-  ...[[206.9,208.9,.6],[210.2,212.2,1.2],[213.5,215.5,1.8],[216.9,218.9,.9]].map(([a,b,top],i)=>stone(a,b,{top,vy:.2,ph:i*2,float:true}))];       // 4: floating stones
+// small pads with jumps that need care; wider ones only where a checkpoint is
+const sm=(a,o)=>stone(a,a+.8,Object.assign({small:true},o));
+const span=[stone(157.8,159.2,{small:true}),sm(160.9),Object.assign(fall(163.4,164.2),{small:true}),sm(165.9,{vy:.25,ph:2}),sm(168.4),stone(170.9,175),
+  stone(185,187.5),                                                             // far side of the ropes
+  stone(188.8,194.6,{beam:true}),                                               // balance beam, tips with your weight
+  Object.assign(fall(196,196.8),{small:true}),sm(198.5,{vy:.5,ph:1}),sm(200.9,{amp:.3,ph:2}),stone(203.4,205.6),
+  ...[[207.1,.5],[209.6,1],[212.1,1.5],[214.6,1],[217.5,.5]].map(([a,top],i)=>sm(a,{top,vy:.2,ph:i*2}))];
+let small=[];
+// jwalamukhi: lava vents in the gaps. They glow first, then erupt
+const VENTS=[[160.05,0],[170.05,1.4],[202.55,.7],[216.45,2.1]];
+let vents=[],lava=null,fxLava=()=>{},beam=null,pits=[];
 // flat temple floor from Task 1 to the gate: a long run, then the broken bridge
 const flat=(a,b)=>({a,b,top:0,t:'g'}),END=276;
 L.p.splice(0,L.p.length,...L.p.filter(q=>q.a<112).map(q=>Object.assign(q,{b:Math.min(q.b,112)})),flat(112,A),...span,flat(Z,END),
@@ -284,13 +292,18 @@ L.hz=L.hz.filter(h=>h.x<112).concat([trap('spikes',120,{w:1.1}),trap('fire',130,
   trap('log',139,{ph:0}),trap('spikes',144.5,{w:1.3})]);
 L.door=DOOR;L.noDoor=true;L.reach=-1;   // the map ends over the last wall, not at a door
 
-let fx=[],swing=null,fly=0,skip=-1,ropes=[],lamps=[],flames=[],who=0;
-const let_go=()=>{const s=swing;swing=null;skip=s.i;fly=s.w*LEN*Math.cos(s.a)*1.1;if(s.w>0)fly=Math.max(4.3,fly);P.vy=Math.max(5.6,s.w*LEN*Math.sin(s.a)+4.5);P.buf=P.coy=0;sfx('box')};
+let fx=[],swing=null,from=-1,fly=0,skip=-1,ropes=[],lamps=[],flames=[],who=0;
+// the rope moves only as hard as you work it: the release speed is the speed of your swing
+const let_go=()=>{const s=swing,v=s.w*LEN;swing=null;skip=from=s.i;fly=Math.max(-4,Math.min(4.2,v*Math.cos(s.a)));
+  P.vy=Math.max(2.5,Math.min(6,v*Math.sin(s.a)+4));P.buf=P.coy=0;sfx('box')};
+const hold=i=>{const r=ropes[i];swing={i,a:r.a,w:(P.vx||fly||0)/LEN*.35};fly=0;from=-1;sfx('box')};   // a slow start on every rope
 function grab(){for(let i=0;i<ROPE.length;i++){const r=ropes[i];if(i===skip&&!P.on)continue;
-  if(Math.hypot(P.x-r.x,P.y+HAND-r.y)<1.35){swing={i,a:r.a,w:(P.vx||fly||0)/LEN};fly=0;sfx('box');return}}}
+  // flying off one rope, the next is always within reach, so nobody sails straight past it to the floor
+  if(from>=0&&i===from+1&&fly>0&&P.x>r.x-.8&&P.y>-.8&&P.y<3.6)return hold(i);
+  if(Math.hypot(P.x-r.x,P.y+HAND-r.y)<1.35)return hold(i)}}
 
 function make(){
-  const g=new THREE.Group();world.add(g);ropes=[];flames=[];fx=[];
+  const g=new THREE.Group();world.add(g);ropes=[];small=[];flames=[];fx=[];
   const{masonry,fire,sign}=window.TwinTrekStone,MATS2={},rnd=i=>{const v=Math.sin(i*91.7)*43758.5;return v-Math.floor(v)};
   // one material per colour and tiling, with the stone joints raised by the bump map
   const M=(c,rx=1,ry=1)=>MATS2[c+rx+ry]||(MATS2[c+rx+ry]=(()=>{const t=masonry.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
@@ -302,7 +315,7 @@ function make(){
   const plane=(w,h,x,y,z,stops,blend)=>{const t=art2(4,128,q=>{const l=q.createLinearGradient(0,0,0,128);stops.forEach(s=>l.addColorStop(...s));q.fillStyle=l;q.fillRect(0,0,4,128)}).t;
     const o=add(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false,blending:blend||THREE.NormalBlending}),x,y,z);o.castShadow=false;return o};
   // far wall with shade falling from the ceiling and rising from the pit
-  B(74,40,.5,'#8a6c4c',187.6,-6,-7.3,g,5.1);
+  B(74,40,.5,'#4e4038',187.6,-6,-7.3,g,5.1);
   plane(74,9,187.6,8,-7,[[0,'rgba(0,0,0,.95)'],[1,'rgba(0,0,0,0)']]);plane(74,16,187.6,-9,-7,[[0,'rgba(0,0,0,0)'],[.7,'rgba(0,0,0,.95)']]);
   // painted frieze of the four signs
   const frieze=art2(512,64,q=>{q.fillStyle='#7a5a34';q.fillRect(0,0,512,64);q.fillStyle='#caa56a';q.fillRect(0,7,512,50);q.strokeStyle='#34200e';for(let i=0;i<8;i++){sign(q,i%4,32+i*64,32,17)}});
@@ -328,10 +341,17 @@ function make(){
   for(let i=0;i<34;i++)rock(.45+rnd(i+500)*.55,i%2?'#7c5b3a':'#96734c',151+rnd(i+501)*1.6-.8,i*.42,-6.6+rnd(i+502),g,.9);
   // the broken spans: separate paving stones on a jagged mass of rock
   for(const q of plats){if(q.a<A||q.a>=Z||q.t==='l')continue;const w=q.b-q.a,x=(q.a+q.b)/2,old=q.t==='c',move=q.amp||q.vy,y=q.base,m=q.m;g.add(m);
+    if(q.small){m.clear();const b=new THREE.Group();b.position.set(x,y,0);m.add(b);small.push({q,b,c:x,k:0,age:0,had:[false,false]});
+      B(w,.22,1.25,old?'#6e5848':'#948578',0,-.11,0,b,1.6);B(w-.1,.14,1.05,old?'#32261c':'#51453c',0,-.29,0,b);
+      for(const d of[-1,1])B(.07,.25,1.29,'#c8952f',d*(w/2-.035),-.12,0,b);
+      rock(.3,'#51453c',0,-.58,0,b,1.4);continue}
+    if(q.beam){m.clear();const b=new THREE.Group();b.position.set(x,0,0);m.add(b);beam={q,b,c:x,th:0};
+      B(w,.3,.9,'#807266',0,-.16,0,b,1.6);for(let i=-2;i<3;i++)B(.12,.34,.94,'#c8952f',i*1.2,-.16,0,b);
+      rock(.55,'#51453c',x,-.95,0,m,1.3);B(.5,4,.5,'#3e332c',x,-3.2,0,m);continue}
     const n=Math.max(2,Math.round(w/.9));
     if(q.float)rock(w*.42,'#7c5f40',x,y-.62,0,m,.75);
-    for(let i=0;i<n;i++)for(let j=0;j<3;j++){const k=q.a*13+i*7+j;B(w/n-.05,.24,.72,old?(k%2?'#9a7650':'#8a6844'):(k|0)%2?'#d8bc8e':'#c6a87a',q.a+w/n*(i+.5),y-.12-rnd(k)*.025,(j-1)*.75,m,1.6)}
-    B(w-.04,.2,2.3,old?'#4a3522':'#8a6c4a',x,y-.34,0,m);
+    for(let i=0;i<n;i++)for(let j=0;j<3;j++){const k=q.a*13+i*7+j;B(w/n-.05,.24,.72,old?(k%2?'#6e5848':'#5e4a3c'):(k|0)%2?'#948578':'#807266',q.a+w/n*(i+.5),y-.12-rnd(k)*.025,(j-1)*.75,m,1.6)}
+    B(w-.04,.2,2.3,old?'#32261c':'#51453c',x,y-.34,0,m);
     if(q.float){}else if(move){for(const d of[-1,1]){B(.12,.34,2.36,'#c8952f',x+d*(w/2-.06),y-.24,0,m);
         for(const z of[-1,1])for(let k=0;k<26;k++){const l=add(new THREE.TorusGeometry(.085,.022,5,8),M('#8a6a38'),x+d*(w/2-.1),y+.1+k*.22,z*1.08,m);l.rotation.y=k%2*1.5708;l.scale.y=1.45;l.castShadow=false}}}
     else if(!q.float)for(let i=0,c=old?3:7;i<c;i++){const k=rnd(q.a*5+i);rock((old?.22:.42)+k*.25,i%2?'#80633f':'#6c5236',q.a+.35+rnd(i+q.b)*(w-.7),y-.65-(old?0:i*.33),(rnd(i*3+q.a)-.5)*(old?1.6:1.1),m,1.5)}}
@@ -347,6 +367,39 @@ function make(){
     for(const s of[0,1]){const pts=[];for(let i=0;i<=120;i++){const a=i*.55+s*3.1416;pts.push(new THREE.Vector3(Math.cos(a)*.04,-LEN*i/120,Math.sin(a)*.04))}
       add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),160,.045,6),M(s?'#d8b878':'#b8945a'),0,0,0,r)}
     add(new THREE.SphereGeometry(.18,12,10),M('#8a5a30'),0,-LEN,0,r);ropes.push({g:r,ax:x,a:0,x,y:AY-LEN})}
+  // inside the pyramid: stepped stone vault overhead, narrowing like the real passages
+  for(let x=158.5;x<=221;x+=9)for(let k=0;k<4;k++)for(const d of[-1,1])B(1.5,.55,1.6,k%2?'#4a3d35':'#5a4b41',x+d*(4-k*1.15),6.2+k*.55,-5.4,g,1.5);
+  B(66,3,1.8,'#2e2621',190,9.8,-5.4,g,3);
+  // jwalamukhi: molten rock that flows under a cracking black crust
+  const NOISE='float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){return n(p)*.57+n(p*2.1)*.29+n(p*4.3)*.14;}';
+  const HEAT='vec3 heat(float k){vec3 c=mix(vec3(.07,.02,.01),vec3(.55,.05,0.),smoothstep(0.,.35,k));c=mix(c,vec3(1.,.34,0.),smoothstep(.35,.68,k));return mix(c,vec3(1.,.86,.35),smoothstep(.68,1.,k));}';
+  lava={value:0};
+  const molten=(vert,frag)=>new THREE.ShaderMaterial({uniforms:{t:lava},vertexShader:'uniform float t;varying vec3 w;varying vec2 u;'+NOISE+vert,fragmentShader:'uniform float t;varying vec3 w;varying vec2 u;'+NOISE+HEAT+frag});
+  const pool=add(new THREE.PlaneGeometry(Z-A+2,13,150,30).rotateX(-Math.PI/2),molten(
+    'void main(){vec3 p=position;vec4 q=modelMatrix*vec4(p,1.);p.y+=(fb(q.xz*.6+vec2(t*.25,0.))-.5)*.55;w=(modelMatrix*vec4(p,1.)).xyz;u=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+    'void main(){vec2 p=vec2(w.x*.85,w.z*.4);vec2 d=vec2(fb(p+t*.07),fb(p+5.2-t*.05))*1.6;float c=fb(p*1.3+d-vec2(t*.12,0.));float seam=1.-smoothstep(0.,.07,abs(c-.5));float hot=smoothstep(.56,.8,fb(p*.55+d*.5+t*.04));float k=max(seam*(.72+.2*sin(t*2.+w.x)),hot*(.6+.4*fb(p*4.-t*.5)));k=max(k,fb(p*5.)*.16);gl_FragColor=vec4(heat(k),1.);}'),(A+Z)/2,-4.35,-1);
+  pool.castShadow=pool.receiveShadow=false;
+  plane(Z-A,3,(A+Z)/2,-2.9,-4,[[0,'rgba(255,90,0,0)'],[1,'rgba(255,90,0,.42)']],THREE.AdditiveBlending);
+  // the cones: broken black rock with glowing streams running down from the mouth
+  const rockFlow=molten(
+    'void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+    'void main(){float a=u.x*18.;float s=fb(vec2(a+fb(vec2(a,u.y*5.))*1.5,u.y*1.2+t*.22));float river=smoothstep(.57,.72,s)*(.45+.55*u.y);float grain=fb(w.xy*7.+w.z*3.);vec3 c=vec3(.11,.075,.06)*(.45+grain*1.3);c=mix(c,heat(.45+river*.5),smoothstep(.04,.4,river));c+=heat(.6)*smoothstep(.85,1.,u.y)*.7;gl_FragColor=vec4(c,1.);}');
+  const dot=(r,g2,b)=>{const c=art2(32,32,q=>{const k=q.createRadialGradient(16,16,0,16,16,16);k.addColorStop(0,`rgba(${r},${g2},${b},1)`);k.addColorStop(1,`rgba(${r},${g2},${b},0)`);q.fillStyle=k;q.fillRect(0,0,32,32)});return c.t};
+  const cloud=(n,size,tex,add2)=>{const a=new Float32Array(n*3),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(a,3));
+    const m=new THREE.Points(geo,new THREE.PointsMaterial({map:tex,size,transparent:true,depthWrite:false,blending:add2?THREE.AdditiveBlending:THREE.NormalBlending}));m.frustumCulled=false;g.add(m);return{m,a,n,geo}};
+  const spark=dot(255,190,70),ash=dot(45,35,32);
+  vents=VENTS.map(([x,ph])=>{const geo=new THREE.CylinderGeometry(.4,1.5,2.1,28,9,true),q=geo.attributes.position;
+    for(let i=0;i<q.count;i++){const X=q.getX(i),Y=q.getY(i),Z2=q.getZ(i),a=Math.round(Math.atan2(Z2,X)*40),k=Y>1?1:.78+rnd(a*7+Math.round(Y*30)+x)*.44;q.setXYZ(i,X*k,Y+(Y>1?(rnd(a+x)-.5)*.24:0),Z2*k)}
+    geo.computeVertexNormals();const cone=add(geo,rockFlow,x,-3.4,0);cone.castShadow=false;
+    for(let i=0;i<10;i++){const a=i*.628;rock(.1+rnd(i+x)*.08,'#2c201a',x+Math.cos(a)*.43,-2.36,Math.sin(a)*.43)}
+    for(let i=0;i<9;i++){const a=i*.698+x;rock(.2+rnd(i*3+x)*.25,'#33241c',x+Math.cos(a)*1.5,-4.25,Math.sin(a)*1.4)}
+    const mouth=add(new THREE.CircleGeometry(.4,20),molten('void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}','void main(){gl_FragColor=vec4(heat(.55+.45*fb(u*5.+vec2(t,-t*1.3))),1.);}'),x,-2.4,0);
+    mouth.rotation.x=-1.5708;mouth.castShadow=false;
+    const jet=fire(g,x,-2.4,0,5);jet.visible=false;
+    return{x,ph,mouth,jet,sparks:cloud(LOW?14:30,.2,spark,true),bombs:cloud(LOW?8:16,.34,spark,true),smoke:cloud(LOW?7:14,.95,ash,false)}});
+  // bubbles that swell and burst on the lake
+  const bubbles=Array.from({length:LOW?8:18},(_,i)=>add(new THREE.SphereGeometry(.3,12,8,0,6.29,0,1.571),new THREE.MeshBasicMaterial({color:'#ffa21a',transparent:true}),A+1+rnd(i+40)*(Z-A-2),-4.3,-3.5+rnd(i+41)*5));
+  fxLava=t=>{bubbles.forEach((b,i)=>{const k=(t*(.35+rnd(i+42)*.4)+rnd(i+43))%1;b.scale.setScalar(.2+k*k*1.3);b.material.opacity=k>.9?(1-k)*10:1})};
   // the way out: no door. The temple wall has collapsed into a rock passage that opens toward the players
   const E=Z+5;
   // the broken wall stands across the path, turned so its mouth faces the players walking up to it
@@ -407,6 +460,14 @@ function make(){
   for(const[x,z,h]of[[E+13,-6,4.2],[E+15,-8.5,3.3],[E+21,-7,4.8],[E+27,-4.5,3.8]]){lathe([[.24,0],[.17,h*.5],[.13,h]],'#8a623a',x,0,z);
     for(let i=0;i<8;i++){const a=i*.785,l=add(new THREE.SphereGeometry(1,10,6),flatM(i%2?'#4f7f28':'#6a9a34'),x+Math.cos(a)*.9,h-.15,z+Math.sin(a)*.9);l.scale.set(1.15,.06,.26);l.rotation.set(0,-a,-.38)}}
   lamps=(LOW?[0,1]:[0,1,2]).map(()=>{const l=new THREE.PointLight('#ff9a3a',0,15,2);g.add(l);return l});
+  // real fire pits for the flame traps: rough stones, charred logs, glowing coals
+  pits=hazards.filter(h=>h.t==='fire').map(h=>{h.flame.clear();const jet=fire(h.flame,0,.1,0,2.6);
+    h.smoke.forEach(o=>o.material.opacity=0);h.smoke.forEach(o=>o.scale.setScalar(.001));
+    for(let i=0;i<11;i++){const a=i*.571;rock(.2+rnd(i+h.x)*.09,i%2?'#5a5048':'#3e3833',h.x+Math.cos(a)*.72,.16,Math.sin(a)*.72)}
+    for(let i=0;i<4;i++){const l=add(new THREE.CylinderGeometry(.09,.11,1.1,7),M('#2e1a10'),h.x,.3+i*.03,0);l.rotation.set(0,i*.79,1.45)}
+    const coal=new THREE.MeshBasicMaterial({color:'#ff5a10'});
+    for(let i=0;i<14;i++)add(new THREE.DodecahedronGeometry(.07+rnd(i+90)*.05),coal,h.x+(rnd(i+h.x)-.5)*.75,.34,(rnd(i*3+h.x)-.5)*.75);
+    return{h,jet,coal}});
   coins=coins.filter(c=>c.position.x<112||c.position.x>DOOR||(world.remove(c),false));
   TwinTrekCharacter.weld(g)}   // few draw calls, for phones
 
@@ -446,7 +507,32 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   if(who!==me){who=me;swing=null;fly=0}
   if(playing&&freeze<=0){ropeStep(dt,t);if(swing&&P.buf>0)let_go()}
   if(playing&&freeze<=0&&!swing&&!P.on&&P.x>START)grab();
+  // beam: it tips toward the heavier side, so two players can balance each other
+  let slide=0;
+  if(beam){const{q,c}=beam,on=(gone||solo?[P]:[P,F]).concat(solo?[F]:[]).filter(p=>p.x>q.a-.2&&p.x<q.b+.2&&Math.abs(p.y+(p.x-c)*beam.th)<.45);
+    const want=Math.max(-.26,Math.min(.26,on.reduce((n,p)=>n+p.x-c,0)*.09))+Math.sin(t*2.3)*.025;beam.th+=(want-beam.th)*Math.min(1,dt*1.8);beam.b.rotation.z=-beam.th;
+    q.top=-(Math.max(q.a,Math.min(q.b,P.x))-c)*beam.th;q.dy=P.on===q?q.top-P.y:0;if(P.on===q)slide=beam.th*7*dt}
+  // small pads rock when somebody lands: land near the middle, or steer back before you slide off
+  for(const p of small){const{q}=p,c=p.c+q.off;
+    [P,F].forEach((o,i)=>{const on=o.x>q.a+q.off-.25&&o.x<q.b+q.off+.25&&Math.abs(o.y-q.top)<.12;if(on&&!p.had[i]){p.k=1;p.age=0}p.had[i]=on});
+    p.age+=dt;p.k*=Math.exp(-dt*1.5);const a=p.k*.24*Math.sin(p.age*10),dip=-p.k*.13*Math.abs(Math.sin(p.age*10));
+    p.b.rotation.z=-a;p.b.position.y=q.base+dip;
+    if(!q.vy){q.top=q.base+dip-(P.on===q?Math.max(-.6,Math.min(.6,P.x-c))*a:0);q.dy=P.on===q?q.top-P.y:0}
+    if(P.on===q)slide+=((P.x-c)*p.k*2.4+a*p.k*5)*dt}
+  if(playing&&freeze<=0)P.x+=slide;
   const px=P.x;oldStep(dt,t);
+  if(lava){lava.value=t%1000;fxLava(t)}
+  pits.forEach(p=>{p.jet.burn(t);const k=(t+p.h.ph)%3.3;p.coal.color.setHSL(.05,1,p.h.hot?.6:.28+(k>1?(k-1)*.3:0))});
+  for(const v of vents){const k=(t+v.ph)%3.2,hot=k>2;v.jet.visible=hot;if(Math.abs(v.x-camX)<22){
+      // sparks always spit; lava bombs fly only during the eruption; smoke drifts up after it
+      const put2=(c,at)=>{for(let i=0;i<c.n;i++)c.a.set(at(i,(t*c.rate+i*.618)%1),i*3);c.geo.attributes.position.needsUpdate=true};
+      v.sparks.rate=1.1;v.bombs.rate=1.25;v.smoke.rate=.3;const R2=i=>{const q=Math.sin(i*78.2+v.x)*43758.5;return q-Math.floor(q)};
+      put2(v.sparks,(i,p)=>[v.x+(R2(i)-.5)*p*1.6,-2.35+p*(1+R2(i+5)*(hot?3:1.1))-p*p*.8,(R2(i+9)-.5)*p]);
+      v.bombs.m.visible=hot;put2(v.bombs,(i,p)=>[v.x+(R2(i+20)-.5)*p*3.4,-2.4+p*(7+R2(i+30)*3)-p*p*9,(R2(i+40)-.5)*p*2]);
+      put2(v.smoke,(i,p)=>[v.x+Math.sin(t+i)*.3*p+(R2(i+50)-.5)*p,-2+p*5.5,-.8-R2(i)*.5]);v.smoke.m.material.opacity=hot?.6:.3}
+    v.mouth.scale.setScalar(k>1.3?1+Math.sin(t*30)*.12:.6);
+    if(hot){v.jet.scale.set(.34,1.15*Math.min(1,(k-2)*5,(3.2-k)*5),1);v.jet.burn(t)}
+    if(playing&&freeze<=0&&k>2.15&&k<3.05&&(solo?[P,F]:[P]).some(p=>Math.abs(p.x-v.x)<.4&&p.y<1.7)){die();return}}
   for(const h of hazards)if(h.t==='rocks'){h.shadow.visible=false;h.ball.visible=h.ball.visible&&h.by<h.y+8.95}   // no warning
   if(camX>DOOR-24)fx.forEach(f=>f(t));
   [P,F].forEach((p,i)=>{const b=blobs[i],q=plats.find(q=>p.x>q.a+q.off&&p.x<q.b+q.off&&q.top<=p.y+.2);b.visible=!!q&&p.y-q.top<3;if(b.visible){b.position.set(p.x,q.top+.13,0);b.scale.setScalar(Math.max(.35,1-(p.y-q.top)*.25))}});
@@ -460,17 +546,83 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   if(up>=0){up=Math.min(TOP,up+1.9*dt);Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});
     if(up>=TOP&&(solo||!me&&F.y>TOP-.35&&Math.abs(F.x-WX)<2)){playing=false;finish(level+1)}}
   else if(P.x>WX-.7){P.x=WX-.7;P.vx=0}
-  if(swing){const s=swing,dir=keys.r-keys.l;const pump=dir||(Math.abs(s.a)<.6?Math.sign(s.w||1)*.6:0);s.w+=(-22/LEN*Math.sin(s.a)+pump*2.4*Math.cos(s.a)-s.w*.2)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
+  if(swing){const s=swing,dir=keys.r-keys.l;// press → as it goes forward and ← as it comes back to build the swing
+    s.w+=(-22/LEN*Math.sin(s.a)+dir*1.15*Math.cos(s.a)-s.w*.22)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
     P.x=ropes[s.i].ax+Math.sin(s.a)*LEN;P.y=AY-Math.cos(s.a)*LEN-HAND;P.vx=P.vy=0;P.on=null;P.coy=0}
-  else if(P.on){fly=0;skip=-1}
+  else if(P.on){fly=0;skip=from=-1}
   else if(fly){fly+=(keys.r-keys.l)*3*dt;P.x=px+fly*dt;P.vx=fly}};
 
 // one player falls, both go back to the last checkpoint together (never back into Task 1)
 const oldDie=die;die=function(){if(mine()&&(P.x>112||solo&&F.x>112))cpi=Math.max(cpi,FIRST-1);oldDie()};
-const oldRestart=restart;restart=function(show){up=-1;swing=null;fly=0;skip=-1;oldRestart(show)};
+const oldRestart=restart;restart=function(show){small.forEach(p=>{p.k=0;p.had=[false,false]});up=-1;from=-1;swing=null;fly=0;skip=-1;oldRestart(show)};
 
 const oldNext=next;next=function(n){const done=mine();oldNext(n);if(!done)return;
   const d=document.createElement('div');d.textContent='🏛 TASK 2 COMPLETED';
   d.style.cssText='position:fixed;top:18%;left:0;right:0;z-index:99;text-align:center;font:800 clamp(24px,6vw,48px) system-ui;color:#ffd45a;text-shadow:0 3px 14px #000;pointer-events:none';
   document.body.append(d);d.animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'scale(1.1)',offset:.15},{opacity:1,transform:'scale(1)',offset:.85},{opacity:0}],4000).onfinish=()=>d.remove()};
+})();
+
+// ---------- the apple stall and the camels: buy an apple, hold it, feed a camel ----------
+(()=>{
+const SHOP=8,COST=5,mine=()=>LEVELS[level].theme==='desert';
+let held=false,pal=null,apple=null,hearts=[],near=0,clock=0;
+const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
+const tex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new THREE.CanvasTexture(c)};
+const heart=tex(64,64,g=>{g.fillStyle='#ff3d6e';g.beginPath();g.moveTo(32,56);g.bezierCurveTo(-8,30,8,0,32,18);g.bezierCurveTo(56,0,72,30,32,56);g.fill()});
+const M=(c,glow)=>new THREE.MeshPhongMaterial({color:c,shininess:50,emissive:glow||'#000'});
+function fruit(r){const g=new THREE.Group(),add=(geo,m,x,y)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,0);o.castShadow=true;g.add(o);return o};
+  add(new THREE.SphereGeometry(r,14,10),M('#d81f26','#300'),0,0).scale.y=.92;add(new THREE.CylinderGeometry(r*.07,r*.07,r*.6,5),M('#5a3418'),0,r*1.05);
+  add(new THREE.SphereGeometry(r*.35,8,6),M('#4f8a2a'),r*.3,r*1.1).scale.set(1,.3,.6);return g}
+function stall(){const g=new THREE.Group();g.position.set(SHOP,window.TwinTrekDesert.groundAt(SHOP,-2.6),-2.6);world.add(g);
+  const box=(w,h,d,c,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o)};
+  for(const x of[-1.1,1.1]){box(.12,2.5,.12,'#6e4a28',x,1.25,-.45);box(.12,.9,.12,'#6e4a28',x,.45,.4)}
+  box(2.4,.12,1,'#8a5f34',0,.92,0);box(2.3,.55,.08,'#7a5230',0,.6,.45);
+  for(let i=0;i<8;i++)box(.3,.08,1.3,i%2?'#f4ead6':'#c8372f',-1.05+i*.3,2.5,-.15);
+  for(let i=0;i<14;i++){const a=fruit(.13);a.position.set(-.85+(i%7)*.28+(i>6?.1:0),1.1+(i>6?.17:0),i>6?-.05:.15);g.add(a)}
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.5),new THREE.MeshBasicMaterial({map:tex(256,76,q=>{q.fillStyle='#5a3418';q.fillRect(0,0,256,76);q.fillStyle='#ffe9b0';q.font='700 38px sans-serif';q.textAlign='center';q.fillText('🍎 = 🪙 '+COST,128,52)})}));
+  sign.position.set(0,2.05,.35);g.add(sign)}
+const count=()=>S.apples||0;
+Bag.add(()=>mine()&&count()?['🍎 Apple ×'+count()]:[]);
+Bag.use(item=>{if(!mine()||!item.startsWith('🍎'))return;held=!held;tell(held?'🍎 Apple in your hand. Go to a camel':'Apple put back');return true});
+function buy(){if(!count()&&Bag.full())return tell('Your bag is full');
+  if(S.coins<COST)return tell('You need '+(COST-S.coins)+' more coins');
+  S.coins-=COST;S.add-=COST;S.apples=count()+1;sfx('coin');save();hud();Bag.show();tell('🍎 Apple added to your bag')}
+const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
+    if(pal&&pal.mode==='love'){pal.mode='eat';pal.t=0;S.apples=Math.max(0,count()-1);save();Bag.show();sfx('button');return}
+    if(Math.abs(P.x-SHOP)<1.7&&P.y<1)return buy()}
+  oldAct()};
+const oldBuild=build;build=function(n){held=false;pal=null;near=0;window.TwinTrekCalm=false;oldBuild(n);if(!mine())return;stall();
+  apple=fruit(.14);apple.visible=false;world.add(apple);
+  hearts=Array.from({length:8},()=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:heart,transparent:true,depthWrite:false}));h.visible=false;world.add(h);return h})};
+// pose the camel: walking, standing, or head down to eat
+function animate(dt,walking,dip){const a=pal.a;clock+=dt;
+  a.pose(walking?{x0:0,x1:1e4,speed:1.6,rest:1,phase:0}:{x0:0,x1:0,speed:1,rest:4,phase:((1+Math.min(.5,dip)*4-clock)%10+10)%10,graze:dip>0},clock)}
+function walk(dt,x,z){const r=pal.a.root,dx=x-r.position.x,dz=z-r.position.z,d=Math.hypot(dx,dz),v=Math.min(d,3*dt);
+  if(d<.05)return true;r.position.x+=dx/d*v;r.position.z+=dz/d*v;r.position.y=window.TwinTrekDesert.groundAt(r.position.x,r.position.z);r.rotation.y=Math.atan2(-dz,dx);return false}
+function camel(dt){
+  if(!pal&&held){const a=window.TwinTrekDesert.animals.find(a=>a.type==='camel'&&!a.fed&&Math.abs(a.root.position.x-P.x)<8);
+    if(a){a.held=true;a.root.visible=true;pal={a,mode:'come',t:0,side:a.root.position.x<P.x?-1:1,home:a.root.position.clone()}}}
+  if(!pal)return;const{a}=pal,r=a.root;pal.t+=dt;
+  const reach=1.85*a.scale+.45,x=P.x+pal.side*reach;
+  if((pal.mode==='come'||pal.mode==='love')&&(!held||Math.abs(P.x-r.position.x)>9)){pal.mode='go';pal.t=0}
+  if(pal.mode==='come'){const there=walk(dt,x,-.15);animate(dt,!there,0);if(there){pal.mode='love';pal.t=0}}
+  else if(pal.mode==='love'){if(Math.abs(r.position.x-x)>1){pal.mode='come';return}r.rotation.y=pal.side>0?Math.PI:0;animate(dt,false,pal.t*.12>.08?.08:pal.t*.12)}
+  else if(pal.mode==='eat'){r.rotation.y=pal.side>0?Math.PI:0;animate(dt,false,pal.t*.8);if(pal.t>2){pal.mode='thank';pal.t=0;held=count()>0&&false;a.fed=true;sfx('win')}}
+  else if(pal.mode==='thank'){animate(dt,false,0);if(pal.t>2.2){pal.mode='go';pal.t=0}}
+  else{const there=walk(dt,pal.home.x,pal.home.z);animate(dt,!there,0);if(there){a.rest=1;pal=null;held=false}}}
+const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!apple)return;camel(dt);
+  const m=pal?.mode,feeding=m==='love'||m==='eat'||m==='thank';window.TwinTrekCalm=feeding;
+  if(m==='love'&&!P.vx)P.face=pal.side;
+  // the apple sits in the right hand, then goes to the camel's mouth and is eaten bite by bite
+  apple.visible=held||m==='eat';
+  if(apple.visible){const hand=kids[me].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(apple.position);apple.position.y+=.05;apple.position.z+=.08;apple.scale.setScalar(1);
+    if(m==='eat'){const k=Math.min(1,pal.t/.7),mouth={x:pal.a.root.position.x-pal.side*1.85*pal.a.scale,y:pal.a.root.position.y+.8*pal.a.scale,z:pal.a.root.position.z};
+      apple.position.lerp(mouth,k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,pal.t-.8)/1.1));apple.visible=pal.t<1.9}}
+  hearts.forEach((h,i)=>{h.visible=feeding;if(!feeding)return;const k=(t*(m==='love'?.45:.9)+i/8)%1;
+    h.position.set(pal.a.root.position.x-pal.side*1.2+Math.sin(i*2.4+t)*.45,pal.a.root.position.y+1.6+k*1.7,pal.a.root.position.z+.3);h.scale.setScalar((m==='love'?.26:.4)*Math.sin(k*3.14)+.01)});
+  near+=((held||feeding?1:0)-near)*(1-Math.exp(-dt*3))};
+// the camera comes close while the apple is out
+window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root.position.x)/2:P.x,y=P.y;
+  c.position.x+=(x-c.position.x)*near;c.position.y+=(y+2.4-c.position.y)*near;c.position.z+=(5.8-c.position.z)*near;
+  c.lookAt(camX+(x-camX)*near,camY+1+(y+1.2-camY-1)*near,0)};
 })();
