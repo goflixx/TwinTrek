@@ -8,7 +8,9 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.responses import HTMLResponse
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pymongo.errors import PyMongoError
 
 from .routes import accounts, adventure
 
@@ -20,6 +22,12 @@ app = FastAPI()
 app.include_router(accounts.router)
 app.include_router(adventure.router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+@app.exception_handler(PyMongoError)
+def database_down(request, error):
+    print(f"database not reachable: {type(error).__name__}", flush=True)
+    return JSONResponse({"detail": "Database not reachable. Try again."}, status_code=503)
+
 
 # changes only when the game's files change
 VERSION = hashlib.md5(b"".join(p.read_bytes() for d in (STATIC_DIR, TEMPLATES_DIR)
