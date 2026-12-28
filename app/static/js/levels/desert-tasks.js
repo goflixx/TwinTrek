@@ -483,9 +483,10 @@ let bag={by:-1,placed:false},up=-1,item,lean;   // by: which player picked up th
 function ladder(h){const l=new THREE.Group(),m=new THREE.MeshPhongMaterial({color:'#9a6a34',map:TEX.wood||null});
   const part=(w,ht,d,x,y)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,ht,d),m);o.position.set(x,y,0);o.castShadow=true;l.add(o)};
   for(const x of[-.3,.3])part(.09,h,.09,x,h/2);for(let y=.3;y<h;y+=.38)part(.6,.07,.07,0,y);return l}
-function props(){item=ladder(2.6);item.position.set(SPOT,0,-.85);item.rotation.z=-.22;
+function props(){item=new THREE.Group();item.position.set(SPOT,0,-.85);
+  for(let i=0;i<4;i++){const f=ladder(1.1);f.rotation.z=Math.PI/2;f.position.set(.55,.12+i*.11,(i%2)*.06);f.scale.x=.55;item.add(f)}
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,8,32,5.2),new THREE.MeshBasicMaterial({color:'#ffd45a'}));ring.position.set(0,1.3,.12);item.add(ring);world.add(item);
-  lean=ladder(5);lean.position.set(WX-.5,0,-.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.1);lean.visible=false;world.add(lean)}
+  lean=ladder(TOP+.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.5,0,-.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.1);lean.visible=false;world.add(lean)}
 const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
 const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
 // only the player who picked something up sees it in the bag
@@ -544,7 +545,7 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   const foot=WX-.75;
   if(up<0&&bag.placed&&P.buf>0&&Math.abs(P.x-foot)<.7){up=P.y;P.buf=0}
   if(up>=0){up=Math.min(TOP,up+1.9*dt);Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});
-    if(up>=TOP&&(solo||!me&&F.y>TOP-.35&&Math.abs(F.x-WX)<2)){playing=false;finish(level+1)}}
+    }
   else if(P.x>WX-.7){P.x=WX-.7;P.vx=0}
   if(swing){const s=swing,dir=keys.r-keys.l;// press → as it goes forward and ← as it comes back to build the swing
     s.w+=(-22/LEN*Math.sin(s.a)+dir*1.15*Math.cos(s.a)-s.w*.22)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
@@ -625,4 +626,56 @@ const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!apple)return;c
 window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root.position.x)/2:P.x,y=P.y;
   c.position.x+=(x-c.position.x)*near;c.position.y+=(y+2.4-c.position.y)*near;c.position.z+=(5.8-c.position.z)*near;
   c.lookAt(camX+(x-camX)*near,camY+1+(y+1.2-camY-1)*near,0)};
+})();
+
+// Map 4 ending: stand on the last wall, parachute to the boat, sail away
+(()=>{
+const WX=251,TOP=4.6,BX=WX+10,SEA=.35,mine=()=>level===3;
+const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
+let g,boat,water,chute,mate,fly=0,sail=0,done=false;
+const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
+function add(geo,c,x,y,z,p=g){const m=new THREE.Mesh(geo,typeof c==='string'?M(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
+function make(){
+  scene.traverse(o=>{if(o.material&&!o.material.isShaderMaterial&&!kids.some(k=>k.getObjectById(o.id)))[].concat(o.material).forEach(m=>m.clippingPlanes=[cut])});
+  g=new THREE.Group();world.add(g);fly=sail=0;done=false;
+  water=add(new THREE.PlaneGeometry(140,90,60,40),new THREE.MeshPhongMaterial({color:'#1688a8',specular:'#bfefff',shininess:70,flatShading:true}),WX+72,SEA,-25);water.rotation.x=-Math.PI/2;
+  add(B(5,.6,70),'#e2c38c',WX+3,.15,-20).rotation.z=-.09;                  // beach
+  for(let i=0;i<40;i++)add(B(.5,.04,.7+R(i)),'#f4fbff',WX+5.6+R(i+1)*.7,SEA+.06,-38+i*1.3);  // foam
+  for(let i=0;i<90;i++){const x=i<45?WX+1+R(i)*4.5:WX-3+R(i)*2.5,z=i%2?2+R(i+3)*2:-3-R(i+4)*14;
+    add(new THREE.DodecahedronGeometry(.12+R(i+7)*(i%9?.25:.8)),['#8f7a66','#a98e70','#6f6256'][i%3],x,.35,z).rotation.set(R(i)*3,R(i+2)*3,0)}
+  // carved stone courses and battlements on the wall
+  for(let row=0;row<9;row++)for(let k=0;k<12;k++){const z=-3-k*1.05-(row%2)*.5;add(B(.8,.47,1),['#b98f60','#a87f54','#c69c6c'][(row*5+k)%3],WX,.25+row*.5,z);if(row===8&&k%2)add(B(.8,.5,.6),'#b98f60',WX,4.75,z)}
+  for(const[x,z,h]of[[WX+2,-4,4.2],[WX+3.5,-9,5.2],[WX-4,-5,4.6],[WX+4,3,3.2]]){   // palms
+    for(let i=0;i<8;i++)add(new THREE.CylinderGeometry(.17-i*.01,.2-i*.01,h/8+.05,8),i%2?'#7a5232':'#8b603c',x+i*i*.012,(i+.5)*h/8,z);
+    for(let i=0;i<9;i++){const a=i*.7,l=new THREE.Group();l.position.set(x+.6,h,z);l.rotation.y=a;g.add(l);
+      add(new THREE.ConeGeometry(.3,2.1,4),i%2?'#3f7f2c':'#579a36',.9,-.15,0,l).rotation.z=-1.85}}
+  for(let i=0;i<9;i++)add(new THREE.ConeGeometry(7+R(i)*6,6+R(i+3)*7,7),i%2?'#8d7f9c':'#a08a92',WX+i*13,2,-62-R(i+5)*8);   // far hills
+  boat=new THREE.Group();boat.position.set(BX,SEA,0);g.add(boat);
+  const hull=add(new THREE.CylinderGeometry(1,.6,4.6,12,1,false,0,Math.PI),'#7a4a28',0,.45,0,boat);hull.rotation.z=Math.PI/2;hull.rotation.x=Math.PI;hull.scale.z=1.1;
+  add(B(4.4,.1,1.9),'#a9743f',0,.45,0,boat);
+  for(const z of[-1,1]){add(B(4.7,.14,.14),'#5c361c',0,.8,z,boat);for(let x=-2;x<=2;x+=.8)add(B(.1,.4,.1),'#5c361c',x,.6,z,boat)}
+  add(new THREE.CylinderGeometry(.08,.11,4,8),'#5c361c',.3,2.4,-.8,boat);
+  const s=add(new THREE.PlaneGeometry(1.9,2.6,6,1),new THREE.MeshPhongMaterial({color:'#f3e6c8',side:THREE.DoubleSide}),1.35,2.9,-.8,boat);
+  const a=s.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.cos(a.getX(i)*1.5)*.35);s.geometry.computeVertexNormals();
+  chute=new THREE.Group();world.add(chute);chute.visible=false;
+  for(let i=0;i<8;i++)add(new THREE.SphereGeometry(1.1,3,6,i*Math.PI/4,Math.PI/4,0,1.2),new THREE.MeshPhongMaterial({color:i%2?'#e8473f':'#fff1d0',side:THREE.DoubleSide}),0,1.5,0,chute);
+  for(const x of[-.85,.85]){const r=add(B(.02,1.6,.02),'#333333',x/2,1.2,0,chute);r.rotation.z=-x*.6}
+  mate=chute.clone();mate.visible=false;world.add(mate);
+}
+const oldBuild=build;build=function(n){oldBuild(n);g=null;gl.localClippingEnabled=mine();if(mine())make()};
+const oldRestart=restart;restart=function(a){fly=sail=0;done=false;if(boat)boat.position.x=BX;oldRestart(a)};
+const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!g)return;
+  const a=water.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.sin(a.getX(i)*.8+t*1.8)*.09+Math.cos(a.getY(i)*.9+t*1.3)*.08);a.needsUpdate=true;
+  boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
+  const seat=BX+(solo||me?-1:.2),deck=SEA+.5;
+  if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5&&P.buf>0){fly=.001;P.buf=0;sfx('box')}
+  if(fly){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
+    Object.assign(P,{x:x0+(seat+boat.position.x-BX-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
+    if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}}
+  if(!solo&&F.x>WX&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
+  if(solo&&fly===1){F.x=F.tx=P.x+1.2;F.y=P.y}
+  if(fly===1&&(solo||F.x>WX+5&&F.y<2)){sail+=dt;boat.position.x=BX+Math.max(0,sail-1)*2.2;
+    if(sail>8&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}}
+};
 })();
