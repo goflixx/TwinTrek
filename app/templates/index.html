@@ -40,6 +40,13 @@
 <div id="chat" hidden><div class="head"><button id="cback" type="button">Back</button><h4 id="cname"></h4></div><div id="clog" aria-live="polite"></div>
 <div id="emo" hidden></div><div class="find"><button id="emob" type="button" aria-label="Emoji">😊</button><input id="ctext" maxlength="200" placeholder="Write a message" autocomplete="off" enterkeyhint="send"><button id="csend">Send</button></div></div></div>
 <h4>Purchased items</h4><p id="pown"></p><p id="pmsg" role="alert"></p></section></dialog>
+<script>
+// errors on a phone are printed in the server log
+(()=>{let n=0;window.report=t=>{if(n++<20)navigator.sendBeacon('/api/report',String(t).slice(0,500))};
+addEventListener('error',e=>report('error: '+e.message+' at '+String(e.filename||'').split('/').pop()+':'+e.lineno));
+addEventListener('unhandledrejection',e=>report('error: '+(e.reason&&e.reason.stack||e.reason)));
+addEventListener('webglcontextlost',()=>report('error: graphics stopped'),true)})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/static/js/characters/female.js"></script>
 <script src="/static/js/characters/male.js"></script>
