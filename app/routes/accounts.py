@@ -146,7 +146,7 @@ def sync(body: dict, request: Request):
         raise HTTPException(401, "Sign in first.")
     try:
         coins, add, level = (int(body.get(k) or 0) for k in ("coins", "add", "level"))
-        own = [str(x)[:20] for x in list(body.get("own") or [])[:60]]
+        own = [str(x)[:20] for x in list(body.get("own") or [])[:200]]
     except (TypeError, ValueError):
         raise HTTPException(400, "Bad save data.")
     best = {"progress.level": min(max(level, 0), 100)}
@@ -160,7 +160,7 @@ def sync(body: dict, request: Request):
     look = body.get("look")
     if isinstance(look, dict):
         change["$set"] = {"progress.look": {k: str(v)[:20] for k, v in look.items()
-                                            if k in ("shirt", "pants", "shoes", "cap", "bag", "g")}}
+                                            if k in ("shirt", "pants", "shoes", "cap", "bag", "sound", "g")}}
     users, who = db().users, {"name": name}
     users.update_one(who, change)
     users.update_one(who, {"$inc": {"progress.coins": min(max(add, -2000), 2000)}})
