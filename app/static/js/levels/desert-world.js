@@ -334,13 +334,16 @@ function makeSky(){const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWr
   void main(){vec3 c=mix(low,top,smoothstep(0.,.4,v.y));vec2 p=vec2(atan(v.x,-v.z)*5.+uT*.015,v.y*18.);
   float k=n(p)*.55+n(p*2.3)*.3+n(p*5.1)*.15;c=mix(c,vec3(1.,.96,.9)*(.7+low*.32),smoothstep(.52,.78,k)*smoothstep(.015,.09,v.y)*.85);gl_FragColor=vec4(c,1.);}`});
   const d=new THREE.Mesh(new THREE.SphereGeometry(190,32,20),m);d.renderOrder=-10;d.frustumCulled=false;world.add(d);return d}
+const t0=()=>0;
 function makeDust(){const n=LOW?220:520,p=new Float32Array(n*3),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
   const m=new THREE.Points(g,new THREE.PointsMaterial({color:'#ffe2a8',size:.07,map:soft,transparent:true,opacity:.85,depthWrite:false}));m.frustumCulled=false;world.add(m);
   // low points are sand blowing over the ground, the rest float in the air
-  return{m,move(t,under,windy){const speed=under?.15:1.2+windy*4.5;for(let i=0;i<n;i++){const low=i%3>0&&!under;
-    const x=camX-24+(((hash(i)*48+t*speed*(.6+hash(i+1))-camX)%48)+48)%48;
+  let run=0,was=t0();
+  const veils=Array.from({length:6},(_,i)=>{const v=new THREE.Mesh(new THREE.PlaneGeometry(9,1.5),new THREE.MeshBasicMaterial({map:soft,color:'#fbe6bc',transparent:true,opacity:0,depthWrite:false}));v.frustumCulled=false;v.visible=false;world.add(v);return v});return{m,move(t,under,windy){const speed=under?.15:1.2+windy*5;run+=Math.max(0,Math.min(.1,t-was))*speed;was=t;
+    veils.forEach((v,i)=>{const x=camX-18+(((i*6.3+run*(1.1+i*.07)-camX)%36)+36)%36;v.visible=windy>.02;v.material.opacity=windy*.6;v.position.set(x,floorAt(x)+.4+(i%3)*.75,i%2?1.8:-3.5)});for(let i=0;i<n;i++){const low=i%3>0&&!under;
+    const x=camX-24+(((hash(i)*48+run*(.6+hash(i+1))-camX)%48)+48)%48;
     const y=low?floorAt(x)+.06+hash(i+2)*.3*(1+windy*3)+Math.sin(t*3+i)*.04:(under?-2:0)+hash(i+2)*6+Math.sin(t*.6+i)*.3;p.set([x,y,-7+hash(i+3)*11],i*3)}
-    g.attributes.position.needsUpdate=true;m.material.size=under?.05:.07+windy*.05}}}
+    g.attributes.position.needsUpdate=true;m.material.size=under?.05:.07+windy*.14}}}
 function puffs(){for(let i=0;i<14;i++){const base=i<9?i*6:232+(i-9)*10,m=plain(new THREE.PlaneGeometry(3,1.5),new THREE.MeshBasicMaterial({map:soft,color:'#f2cf94',transparent:true,depthWrite:false}),base,.5,-3.8-(i%3));
   animate(base,m,t=>{const k=(t*.13+hash(i))%1;m.position.set(base+k*7,floorAt(base)+.3+k*.9,m.position.z);m.scale.setScalar(.5+k*1.6);m.material.opacity=Math.sin(k*3.14)*.42},45)}}
 
@@ -360,7 +363,7 @@ function wildlife(){Z.clear();const on=(z)=>(x,at=z)=>ground(x,at);
   for(const[x,z]of[[31,1.75],[46,-2.4],[143,1.8],[173,-2.3],[269,1.7],[311,-2.4]])put4('scorpion',x,x+1.6,z,{speed:.28,rest:4,scale:1.15});
   for(const[x,c]of[[17,'#c9a265'],[39,'#b98a52'],[53,'#d4b47a']])put4('snake',x,x+1.4,-1.6,{speed:.3,rest:3,color:c,scale:1.25});
   // eagles circle the peaks and come down to rest on a rock
-  [[20,7.5,-12,[24,3.4,-10]],[134,8.4,-9,[145,3.95,-5.6]],[257,8,-10,[255,4.3,-9]],[330,9,-12,[320,7.5,-9.6]]].forEach(([x,y,z,perch],i)=>x===134||Z.add('eagle',world,{x0:x,x1:x,y,z,radius:7+i,speed:.32,phase:i*.27,perch,scale:1.15}));
+  [[20,7.5,-12,[24,3.4,-10]],[134,8.4,-9,[145,3.95,-5.6]],[257,8,-10,[255,4.3,-9]],[330,9,-12,[320,7.5,-9.6]]].forEach(([x,y,z,perch],i)=>x===134||Z.add('eagle',world,{x0:x,x1:x,y,z,radius:7+i,speed:.32,phase:i*.27,perch,scale:1.45}));
   mesa(24,-.3,-10,.9,3.5,TAN,24)}
 
 // ---------- put the map together ----------
@@ -381,14 +384,15 @@ const oldBuild=build;build=function(n){hemi.color.set('#fff');anim=[];sky=null;Z
 const oldMove=moveWorld;moveWorld=function(dt,t){oldMove(dt,t);if(mine())clock=t};
 
 // ---------- light changes as you travel: bright noon, dim underground, warm evening ----------
+let gust=0;
 const col=(a,b,k)=>new THREE.Color(a).lerp(new THREE.Color(b),k);
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&sky){const t=clock%100000,x=camX;
-    const under=smooth(162,180,x)*(1-smooth(218,228,x)),windy=0,eve=smooth(262,335,x);
+    const under=smooth(162,180,x)*(1-smooth(218,228,x)),k=(t%28)/28,windy=gust=k<.3?Math.sin(k/.3*Math.PI)*.8*(1-under):0,eve=smooth(262,335,x);
     const top=col('#3d8fd6','#6a5a9e',eve).lerp(new THREE.Color('#8c9bb0'),windy*.55),low=col('#f6e2b8','#ffad6a',eve).lerp(new THREE.Color('#d9b27c'),windy*.65);
     sky.material.uniforms.top.value.copy(top);sky.material.uniforms.low.value.copy(low);sky.position.copy(c.position);
     sun.color.copy(col('#fff0c8','#ffb066',eve));sun.intensity=.72-under*.42-windy*.08;hemi.intensity=.56-under*.16;hemi.color.copy(col('#ffffff','#a9bde8',under));
-    scene.fog.color.copy(low).lerp(new THREE.Color('#1c1522'),under);scene.fog.near=30+zoom-windy*8;scene.fog.far=125+zoom-windy*40-under*55;
+    scene.fog.color.copy(low).lerp(new THREE.Color('#1c1522'),under);scene.fog.near=30+zoom-windy*8;scene.fog.far=125+zoom-windy*75-under*55;
     disc.visible=under<.5;disc.material.color.copy(col('#fff6c8','#ff9a4a',eve));disc.position.set(x+17-eve*30,13-eve*7,-60);
     flies.forEach(f=>f.visible=false);leaves.forEach(l=>l.visible=false);
     falls.offset.y=(t*.85)%1;
@@ -404,8 +408,8 @@ let air=null;
 setInterval(()=>{const on=playing&&mine()&&window.TwinTrekSound();if(!ac||(!air&&!on))return;
   if(!air){const b=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=(v+.02*(Math.random()*2-1))/1.02;d[i]=v*3.5}
     const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;n.loop=true;f.type='bandpass';f.frequency.value=420;f.Q.value=.7;g.gain.value=0;n.connect(f).connect(g).connect(ac.destination);n.start();air={f,g}}
-  const now=ac.currentTime,gust=Math.sin(now*.37)*.6+Math.sin(now*.91)*.4;
-  air.g.gain.setTargetAtTime(on?.11+gust*.05:0,now,.6);air.f.frequency.setTargetAtTime(420+gust*170,now,.8)},300);
+  const now=ac.currentTime,breeze=Math.sin(now*.37)*.6+Math.sin(now*.91)*.4;
+  air.g.gain.setTargetAtTime(on?.11+breeze*.05+gust*.1:0,now,.6);air.f.frequency.setTargetAtTime(420+breeze*170+gust*400,now,.8)},300);
 
 // ---------- the picture on the map card ----------
 art[3]=(()=>{const c=document.createElement('canvas'),g=c.getContext('2d');c.width=480;c.height=300;
