@@ -14,9 +14,12 @@ const eyes=(p,x,y,z,r=.025)=>{for(const d of[-1,1])blob('#1c120c',p,x,y,d*z,r,r,
 
 // walk from a to b, rest, walk back, rest
 function pace(t,o){
-  // loop: walk a full circle, always facing the way it is going
-  if(o.loop){const cx=(o.x0+o.x1)/2,rx=Math.abs(o.x1-o.x0)/2,rz=o.loop,u=t*o.speed/((rx+rz)/2)+o.phase;
-    return{x:cx+Math.cos(u)*rx,z:o.z+Math.sin(u)*rz,dir:1,moving:true,rest:0,ry:Math.atan2(-Math.cos(u)*rz,-Math.sin(u)*rx)}}const walk=Math.abs(o.x1-o.x0)/o.speed||1,T=2*(walk+o.rest),k=(t+o.phase)%T;
+  // loop: wander in a wobbly figure of eight, slowing to a stop now and then, always facing the way it goes
+  if(o.loop){const cx=(o.x0+o.x1)/2,rx=Math.abs(o.x1-o.x0)/2,rz=o.loop,w=o.speed/(rx+rz),K=.55,tt=t+o.phase*7,u=w*(tt-Math.sin(K*tt)/K)+o.phase;
+    const a=(K*tt)%6.2832,near=a>3.1416?a-6.2832:a,moving=Math.abs(near)>.8;
+    const vx=rx*Math.cos(u),vz=rz*(1.6*Math.cos(2*u)+.75*Math.cos(3*u+o.phase));
+    return{x:cx+Math.sin(u)*rx,z:o.z+rz*(.8*Math.sin(2*u)+.25*Math.sin(3*u+o.phase)),dir:1,moving,rest:moving?0:(near+.8)/1.6,ry:Math.atan2(-vz,vx)}}
+  const walk=Math.abs(o.x1-o.x0)/o.speed||1,T=2*(walk+o.rest),k=(t+o.phase)%T;
   const leg=(from,to,u)=>u<walk?{x:from+(to-from)*(u/walk),dir:Math.sign(to-from)||1,moving:true,rest:0}:{x:to,dir:Math.sign(to-from)||1,moving:false,rest:(u-walk)/o.rest};
   const s=k<T/2?leg(o.x0,o.x1,k):leg(o.x1,o.x0,k-T/2);
   // turn round during the last part of a rest instead of snapping
@@ -27,6 +30,9 @@ const make={
     const body=joint(g,0,1.35,0);blob(fur,body,0,0,0,.82,.44,.38);blob(fur,body,-.08,.4,0,.46,.46,.3);
     blob('#a8432f',body,-.08,.45,0,.4,.19,.34);blob('#e8c15a',body,-.08,.43,0,.09,.19,.34);
     const legs=[[.5,.22],[.5,-.22],[-.52,.22],[-.52,-.22]].map(([x,z])=>{const hip=joint(body,x,-.14,z);bar(fur,hip,.12,.075,.62);const knee=joint(hip,0,-.6,0);bar(fur,knee,.07,.055,.56);blob(dark,knee,.04,-.57,0,.12,.06,.09);return{hip,knee}});
+    for(const d of[-1,1]){blob('#7a4a26',body,-.42,.08,d*.4,.2,.2,.11);for(let i=0;i<4;i++)cone(i%2?'#e8c15a':'#2f8f8a',body,.035,.14,-.3+i*.14,.12,d*.39,3.1416)}
+    bar('#c9d8c0',body,.11,.11,.66,-.45,.45,.33).rotation.x=-1.5708;
+    const bell=joint(body,.92,-.02,0);bar('#5a3418',bell,.012,.012,.2);cone('#e8b830',bell,.075,.13,0,-.25,0);
     const neck=joint(body,.68,.04,0);const n1=joint(neck);n1.rotation.z=-.85;blob(fur,n1,0,.34,0,.19,.44,.17);
     const n2=joint(n1,0,.66,0);n2.rotation.z=.6;blob(fur,n2,0,.22,0,.14,.33,.13);
     const head=joint(n2,0,.5,0);blob(fur,head,.14,0,0,.26,.14,.13);blob(dark,head,.36,-.04,0,.09,.08,.09);
@@ -37,7 +43,7 @@ const make={
       body.position.y=1.35+(s.moving?Math.abs(Math.cos(t*3.6))*.045:0);
       const graze=s.moving?0:smooth(Math.sin(Math.min(1,s.rest/.75)*Math.PI)*1.6);
       neck.rotation.z=-graze*(a.graze?1.5:0)+Math.sin(t*1.3+a.phase)*.05;head.rotation.y=s.moving?0:Math.sin(t*.9+a.phase)*.7*(a.graze?.3:1);
-      tail.rotation.x=Math.sin(t*2.3+a.phase)*.3;return s}},
+      tail.rotation.x=Math.sin(t*2.3+a.phase)*.3;bell.rotation.z=s.moving?Math.sin(t*7.2)*.4:0;return s}},
   tortoise(g){const shell='#6e5a2e',plate='#8f7b42',skin='#8c8a52';
     const top=part(new THREE.SphereGeometry(.62,16,9,0,7,0,1.6),shell,g,0,.3,0);top.scale.set(1.1,.82,.9);
     for(let i=0;i<9;i++){const u=i?i*.785:0,r=i?.4:0;blob(plate,g,Math.cos(u)*r*1.1,.3+(i?.38:.5),Math.sin(u)*r*.9,.17,.07,.15)}
@@ -122,7 +128,7 @@ const make={
     return(a,t)=>{const m=pace(t,a),up=a.rear||0,hit=a.lunge||0;
       wave+=Math.min(.1,Math.max(0,t-last))*(up>.3?2.5:a.mode==='wait'||!a.held?6:2);last=t;
       pts.forEach((p,i)=>{const s=i/N,front=Math.max(0,1-s/.42),lift=up*Math.pow(front,1.25);
-        p.set(.25-s*L*.93+lift*.16+hit*.55*Math.max(0,1-s/.5),radius(s)+lift*.6-hit*.26*front,Math.sin(s*11-wave)*.14*Math.min(1,s*3)*(1-lift*.7))});
+        p.set(.25-s*L*.93+lift*.16+hit*.55*Math.max(0,1-s/.5),radius(s)+lift*.6-hit*.26*front,Math.sin(s*11-wave)*.14*Math.min(1,s*3)*(1-lift*.7)+(a.bend||0)*s*s*.45)});
       for(let i=0;i<=N;i++){const s=i/N,p=pts[i];T.subVectors(pts[Math.max(0,i-1)],pts[Math.min(N,i+1)]).normalize();
         side.copy(Z).addScaledVector(T,-T.z).normalize();top.crossVectors(side,T);
         const r=radius(s),hood=1+up*1.7*Math.exp(-Math.pow((s-.17)/.085,2));        // the neck spreads when it is angry
