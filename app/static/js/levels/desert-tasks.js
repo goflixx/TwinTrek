@@ -64,8 +64,8 @@ function make(){
   const slab=(pts,c,z,bump)=>add(new THREE.ShapeGeometry(new THREE.Shape(pts.map(q=>new THREE.Vector2(...q)))),L(c,back,bump),0,0,z);
   slab([[MOUTH,0],[MOUTH,TOP],[OUT+4,TOP],[OUT+4,0]],'#b49a78',-2.45,true);
   slab([[MOUTH,0],[MOUTH,CEIL],[DEEP,CEIL],[DEEP+.6,0]],'#4c3a2c',-2.4,true);       // the shaded tunnel wall
-  B(W+44,.12,3.6,mid+22,.02,-.6,'#8f7a60');
-  B(W+44,.7,16,mid+22,-.24,9.2,'#4a3b2c');
+  B(W+4,.12,3.6,mid+2,.02,-.6,'#8f7a60');
+  B(W+4,.7,16,mid+2,-.24,9.2,'#4a3b2c');
   for(let x=IN+8.2;x<OUT;x+=5.2)B(.8,.7,2.2,x,7.5,-1.9,'#7a6248');              // ceiling beams
   const carving=art2(1024,128,g=>{g.fillStyle='#4a2f18';g.fillRect(0,0,1024,128);g.fillStyle='#a88654';g.fillRect(0,8,1024,112);g.strokeStyle='#3a2010';for(let i=0;i<14;i++)sign(g,(i*3+1)%4,40+i*73,64,30)});
   for(let x=IN+12.4;x<OUT-2;x+=8.4)flat(7,.88,carving.t,x,5.4,-2.43);
@@ -231,7 +231,7 @@ const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventList
 
 // ---------- inside: deep shadow and firelight, with a lower, closer camera ----------
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
-  if(s===scene&&mine()&&R){const k=1-fade;
+  if(s===scene&&mine()&&R){const out=Math.max(0,Math.min(1,(camX-110)/6,(154-camX)/6)),k=(1-fade)*(1-out);   // bright on the desert run
     sun.intensity*=1-.85*k;hemi.intensity*=1-.6*k;
     if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
     // look down a little while both shoulder the stone, so both are seen side by side
@@ -256,18 +256,19 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
 // Map 4, Task 2: The Broken Temple Bridge. Broken spans, two swinging ropes, moving and falling stones.
 // Ropes and falls are worked out on each phone for its own player; positions are already shared.
 (()=>{
-const L=LEVELS[3],[A,Z]=window.TwinTrekChasm,DOOR=212,RUN=114,START=154,ROPE=[178,182],AY=6,LEN=4.2,HAND=1.35;
+const L=LEVELS[3],[A,Z]=window.TwinTrekChasm,DOOR=220,RUN=114,START=154,ROPE=[178,182],AY=6,LEN=4.2,HAND=1.35;
 const mine=()=>level===3;
 // ---------- course ----------
 const stone=(a,b,o)=>Object.assign({a,b,top:0,t:'s'},o),fall=(a,b)=>({a,b,top:0,t:'c'});
 const span=[stone(157.8,161),stone(163,166),fall(168,169.6),stone(171.2,175),   // 1: broken bridge
   stone(185,189),                                                               // 2: far side of the ropes
-  stone(190.6,192.4,{amp:.9,ph:0}),fall(194.6,196),stone(197.8,199.4,{vy:.8,ph:1}),stone(201.2,202),stone(203.8,205.6,{amp:.8,ph:2})]; // 3
+  stone(190.6,192.4,{amp:.9,ph:0}),fall(194.6,196),stone(197.8,199.4,{vy:.8,ph:1}),stone(201.2,202),stone(203.8,205.6,{amp:.8,ph:2}),                                              // 3
+  ...[[207.3,208.5],[210,211.1],[212.6,213.7]].map(([a,b],i)=>stone(a,b,{vy:.35,ph:i*2,float:true}))];       // 4: floating stones
 // flat temple floor from Task 1 to the gate: a long run, then the broken bridge
 const flat=(a,b)=>({a,b,top:0,t:'g'}),END=228;
 L.p.splice(0,L.p.length,...L.p.filter(q=>q.a<112).map(q=>Object.assign(q,{b:Math.min(q.b,112)})),flat(112,A),...span,flat(Z,END),
   ...L.p.filter(q=>q.b>END).map(q=>Object.assign(q,{a:Math.max(q.a,END)})));
-L.checks=L.checks.filter(c=>c.x<112).concat([RUN,START,173,186.5,209].map(x=>({x,y:0})));
+L.checks=L.checks.filter(c=>c.x<112).concat([RUN,START,173,186.5,217].map(x=>({x,y:0})));
 const FIRST=L.checks.findIndex(c=>c.x===START);
 // the run: the temple wakes up. Spikes, flame jets, a swinging log, falling rocks
 const trap=(t,x,o)=>Object.assign({t,x,y:0},o);
@@ -276,9 +277,9 @@ L.hz=L.hz.filter(h=>h.x<112).concat([trap('spikes',120,{w:1.1}),trap('rocks',125
 L.door=DOOR;L.noDoor=true;
 
 let fx=[],swing=null,fly=0,skip=-1,ropes=[],lamps=[],flames=[],who=0;
-const let_go=()=>{const s=swing;swing=null;skip=s.i;fly=s.w*LEN*Math.cos(s.a)*1.1;P.vy=Math.max(2.5,s.w*LEN*Math.sin(s.a)+4.5);P.buf=P.coy=0;sfx('box')};
+const let_go=()=>{const s=swing;swing=null;skip=s.i;fly=s.w*LEN*Math.cos(s.a)*1.1;if(s.w>0)fly=Math.max(4.3,fly);P.vy=Math.max(5.6,s.w*LEN*Math.sin(s.a)+4.5);P.buf=P.coy=0;sfx('box')};
 function grab(){for(let i=0;i<ROPE.length;i++){const r=ropes[i];if(i===skip&&!P.on)continue;
-  if(Math.hypot(P.x-r.x,P.y+HAND-r.y)<1.15){swing={i,a:r.a,w:(P.vx||fly||0)/LEN};fly=0;sfx('box');return}}}
+  if(Math.hypot(P.x-r.x,P.y+HAND-r.y)<1.35){swing={i,a:r.a,w:(P.vx||fly||0)/LEN};fly=0;sfx('box');return}}}
 
 function make(){
   const g=new THREE.Group();world.add(g);ropes=[];flames=[];fx=[];
@@ -293,19 +294,19 @@ function make(){
   const plane=(w,h,x,y,z,stops,blend)=>{const t=art2(4,128,q=>{const l=q.createLinearGradient(0,0,0,128);stops.forEach(s=>l.addColorStop(...s));q.fillStyle=l;q.fillRect(0,0,4,128)}).t;
     const o=add(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false,blending:blend||THREE.NormalBlending}),x,y,z);o.castShadow=false;return o};
   // far wall with shade falling from the ceiling and rising from the pit
-  B(99,40,.5,'#8a6c4c',161.5,-6,-7.3,g,5.1);
-  plane(97,9,162.5,8,-7,[[0,'rgba(0,0,0,.95)'],[1,'rgba(0,0,0,0)']]);plane(97,16,162.5,-9,-7,[[0,'rgba(0,0,0,0)'],[.7,'rgba(0,0,0,.95)']]);
+  B(68,40,.5,'#8a6c4c',185,-6,-7.3,g,5.1);
+  plane(68,9,185,8,-7,[[0,'rgba(0,0,0,.95)'],[1,'rgba(0,0,0,0)']]);plane(68,16,185,-9,-7,[[0,'rgba(0,0,0,0)'],[.7,'rgba(0,0,0,.95)']]);
   // painted frieze of the four signs
   const frieze=art2(512,64,q=>{q.fillStyle='#7a5a34';q.fillRect(0,0,512,64);q.fillStyle='#caa56a';q.fillRect(0,7,512,50);q.strokeStyle='#34200e';for(let i=0;i<8;i++){sign(q,i%4,32+i*64,32,17)}});
   // bays of 9: pillar with torch, then a guardian in a niche. Nothing shares a spot
-  for(let x=118,n=0;x<=199;x+=9,n++){
+  for(let x=154,n=0;x<=208;x+=9,n++){
     B(2.1,.5,2,'#a98a62',x,.25,-5.9);
     lathe([[.85,0],[.9,.25],[.68,.45],[.62,2.6],[.56,4.6],[.62,4.8],[.56,4.95],[.66,5.2],[1.05,5.75],[1,5.9]],'#c2a072',x,.4,-5.9);
     for(const h of[1.1,1.35,4.5])add(new THREE.TorusGeometry(.64,.055,6,18),M('#c8952f'),x,h,-5.9).rotation.x=1.5708;
     B(2.3,.35,2,'#a98a62',x,6.45,-5.9);B(1.1,22,1.1,'#5c4730',x,-11,-5.9);
     B(.16,.55,.5,'#3a2c20',x,2.5,-5.18);lathe([[.05,0],[.09,.3],[.2,.42],[.22,.5]],'#4a3626',x,2.5,-4.92);
     flames.push(fire(g,x,3.05,-4.9,.85));
-    const c=x+4.5;if(c>203)break;
+    const c=x+4.5;if(c>212)break;
     const fr=add(new THREE.PlaneGeometry(6,.75),new THREE.MeshPhongMaterial({map:frieze.t}),c,5.6,-7);fr.castShadow=false;
     B(2.6,3.9,.2,'#3e2e20',c,2.2,-7);for(const d of[-1.5,1.5])B(.35,4.3,.5,'#b4935f',c+d,2.3,-6.85);B(3.6,.4,.6,'#c4a270',c,4.6,-6.8);
     B(2.6,.6,1.1,'#9c7c54',c,.3,-6.4);B(1.3,.8,.8,'#b89668',c,1,-6.6);
@@ -313,21 +314,25 @@ function make(){
     B(.95,1.3,.6,'#c6a676',c,2.05,-6.65);B(1,.18,.65,'#c8952f',c,2.65,-6.62);
     add(new THREE.SphereGeometry(.3,14,10),M('#c6a676'),c,3.05,-6.55);B(.95,.3,.5,'#c8952f',c,3.33,-6.65);for(const d of[-.36,.36])B(.22,.75,.35,'#2f6a86',c+d,2.95,-6.6)}
   // run floor behind the path, with a raised kerb
-  B(44,.14,5,'#8f7250',134,0,-4.6);B(44,.18,.3,'#c4a270',134,.09,-2.25);
+  // the desert run: rock towers and fallen columns far behind, then the temple's broken corner
+  for(let i=0;i<9;i++){const x=117+i*3.9,z=-10-rnd(i+2)*5,h=2+(rnd(i)*4|0);for(let k=0;k<h;k++)rock(1.5-k*.17+rnd(i*9+k)*.4,k%2?'#b9693c':'#a2532f',x+rnd(k+i)*.4,k*1.25+.4,z,g,.85)}
+  for(const[x,h]of[[124,3.2],[136,1.6],[146,4]]){B(1.3,.4,1.3,'#c4a270',x,.2,-5);lathe([[.5,0],[.44,h*.5],[.48,h],[0,h+.15]],'#cfae7c',x,.4,-5);rock(.4,'#b99768',x+1.1,.3,-4.4,g,.7)}
+  for(let i=0;i<34;i++)rock(.45+rnd(i+500)*.55,i%2?'#7c5b3a':'#96734c',151+rnd(i+501)*1.6-.8,i*.42,-6.6+rnd(i+502),g,.9);
   // the broken spans: separate paving stones on a jagged mass of rock
   for(const q of plats){if(q.a<A||q.a>=Z||q.t==='l')continue;const w=q.b-q.a,x=(q.a+q.b)/2,old=q.t==='c',move=q.amp||q.vy,y=q.base,m=q.m;g.add(m);
     const n=Math.max(2,Math.round(w/.9));
+    if(q.float)rock(w*.42,'#7c5f40',x,y-.62,0,m,.75);
     for(let i=0;i<n;i++)for(let j=0;j<3;j++){const k=q.a*13+i*7+j;B(w/n-.05,.24,.72,old?(k%2?'#9a7650':'#8a6844'):(k|0)%2?'#d8bc8e':'#c6a87a',q.a+w/n*(i+.5),y-.12-rnd(k)*.025,(j-1)*.75,m,1.6)}
     B(w-.04,.2,2.3,old?'#4a3522':'#8a6c4a',x,y-.34,0,m);
-    if(move){for(const d of[-1,1]){B(.12,.34,2.36,'#c8952f',x+d*(w/2-.06),y-.24,0,m);
+    if(q.float){}else if(move){for(const d of[-1,1]){B(.12,.34,2.36,'#c8952f',x+d*(w/2-.06),y-.24,0,m);
         for(const z of[-1,1])for(let k=0;k<26;k++){const l=add(new THREE.TorusGeometry(.085,.022,5,8),M('#8a6a38'),x+d*(w/2-.1),y+.1+k*.22,z*1.08,m);l.rotation.y=k%2*1.5708;l.scale.y=1.45;l.castShadow=false}}}
-    else for(let i=0,c=old?3:7;i<c;i++){const k=rnd(q.a*5+i);rock((old?.22:.42)+k*.25,i%2?'#80633f':'#6c5236',q.a+.35+rnd(i+q.b)*(w-.7),y-.65-(old?0:i*.33),(rnd(i*3+q.a)-.5)*(old?1.6:1.1),m,1.5)}}
+    else if(!q.float)for(let i=0,c=old?3:7;i<c;i++){const k=rnd(q.a*5+i);rock((old?.22:.42)+k*.25,i%2?'#80633f':'#6c5236',q.a+.35+rnd(i+q.b)*(w-.7),y-.65-(old?0:i*.33),(rnd(i*3+q.a)-.5)*(old?1.6:1.1),m,1.5)}}
   // broken lips where the floor gave way, and rubble deep below
   for(const[e,d]of[[A,1],[Z,-1]])for(let i=0;i<14;i++)rock(.25+rnd(i+e)*.3,'#7a5e3e',e-d*.25+d*rnd(i*7)*.3,-.55-(i%5)*.6,-2+(i*1.37)%4,g,1.3);
   for(let i=0;i<70;i++)rock(.3+rnd(i)*.7,'#4a3826',A+rnd(i+200)*(Z-A),-8-rnd(i+300)*3,-5+rnd(i+400)*6,g,.7);
   // dust haze in the pit and daylight falling through cracks
   for(const[y,z,a]of[[-5.5,-3,.35],[-7,1,.5]])plane(Z-A,4,(A+Z)/2,y,z,[[0,'rgba(200,150,90,0)'],[.5,`rgba(200,150,90,${a*.6})`],[1,'rgba(200,150,90,0)']]);
-  for(const x of[131,171,194]){const r=plane(2.2,12,x,3.5,-4.4,[[0,'rgba(255,225,160,.34)'],[1,'rgba(255,200,120,0)']],THREE.AdditiveBlending);r.rotation.z=.3}
+  for(const x of[171,194]){const r=plane(2.2,12,x,3.5,-4.4,[[0,'rgba(255,225,160,.34)'],[1,'rgba(255,200,120,0)']],THREE.AdditiveBlending);r.rotation.z=.3}
   // ropes hang from a carved beam, on chains from the roof
   B(9,.45,1,'#6b4a2a',180,AY+.25,-.4);for(const d of[-4.2,4.2]){B(.3,.55,1.1,'#c8952f',180+d,AY+.25,-.4);for(let k=0;k<20;k++){const l=add(new THREE.TorusGeometry(.11,.03,5,8),M('#8a6a38'),180+d,AY+.6+k*.3,-.4);l.rotation.y=k%2*1.5708;l.scale.y=1.45}}
   for(const x of ROPE){const r=new THREE.Group();r.position.set(x,AY,0);g.add(r);
@@ -395,7 +400,7 @@ function make(){
   // daylight spilling out of the passage toward the players
   for(const[x,y,w,a]of[[-.6,2.5,2,.24],[.2,2,1.2,.18]]){const r=plane(w,7,E+x-1.4,y,-.6,[[0,`rgba(255,235,185,${a})`],[1,'rgba(255,210,140,0)']],THREE.AdditiveBlending);r.rotation.z=-1.1}
   const day=new THREE.PointLight('#ffe2ae',1.7,13,2);day.position.set(E-.5,3,.5);g.add(day);
-  add(new THREE.BoxGeometry(22,.1,19),M('#c59a66',6,5),219,.02,3.9);   // sandy stone floor at the way out
+  add(new THREE.BoxGeometry(22,.1,30),M('#c59a66',6,8),Z+11,.02,9.4);   // sandy stone floor at the way out
   lamps=(LOW?[0,1]:[0,1,2]).map(()=>{const l=new THREE.PointLight('#ff9a3a',0,15,2);g.add(l);return l});
   coins=coins.filter(c=>c.position.x<112||c.position.x>DOOR||(world.remove(c),false));
   TwinTrekCharacter.weld(g)}   // few draw calls, for phones
@@ -414,24 +419,24 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   if(P.x>DOOR+.7){P.x=DOOR+.7;P.vx=0}
   if(who!==me){who=me;swing=null;fly=0}
   if(playing&&freeze<=0){ropeStep(dt,t);if(swing&&P.buf>0)let_go()}
+  if(playing&&freeze<=0&&!swing&&!P.on&&P.x>START)grab();
   const px=P.x;oldStep(dt,t);
+  for(const h of hazards)if(h.t==='rocks'){h.shadow.visible=false;h.ball.visible=h.ball.visible&&h.by<h.y+8.95}   // no warning
   if(camX>DOOR-24)fx.forEach(f=>f(t));
   flames.forEach(f=>{f.visible=Math.abs(f.position.x-camX)<22;if(f.visible)f.burn(t)});
   const near=flames.slice().sort((a,b)=>Math.abs(a.position.x-camX)-Math.abs(b.position.x-camX));
-  lamps.forEach((l,i)=>{l.position.set(near[i].position.x,3.3,-3.8);l.intensity=camX>112?1.5+Math.sin(t*13+i*2)*.15:0});
+  lamps.forEach((l,i)=>{l.position.set(near[i].position.x,3.3,-3.8);l.intensity=camX>150?1.5+Math.sin(t*13+i*2)*.15:0});
   if(!playing||freeze>0)return;
   if(cpi===FIRST)try{localStorage.setItem('m4t2','1')}catch{}
-  if(swing){const s=swing,dir=keys.r-keys.l;s.w+=(-22/LEN*Math.sin(s.a)+dir*2.1*Math.cos(s.a)-s.w*.25)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
+  if(swing){const s=swing,dir=keys.r-keys.l;const pump=dir||(Math.abs(s.a)<.6?Math.sign(s.w||1)*.6:0);s.w+=(-22/LEN*Math.sin(s.a)+pump*2.4*Math.cos(s.a)-s.w*.2)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
     P.x=ropes[s.i].ax+Math.sin(s.a)*LEN;P.y=AY-Math.cos(s.a)*LEN-HAND;P.vx=P.vy=0;P.on=null;P.coy=0}
   else if(P.on){fly=0;skip=-1}
   else if(fly){fly+=(keys.r-keys.l)*3*dt;P.x=px+fly*dt;P.vx=fly}};
 
 // a fall in Task 2 brings back only the one who fell
-const oldDie=die;die=function(){const out=p=>p.y<-4.6||hurts(p),list=solo?[P,F].filter(out):[P];
-  if(!mine()||!list.length||list.some(p=>p.x<112))return oldDie();
-  const c=L.checks[Math.max(cpi,FIRST-1)];
-  deaths++;sfx('fall');for(const p of list){Object.assign(p,{x:c.x+(p===P?-.5:.5),y:c.y,vx:0,vy:0,on:null});if(p===F)Object.assign(F,{tx:F.x,ty:F.y});else{swing=null;fly=0;P.buf=0}}
-  freeze=.5;hud()};
+// one player falls, both go back to the last checkpoint together (never back into Task 1)
+const oldDie=die;die=function(){if(mine()&&(P.x>112||solo&&F.x>112))cpi=Math.max(cpi,FIRST-1);oldDie()};
+const oldRestart=restart;restart=function(show){swing=null;fly=0;skip=-1;oldRestart(show)};
 
 const oldNext=next;next=function(n){const done=mine();oldNext(n);if(!done)return;
   try{localStorage.removeItem('m4t2')}catch{}
