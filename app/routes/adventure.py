@@ -62,6 +62,10 @@ async def introduce(seats, who):   # database lookups run on the side, so the ga
             post(p, {"t": "pal", "pal": other})
 
 
+def why_not():
+    return "Server database is offline. Try again soon." if auth.offline() else "Sign in to play online."
+
+
 def mapno(v):   # the map a player selected; only players on the same map are put together
     return int(v) if str(v).isdigit() else 0
 
@@ -73,7 +77,7 @@ async def adv(ws: WebSocket):
     try:
         first = await ws.receive_json()
         if auth.URI and not await asyncio.to_thread(auth.user_name, ws.cookies.get("sid")):
-            return await send(ws, {"t": "error", "msg": "Sign in to play online."})
+            return await send(ws, {"t": "error", "msg": await asyncio.to_thread(why_not)})
         for c, r in list(rooms.items()):   # drop rooms empty for 10 minutes
             if not any(r["seats"]) and time.time() - r["idle"] > 600:
                 rooms.pop(c)
@@ -215,7 +219,7 @@ async def lobby(ws: WebSocket):
     key, sid = secrets.token_hex(4), ws.cookies.get("sid")
     name = await asyncio.to_thread(auth.user_name, sid) if auth.URI else "Player " + key[:4]
     if not name:
-        return await send(ws, {"t": "error", "msg": "Sign in to play online."})
+        return await send(ws, {"t": "error", "msg": await asyncio.to_thread(why_not)})
     me = waiting[key] = {"ws": ws, "name": name, "asked": set(), "map": mapno(ws.query_params.get("map")),
                          "region": ws.query_params.get("region", "")[:3]}
     try:
