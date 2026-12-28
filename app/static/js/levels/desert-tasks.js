@@ -240,7 +240,7 @@ const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventList
 // ---------- inside: deep shadow and firelight, with a lower, closer camera ----------
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&R){const out=Math.max(0,Math.min(1,(camX-110)/6,(154-camX)/6),(camX-219)/7),k=(1-fade)*(1-out);   // bright on the desert run
-    sun.intensity*=1-.85*k;hemi.intensity*=1-.6*k;
+    sun.intensity*=1-.92*k;hemi.intensity*=1-.68*k;
     if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
     // look down a little while both shoulder the stone, so both are seen side by side
     const face=S.bx-1.15,near=[P,F].map(p=>!S.done&&p.y<.2&&p.x>face-.9&&p.x<face+.5);
@@ -268,10 +268,15 @@ const art2=(...a)=>window.TwinTrekStone.art2(...a),L=LEVELS[3],[A,Z]=window.Twin
 const mine=()=>level===3;
 // ---------- course ----------
 const stone=(a,b,o)=>Object.assign({a,b,top:0,t:'s'},o),fall=(a,b)=>({a,b,top:0,t:'c'});
-const span=[stone(157.8,161),stone(163,166),fall(168,169.6),stone(171.2,175),   // 1: broken bridge
-  stone(185,189),                                                               // 2: far side of the ropes
-  stone(190.6,192.4,{amp:.9,ph:0}),fall(194.6,196),stone(197.8,199.4,{vy:.8,ph:1}),stone(201.2,202),stone(203.8,205.6),                                              // 3
-  ...[[206.9,208.9,.6],[210.2,212.2,1.2],[213.5,215.5,1.8],[216.9,218.9,.9]].map(([a,b,top],i)=>stone(a,b,{top,vy:.2,ph:i*2,float:true}))];       // 4: floating stones
+// small pads with jumps that need care; wider ones only where a checkpoint is
+const span=[stone(157.8,159.8),stone(161.6,162.9),fall(164.7,165.9),stone(167.7,168.9,{vy:.35,ph:2,float:true}),stone(170.7,175),
+  stone(185,187.5),                                                             // far side of the ropes
+  stone(188.8,194.6,{beam:true}),                                               // balance beam, tips with your weight
+  fall(196,197.1),stone(198.8,200,{vy:.8,ph:1}),stone(201.4,202.4,{amp:.4,ph:2}),stone(204,205.6),
+  ...[[207,208.2,.6],[210,211.2,1.2],[213,214.2,1.8],[216.4,218,.9]].map(([a,b,top],i)=>stone(a,b,{top,vy:.25,ph:i*2,float:true}))];
+// jwalamukhi: lava vents in the gaps. They glow first, then erupt
+const VENTS=[[160.7,0],[169.8,1.4],[203.2,.7],[215.3,2.1]];
+let vents=[],lava=null,beam=null,pits=[];
 // flat temple floor from Task 1 to the gate: a long run, then the broken bridge
 const flat=(a,b)=>({a,b,top:0,t:'g'}),END=276;
 L.p.splice(0,L.p.length,...L.p.filter(q=>q.a<112).map(q=>Object.assign(q,{b:Math.min(q.b,112)})),flat(112,A),...span,flat(Z,END),
@@ -302,7 +307,7 @@ function make(){
   const plane=(w,h,x,y,z,stops,blend)=>{const t=art2(4,128,q=>{const l=q.createLinearGradient(0,0,0,128);stops.forEach(s=>l.addColorStop(...s));q.fillStyle=l;q.fillRect(0,0,4,128)}).t;
     const o=add(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false,blending:blend||THREE.NormalBlending}),x,y,z);o.castShadow=false;return o};
   // far wall with shade falling from the ceiling and rising from the pit
-  B(74,40,.5,'#8a6c4c',187.6,-6,-7.3,g,5.1);
+  B(74,40,.5,'#4e4038',187.6,-6,-7.3,g,5.1);
   plane(74,9,187.6,8,-7,[[0,'rgba(0,0,0,.95)'],[1,'rgba(0,0,0,0)']]);plane(74,16,187.6,-9,-7,[[0,'rgba(0,0,0,0)'],[.7,'rgba(0,0,0,.95)']]);
   // painted frieze of the four signs
   const frieze=art2(512,64,q=>{q.fillStyle='#7a5a34';q.fillRect(0,0,512,64);q.fillStyle='#caa56a';q.fillRect(0,7,512,50);q.strokeStyle='#34200e';for(let i=0;i<8;i++){sign(q,i%4,32+i*64,32,17)}});
@@ -328,10 +333,13 @@ function make(){
   for(let i=0;i<34;i++)rock(.45+rnd(i+500)*.55,i%2?'#7c5b3a':'#96734c',151+rnd(i+501)*1.6-.8,i*.42,-6.6+rnd(i+502),g,.9);
   // the broken spans: separate paving stones on a jagged mass of rock
   for(const q of plats){if(q.a<A||q.a>=Z||q.t==='l')continue;const w=q.b-q.a,x=(q.a+q.b)/2,old=q.t==='c',move=q.amp||q.vy,y=q.base,m=q.m;g.add(m);
+    if(q.beam){m.clear();const b=new THREE.Group();b.position.set(x,0,0);m.add(b);beam={q,b,c:x,th:0};
+      B(w,.3,.9,'#807266',0,-.16,0,b,1.6);for(let i=-2;i<3;i++)B(.12,.34,.94,'#c8952f',i*1.2,-.16,0,b);
+      rock(.55,'#51453c',x,-.95,0,m,1.3);B(.5,4,.5,'#3e332c',x,-3.2,0,m);continue}
     const n=Math.max(2,Math.round(w/.9));
     if(q.float)rock(w*.42,'#7c5f40',x,y-.62,0,m,.75);
-    for(let i=0;i<n;i++)for(let j=0;j<3;j++){const k=q.a*13+i*7+j;B(w/n-.05,.24,.72,old?(k%2?'#9a7650':'#8a6844'):(k|0)%2?'#d8bc8e':'#c6a87a',q.a+w/n*(i+.5),y-.12-rnd(k)*.025,(j-1)*.75,m,1.6)}
-    B(w-.04,.2,2.3,old?'#4a3522':'#8a6c4a',x,y-.34,0,m);
+    for(let i=0;i<n;i++)for(let j=0;j<3;j++){const k=q.a*13+i*7+j;B(w/n-.05,.24,.72,old?(k%2?'#6e5848':'#5e4a3c'):(k|0)%2?'#948578':'#807266',q.a+w/n*(i+.5),y-.12-rnd(k)*.025,(j-1)*.75,m,1.6)}
+    B(w-.04,.2,2.3,old?'#32261c':'#51453c',x,y-.34,0,m);
     if(q.float){}else if(move){for(const d of[-1,1]){B(.12,.34,2.36,'#c8952f',x+d*(w/2-.06),y-.24,0,m);
         for(const z of[-1,1])for(let k=0;k<26;k++){const l=add(new THREE.TorusGeometry(.085,.022,5,8),M('#8a6a38'),x+d*(w/2-.1),y+.1+k*.22,z*1.08,m);l.rotation.y=k%2*1.5708;l.scale.y=1.45;l.castShadow=false}}}
     else if(!q.float)for(let i=0,c=old?3:7;i<c;i++){const k=rnd(q.a*5+i);rock((old?.22:.42)+k*.25,i%2?'#80633f':'#6c5236',q.a+.35+rnd(i+q.b)*(w-.7),y-.65-(old?0:i*.33),(rnd(i*3+q.a)-.5)*(old?1.6:1.1),m,1.5)}}
@@ -347,6 +355,20 @@ function make(){
     for(const s of[0,1]){const pts=[];for(let i=0;i<=120;i++){const a=i*.55+s*3.1416;pts.push(new THREE.Vector3(Math.cos(a)*.04,-LEN*i/120,Math.sin(a)*.04))}
       add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),160,.045,6),M(s?'#d8b878':'#b8945a'),0,0,0,r)}
     add(new THREE.SphereGeometry(.18,12,10),M('#8a5a30'),0,-LEN,0,r);ropes.push({g:r,ax:x,a:0,x,y:AY-LEN})}
+  // inside the pyramid: stepped stone vault overhead, narrowing like the real passages
+  for(let x=158.5;x<=221;x+=9)for(let k=0;k<4;k++)for(const d of[-1,1])B(1.5,.55,1.6,k%2?'#4a3d35':'#5a4b41',x+d*(4-k*1.15),6.2+k*.55,-5.4,g,1.5);
+  B(66,3,1.8,'#2e2621',190,9.8,-5.4,g,3);
+  // lava at the bottom of the pit
+  const lt=art2(256,256,q=>{q.fillStyle='#ff7a00';q.fillRect(0,0,256,256);
+    for(let i=0;i<64;i++){const x=(i%8)*32+16+rnd(i+700)*14-7,y=(i>>3)*32+16+rnd(i+800)*14-7;q.beginPath();
+      for(let k=0;k<7;k++){const a=k*.898,r=10+rnd(i*7+k)*7;q.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}
+      q.closePath();q.fillStyle=['#3a1206','#2a0c04','#54190a'][i%3];q.fill();q.lineWidth=3;q.strokeStyle='#ffb31a';q.stroke()}}).t;
+  lt.wrapS=lt.wrapT=THREE.RepeatWrapping;lt.repeat.set(14,3);lava=lt;
+  const pool=add(new THREE.PlaneGeometry(Z-A+2,13),new THREE.MeshBasicMaterial({map:lt}),(A+Z)/2,-4.35,-1);pool.rotation.x=-1.5708;pool.castShadow=false;
+  plane(Z-A,3.2,(A+Z)/2,-2.8,-4,[[0,'rgba(255,90,0,0)'],[1,'rgba(255,90,0,.55)']],THREE.AdditiveBlending);
+  vents=VENTS.map(([x,ph])=>{add(new THREE.CylinderGeometry(.42,1.15,2,10,1,true),M('#3a2a22',1,1),x,-3.4,0);
+    const mouth=add(new THREE.CircleGeometry(.4,14),new THREE.MeshBasicMaterial({color:'#ff6a00'}),x,-2.42,0);mouth.rotation.x=-1.5708;
+    const jet=fire(g,x,-2.4,0,5);jet.visible=false;return{x,ph,mouth,jet}});
   // the way out: no door. The temple wall has collapsed into a rock passage that opens toward the players
   const E=Z+5;
   // the broken wall stands across the path, turned so its mouth faces the players walking up to it
@@ -407,6 +429,14 @@ function make(){
   for(const[x,z,h]of[[E+13,-6,4.2],[E+15,-8.5,3.3],[E+21,-7,4.8],[E+27,-4.5,3.8]]){lathe([[.24,0],[.17,h*.5],[.13,h]],'#8a623a',x,0,z);
     for(let i=0;i<8;i++){const a=i*.785,l=add(new THREE.SphereGeometry(1,10,6),flatM(i%2?'#4f7f28':'#6a9a34'),x+Math.cos(a)*.9,h-.15,z+Math.sin(a)*.9);l.scale.set(1.15,.06,.26);l.rotation.set(0,-a,-.38)}}
   lamps=(LOW?[0,1]:[0,1,2]).map(()=>{const l=new THREE.PointLight('#ff9a3a',0,15,2);g.add(l);return l});
+  // real fire pits for the flame traps: rough stones, charred logs, glowing coals
+  pits=hazards.filter(h=>h.t==='fire').map(h=>{h.flame.clear();const jet=fire(h.flame,0,.1,0,2.6);
+    h.smoke.forEach(o=>o.material.opacity=0);h.smoke.forEach(o=>o.scale.setScalar(.001));
+    for(let i=0;i<11;i++){const a=i*.571;rock(.2+rnd(i+h.x)*.09,i%2?'#5a5048':'#3e3833',h.x+Math.cos(a)*.72,.16,Math.sin(a)*.72)}
+    for(let i=0;i<4;i++){const l=add(new THREE.CylinderGeometry(.09,.11,1.1,7),M('#2e1a10'),h.x,.3+i*.03,0);l.rotation.set(0,i*.79,1.45)}
+    const coal=new THREE.MeshBasicMaterial({color:'#ff5a10'});
+    for(let i=0;i<14;i++)add(new THREE.DodecahedronGeometry(.07+rnd(i+90)*.05),coal,h.x+(rnd(i+h.x)-.5)*.75,.34,(rnd(i*3+h.x)-.5)*.75);
+    return{h,jet,coal}});
   coins=coins.filter(c=>c.position.x<112||c.position.x>DOOR||(world.remove(c),false));
   TwinTrekCharacter.weld(g)}   // few draw calls, for phones
 
@@ -446,7 +476,18 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   if(who!==me){who=me;swing=null;fly=0}
   if(playing&&freeze<=0){ropeStep(dt,t);if(swing&&P.buf>0)let_go()}
   if(playing&&freeze<=0&&!swing&&!P.on&&P.x>START)grab();
+  // beam: it tips toward the heavier side, so two players can balance each other
+  let slide=0;
+  if(beam){const{q,c}=beam,on=(gone||solo?[P]:[P,F]).concat(solo?[F]:[]).filter(p=>p.x>q.a-.2&&p.x<q.b+.2&&Math.abs(p.y+(p.x-c)*beam.th)<.45);
+    const want=Math.max(-.26,Math.min(.26,on.reduce((n,p)=>n+p.x-c,0)*.09))+Math.sin(t*2.3)*.025;beam.th+=(want-beam.th)*Math.min(1,dt*1.8);beam.b.rotation.z=-beam.th;
+    q.top=-(Math.max(q.a,Math.min(q.b,P.x))-c)*beam.th;q.dy=P.on===q?q.top-P.y:0;if(P.on===q)slide=beam.th*7*dt}
+  if(playing&&freeze<=0)P.x+=slide;
   const px=P.x;oldStep(dt,t);
+  if(lava){lava.offset.x=t*.012;lava.offset.y=Math.sin(t*.4)*.05}
+  pits.forEach(p=>{p.jet.burn(t);const k=(t+p.h.ph)%3.3;p.coal.color.setHSL(.05,1,p.h.hot?.6:.28+(k>1?(k-1)*.3:0))});
+  for(const v of vents){const k=(t+v.ph)%3.2,hot=k>2;v.jet.visible=hot;v.mouth.scale.setScalar(k>1.3?1+Math.sin(t*30)*.12:.6);
+    if(hot){v.jet.scale.set(.34,1.15*Math.min(1,(k-2)*5,(3.2-k)*5),1);v.jet.burn(t)}
+    if(playing&&freeze<=0&&k>2.15&&k<3.05&&(solo?[P,F]:[P]).some(p=>Math.abs(p.x-v.x)<.4&&p.y<1.7)){die();return}}
   for(const h of hazards)if(h.t==='rocks'){h.shadow.visible=false;h.ball.visible=h.ball.visible&&h.by<h.y+8.95}   // no warning
   if(camX>DOOR-24)fx.forEach(f=>f(t));
   [P,F].forEach((p,i)=>{const b=blobs[i],q=plats.find(q=>p.x>q.a+q.off&&p.x<q.b+q.off&&q.top<=p.y+.2);b.visible=!!q&&p.y-q.top<3;if(b.visible){b.position.set(p.x,q.top+.13,0);b.scale.setScalar(Math.max(.35,1-(p.y-q.top)*.25))}});
