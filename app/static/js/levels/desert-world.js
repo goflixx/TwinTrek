@@ -10,9 +10,9 @@ const L=course('The Lost Desert Kingdom','desert',k=>{
   k.ground(76);k.check(73)});
 LEVELS[3]=L;
 // Task 2's broken bridge: no sand, stones or animals over this stretch
-window.TwinTrekChasm=[156,215.6];
+window.TwinTrekChasm=[156,220.6];
 // the temple hall (Task 1 exit to the gate) has no desert props in it
-const hall=x=>x>150&&x<228;
+const hall=x=>x>150&&x<280;
 const chasm=x=>x>window.TwinTrekChasm[0]&&x<window.TwinTrekChasm[1];
 // start of each region, then the end of the map
 const R=[-6,60,112,166,228,284,360],NAMES=['Golden Dunes','Hidden Oasis','Red Canyon','Ancient Ruins','Storm Valley','Lost Kingdom Temple'];
@@ -370,7 +370,7 @@ const oldHorizon=horizon;horizon=function(end,T){if(T!==THEMES.desert)return old
   crownGeo=makeCrown();crownMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:'#0c1604'});
   const px=new Uint8Array(32*64*4);for(let x=0;x<32;x++){const ph=hash(x+1)*7,sh=.45+hash(x+2)*.55,edge=Math.min(1,Math.min(x,31-x)/5);for(let y=0;y<64;y++){const v=Math.max(0,Math.sin(y*.39+ph))*sh;px.set([110+145*v,200+55*v,215+40*v,230*edge],(y*32+x)*4)}}
   falls=new THREE.DataTexture(px,32,64,THREE.RGBAFormat);falls.wrapT=THREE.RepeatWrapping;falls.magFilter=THREE.LinearFilter;falls.repeat.set(1,2);falls.needsUpdate=true;
-  terrain();distant();scatter();dunes();oasis();storm();temple();puffs();wildlife();
+  terrain();distant();scatter();dunes();oasis();temple();puffs();wildlife();
   sky=makeSky();dust=makeDust();far=landmark();
   // two lamps follow whichever torches and crystals are nearest
   lights=Array.from({length:LOW?1:2},()=>{const l=new THREE.PointLight('#ff8a28',0,12,2);world.add(l);return l})};
@@ -383,7 +383,7 @@ const oldMove=moveWorld;moveWorld=function(dt,t){oldMove(dt,t);if(mine())clock=t
 const col=(a,b,k)=>new THREE.Color(a).lerp(new THREE.Color(b),k);
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&sky){const t=clock%100000,x=camX;
-    const under=smooth(162,180,x)*(1-smooth(214,232,x)),windy=smooth(222,238,x)*(1-smooth(276,292,x)),eve=smooth(262,335,x);
+    const under=smooth(162,180,x)*(1-smooth(218,228,x)),windy=0,eve=smooth(262,335,x);
     const top=col('#3d8fd6','#6a5a9e',eve).lerp(new THREE.Color('#8c9bb0'),windy*.55),low=col('#f6e2b8','#ffad6a',eve).lerp(new THREE.Color('#d9b27c'),windy*.65);
     sky.material.uniforms.top.value.copy(top);sky.material.uniforms.low.value.copy(low);sky.position.copy(c.position);
     sun.color.copy(col('#fff0c8','#ffb066',eve));sun.intensity=.72-under*.42-windy*.08;hemi.intensity=.56-under*.16;hemi.color.copy(col('#ffffff','#a9bde8',under));
