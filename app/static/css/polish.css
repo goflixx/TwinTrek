@@ -70,6 +70,10 @@ body #art #aPlay:active{translate:0 .4cqw}
 #prof.msgs .find button{padding:0 14px}
 #prof.msgs #emob{width:42px;padding:0;font-size:20px;line-height:1}
 #prof.msgs #pmsg{margin:4px 0 0}#prof.msgs #pmsg:empty{display:none}
+#clist .st,#rlist .st{font:600 11px Outfit,sans-serif;font-style:normal;white-space:nowrap;color:#9fb6c0}
+#rlist .st{display:block}
+#clist .st.on,#rlist .st.on{color:#4ade80}
+#clist .st.on::before,#rlist .st.on::before{content:"● "}
 /* Friends and Recently played side by side */
 .pav{width:34px;height:34px;flex-shrink:0;border-radius:50%;background:#24404f;object-fit:cover}
 #prof.msgs .cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
