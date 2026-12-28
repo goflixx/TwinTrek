@@ -1,9 +1,12 @@
-// Developer mode (solo only). Tap "Cleared x of 4 maps" or the in-game "Level" bar 5 times, then type the developer ID.
+// Developer mode (solo and online). Tap "Cleared x of 4 maps" or the in-game "Level" bar 5 times, then type the developer ID.
 (()=>{
 const DEV_ID='harshi-dev';                 // change this to your own ID
-let on=false,fly=false,god=false,up=0,down=0,taps=0,timer=0;
+let on=false,fly=false,god=false,up=0,down=0,taps=0,timer=0,used=false,matePower=false;
 try{on=sessionStorage.getItem('dev')==='1'}catch{}
-const active=()=>on&&solo;
+const active=()=>on;
+// the friend's phone is told, so both stay on the same checkpoint and map
+const tell=m=>{if(!solo)send({t:'dev',level,...m})};
+const power=()=>{if(fly||god)used=true;tell({power:fly||god})};
 
 document.head.insertAdjacentHTML('beforeend',`<style>
 #dev{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:calc(50% + 32px);transform:translateX(-50%);z-index:9;display:none;align-items:center;gap:4px;padding:3px;border-radius:10px;background:rgba(14,18,28,.82);border:1px solid rgba(255,255,255,.14);font:600 11px system-ui,sans-serif;color:#fff;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -29,23 +32,26 @@ const button=(text,tap)=>{const b=document.createElement('button');b.type='butto
   if(tap)b.onclick=()=>{b.blur();if(active()&&playing)tap(b)};box.append(b);return b};
 const hold=(b,set)=>{b.onpointerdown=e=>{e.preventDefault();set(1)};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>set(0)};
 
-const flyBtn=button('Fly',()=>setFly(!fly));
+const flyBtn=button('Fly',()=>{setFly(!fly);power()});
 const upBtn=button('▲'),downBtn=button('▼');hold(upBtn,v=>up=v);hold(downBtn,v=>down=v);
 const setFly=v=>{fly=v;up=down=0;flyBtn.classList.toggle('lit',v);upBtn.hidden=downBtn.hidden=!v;P.vx=P.vy=0};
 setFly(false);
-button('Skip task',()=>{const c=LEVELS[level].checks;
-  if(cpi+1>=c.length)return finish(level+1);       // no checkpoint left: finish the map
-  reached(cpi+1);restart(false)});
-button('Skip map',()=>finish(level+1));
-button('God',b=>{god=!god;b.classList.toggle('lit',god)});
-button('Restart',()=>restart(false));
+const jump=i=>{used=true;reached(i);restart(false)};
+const mapDone=to=>{playing=false;pick=to;cards();say('Developer mode: map finished (not saved)');
+  $('menu').classList.add('won');$('nextBtn').onclick=()=>{if(!solo)send({t:'go',n:to});go(to)}};
+const skipMap=()=>{const to=(level+1)%LEVELS.length;tell({map:to});mapDone(to)};
+button('Skip task',()=>{if(cpi+1>=LEVELS[level].checks.length)return skipMap();   // no checkpoint left
+  const i=cpi+1;tell({cp:i});jump(i)});
+button('Skip map',skipMap);
+button('God',b=>{god=!god;b.classList.toggle('lit',god);power()});
+button('Restart',()=>{tell({again:1});restart(false)});
 const hideBtn=button('Hide'),showBtn=button('DEV ▾');showBtn.className='show';
 // these work even between maps, so they do not wait for play
 hideBtn.onclick=()=>{up=down=0;box.classList.add('min')};showBtn.onclick=()=>box.classList.remove('min');
 button('Exit').onclick=()=>setMode(false);
 
-// show the panel only while playing solo in developer mode
-setInterval(()=>{const show=active()&&playing;box.style.display=show?'flex':'none';if(!show)up=down=0},200);
+// show the panel only while playing in developer mode; online it sits below the voice buttons
+setInterval(()=>{const show=active()&&playing;box.style.display=show?'flex':'none';box.style.marginTop=solo?'':'56px';if(!show)up=down=0},200);
 addEventListener('keydown',e=>{if(e.key==='ArrowUp')up=1;if(e.key==='ArrowDown')down=1});
 addEventListener('keyup',e=>{if(e.key==='ArrowUp')up=0;if(e.key==='ArrowDown')down=0});
 
@@ -57,20 +63,25 @@ const lastStep=step;step=function(dt,t){
   P.x=Math.max(-5.5,Math.min(LEVELS[level].end-.6,x+(keys.r-keys.l)*12*dt));
   P.y=Math.max(-3,Math.min(14,y+(up-down)*8*dt));
   P.vx=P.vy=0;P.on=null;
-  Object.assign(F,{x:P.x,y:P.y,tx:P.x,ty:P.y,vy:0})};
+  if(solo)Object.assign(F,{x:P.x,y:P.y,tx:P.x,ty:P.y,vy:0})};   // online, the friend moves on their own phone
 const lastDie=die;die=function(){if((fly||god)&&active())return;lastDie()};
 
 // every map can be picked; real progress is not changed
 const lastCards=cards;cards=function(){lastCards();if(!on)return;
   $('levels').querySelectorAll('button[data-i]').forEach(b=>b.disabled=false)};
-// a map finished in developer mode is not saved and gives no reward
-const lastNext=next;next=function(n){if(!active())return lastNext(n);
-  const to=n%LEVELS.length;playing=false;pick=to;cards();say('Developer mode: map finished (not saved)');
-  $('menu').classList.add('won');$('nextBtn').onclick=()=>go(to)};
+// a map finished with developer powers is not saved and gives no reward, on either phone
+const lastNext=next;next=function(n){if(!(used||(solo&&on)))return lastNext(n);mapDone(n%LEVELS.length)};
+const lastBuild=build;build=function(n){used=fly||god||(!solo&&matePower);lastBuild(n)};
+// what the friend's developer buttons did
+const lastLink=connect;connect=function(...args){matePower=false;lastLink(...args);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
+  if(m.t!=='dev')return;
+  if('power'in m){matePower=!!m.power;if(matePower)used=true;return}
+  if(m.level!==level||!playing)return;
+  if('map'in m)mapDone(m.map);else if('cp'in m)jump(m.cp);else if(m.again)restart(false)})};
 
-const setMode=v=>{on=v;if(!v){setFly(false);god=false;box.querySelector('.lit')?.classList.remove('lit')}box.classList.remove('min');
+const setMode=v=>{on=window.devOn=v;if(!v){setFly(false);god=false;power();box.querySelector('.lit')?.classList.remove('lit')}box.classList.remove('min');
   try{sessionStorage.setItem('dev',v?'1':'0')}catch{}
-  pick=null;cards()};
+  if(!playing)pick=null;cards()};
 // blur first, so the phone keyboard goes away with the box
 const shut=()=>{input.blur();input.value='';note.textContent='';dlg.close()};
 const unlock=()=>{if(input.value.trim()!==DEV_ID){note.textContent='Wrong ID';return}shut();setMode(true)};
@@ -88,5 +99,6 @@ for(const b of[no,ok])b.addEventListener('pointerdown',e=>e.preventDefault());
 // works on the maps screen text and on the "Level 1" bar inside a map
 $('hud').style.cssText+=';pointer-events:auto;cursor:pointer';
 for(const id of['done','hud'])$(id).addEventListener('click',tap5);
+window.devOn=on;
 if(on)cards();
 })();
