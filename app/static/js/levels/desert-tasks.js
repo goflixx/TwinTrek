@@ -244,7 +244,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
     // look down a little while both shoulder the stone, so both are seen side by side
     const face=S.bx-1.15,near=[P,F].map(p=>!S.done&&p.y<.2&&p.x>face-.9&&p.x<face+.5);
-    R.peek+=((near[0]&&near[1]?1:0)-R.peek)*.08;c.position.y+=2.2*R.peek;c.position.x-=6.5*R.peek;c.lookAt(camX,camY+1+.7*k-.4*R.peek,0);
+    R.peek+=((near[0]&&near[1]?1:0)-R.peek)*.08;c.position.y+=1.8*R.peek;c.position.x-=1.8*R.peek;c.lookAt(camX,camY+1+.7*k-.4*R.peek,0);
     [0,1].forEach(i=>{R.side[i]+=((near[i===me?0:1]?1:0)-R.side[i])*.15;kids[i].position.z+=((i?.62:-.62)-kids[i].position.z)*R.side[i]});
     // climbing: hand over hand on the rungs, knees stepping up
     [0,1].forEach(i=>{const p=i===me?P:F,pull=i===me&&climb;
