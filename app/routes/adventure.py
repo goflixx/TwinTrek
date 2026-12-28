@@ -226,10 +226,12 @@ def together(a, b):
 
 async def roster():
     for k, p in list(waiting.items()):
-        others = [(i, q) for i, q in list(waiting.items()) if i != k and q["map"] == p["map"]]
+        others = [(i, q) for i, q in list(waiting.items()) if i != k]
         await send(p["ws"], {"t": "players", "region": REGION,
                              "list": [{"id": i, "name": q["name"]} for i, q in others if together(p, q)],
-                             "elsewhere": sum(not together(p, q) for i, q in others)})
+                             # waiting players who cannot be paired yet, so the phone can say why
+                             "others": [{"name": q["name"], "map": q["map"], "region": q["region"]}
+                                        for i, q in list(waiting.items()) if i != k and not together(p, q)][:4]})
 
 
 @router.websocket("/lobby")
@@ -241,6 +243,8 @@ async def lobby(ws: WebSocket):
         return await send(ws, {"t": "error", "msg": "Sign in to play online."})
     me = waiting[key] = {"ws": ws, "name": name, "asked": set(), "map": mapno(ws.query_params.get("map")),
                          "region": ws.query_params.get("region", "")[:3]}
+    print(f"lobby: joined, map {me['map'] + 1}, region {me['region'] if me['region'].isalpha() else 'auto'}, "
+          f"{len(waiting)} waiting", flush=True)
     try:
         await roster()
         while True:
