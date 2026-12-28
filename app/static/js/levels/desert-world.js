@@ -347,7 +347,8 @@ function puffs(){for(let i=0;i<14;i++){const base=i<9?i*6:232+(i-9)*10,m=plain(n
 // ---------- wildlife ----------
 const Z=window.TwinTrekDesertAnimals;
 function wildlife(){Z.clear();const on=(z)=>x=>ground(x,z);
-  const put4=(type,x0,x1,z,o={})=>hall(x0)||Z.add(type,world,Object.assign({x0,x1,z,heightAt:on(z),y:ground(x0,z)},o));
+  const roam=(type,x0,x1)=>type==='snake'||type==='scorpion'||type==='tortoise'?x0+Math.sign(x1-x0||1)*Math.max(4,Math.abs(x1-x0)):x1;
+  const put4=(type,x0,x1,z,o={})=>(x1=roam(type,x0,x1),o.rest=Math.min(o.rest===undefined?5:o.rest,type==='croc'?o.rest:1.5),hall(x0))||Z.add(type,world,Object.assign({x0,x1,z,heightAt:on(z),y:ground(x0,z)},o));
   put4('camel',5,15,-7.2,{speed:.8,rest:6});put4('camel',17,12,-9.4,{speed:.6,rest:8,scale:.85,graze:true});put4('camel',29,38,-4.9,{speed:.7,rest:7});
   put4('camel',64,69.500,-5.2,{speed:.5,rest:11,graze:true,scale:.95});put4('camel',292,304,-4.6,{speed:.75,rest:6});put4('camel',285,289,-6.5,{rest:9,scale:.85});
   put4('tortoise',66,72,-2.9,{speed:.16,rest:8,scale:.9});put4('tortoise',105,108,-7,{speed:.12,rest:12,scale:.7});put4('tortoise',320,325,-2.8,{speed:.14,rest:10});
@@ -357,7 +358,7 @@ function wildlife(){Z.clear();const on=(z)=>x=>ground(x,z);
   put4('croc',76,84,-8.5,{speed:.55,rest:2,swim:true,heightAt:()=>-.6});put4('croc',102,91,-10,{speed:.4,rest:3,swim:true,heightAt:()=>-.6,scale:.85});
   for(const[x,r]of[[76.500,13],[95,7]]){rockAt(x,-.38,-4.7,1.5,.22,.85,'#a98c66',x|0);put4('croc',x-.1,x+.1,-4.7,{speed:.02,rest:r,heightAt:()=>-.2,scale:.85})}
   for(const[x,z]of[[31,1.75],[46,-2.4],[143,1.8],[173,-2.3],[269,1.7],[311,-2.4]])put4('scorpion',x,x+1.6,z,{speed:.28,rest:4,scale:1.15});
-  for(const[x,c]of[[17,'#8a7a2e'],[39,'#6e3a1c'],[53,'#57702a']])put4('snake',x,x+1.4,-1.6,{speed:.3,rest:3,color:c,scale:1.25});
+  for(const[x,c]of[[17,'#c9a265'],[39,'#b98a52'],[53,'#d4b47a']])put4('snake',x,x+1.4,-1.6,{speed:.3,rest:3,color:c,scale:1.25});
   // eagles circle the peaks and come down to rest on a rock
   [[20,7.5,-12,[24,3.4,-10]],[134,8.4,-9,[145,3.95,-5.6]],[257,8,-10,[255,4.3,-9]],[330,9,-12,[320,7.5,-9.6]]].forEach(([x,y,z,perch],i)=>x===134||Z.add('eagle',world,{x0:x,x1:x,y,z,radius:7+i,speed:.32,phase:i*.27,perch,scale:1.15}));
   mesa(24,-.3,-10,.9,3.5,TAN,24)}
