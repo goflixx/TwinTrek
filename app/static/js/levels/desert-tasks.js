@@ -222,6 +222,7 @@ function solid(px,py,dt){
   if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?FOOT:LEDGE[1]+.3;P.vx=0}}
 
 window.TwinTrekStone={masonry,fire,sign,art2};
+window.TwinTrekTask1={get S(){return S},get R(){return R}};
 const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;lad=false;fade=1;R=make()};
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
   if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:Math.min(P.x,FOOT+.1),y:P.y};sfx('box');return}   // hands reach the edge
@@ -595,6 +596,7 @@ const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
 const oldBuild=build;build=function(n){held=false;pal=null;near=0;window.TwinTrekCalm=false;oldBuild(n);if(!mine())return;stall();
   apple=fruit(.14);apple.visible=false;world.add(apple);
   hearts=Array.from({length:8},()=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:heart,transparent:true,depthWrite:false}));h.visible=false;world.add(h);return h})};
+window.TwinTrekFeed={get pal(){return pal},get held(){return held},get apple(){return apple}};
 // pose the camel: walking, standing, or head down to eat
 function animate(dt,walking,dip){const a=pal.a;clock+=dt;
   a.pose(walking?{x0:0,x1:1e4,speed:1.6,rest:1,phase:0}:{x0:0,x1:0,speed:1,rest:4,phase:((1+Math.min(.5,dip)*4-clock)%10+10)%10,graze:dip>0},clock)}
@@ -678,4 +680,90 @@ const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!g)return;
   if(fly===1&&(solo||F.x>WX+5&&F.y<2)){sail+=dt;boat.position.x=BX+Math.max(0,sail-1)*2.2;
     if(sail>8&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}}
 };
+})();
+
+// Map 4: the friend never sinks into stone, both phones see the apple and camel,
+// and pushing the great stone opens a roof hatch that lowers a ladder.
+(()=>{
+const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
+const BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,DOOR=101.6,SEAL=109.6,FOOT=LEDGE[0]-.55,LX=LEDGE[0]-.14,ROOF=4.75,DROP=2;
+const T=()=>window.TwinTrekTask1,Feed=()=>window.TwinTrekFeed;
+let X=null,pal=null,sent=0,wasOn=false,near=0,clock=0;
+
+// ---------- 1. the friend stays outside walls, stones and doors ----------
+function keepOut(p,px){const{S,R}=T();if(!S||!R)return;
+  for(const[x,half,top,open]of[[R.bx,1.15,2.2,S.done],[DOOR,.65,4.6,S.lock],[SEAL,.65,4.6,S.open]])
+    if(!open&&p.y<top&&Math.abs(p.x-x)<half)p.x=x+(px<x?-half:half);
+  if(p.x>FOOT&&p.x<LEDGE[1]+.3&&p.y<H-.3){
+    if(px>=LEDGE[0]&&px<=LEDGE[1])p.y=H;else p.x=px<(LEDGE[0]+LEDGE[1])/2?FOOT:LEDGE[1]+.3}}
+const oldFollow=follow;follow=function(dt){const px=F.x;oldFollow(dt);if(mine())keepOut(F,px)};
+
+// ---------- 3. roof hatch and lowering ladder ----------
+function make(){const g=new THREE.Group();world.add(g);
+  const mat=(c,map)=>new THREE.MeshPhongMaterial({color:c,map:map||null,shininess:6});
+  const box=(w,h,d,c,x,y,z,map,par=g)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,map));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;par.add(m);return m};
+  const stone=window.TwinTrekStone.masonry;
+  box(3.2,2.7,3,'#a98c66',LX,ROOF+1.35,-.75,stone);                       // thick roof that hides the ladder
+  box(1,.04,.8,'#070504',LX,ROOF-.02,.35);                                 // the dark opening
+  for(const d of[-.62,.62])box(.22,.2,1,'#d6bc94',LX+d,ROOF-.08,.35,stone);
+  const doors=[-1,1].map(s=>{const m=box(.52,.14,.9,'#8a7050',LX+s*.26,ROOF-.1,.35,stone);box(.08,.05,.5,'#b08438',-s*.14,-.09,0,null,m);return{m,s}});
+  const ray=new THREE.Mesh(new THREE.PlaneGeometry(1,ROOF),new THREE.MeshBasicMaterial({color:'#ffe2a0',transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  ray.position.set(LX,ROOF/2,-.1);g.add(ray);
+  const ropes=[-.3,.3].map(z=>box(.035,1,.035,'#c2a066',LX,ROOF,.35+z));
+  const l=T().R.ladder;                                                      // detail on the ladder itself
+  l.children.forEach(m=>{if(m.geometry.type==='CylinderGeometry'){m.material.map=TEX.wood||null;m.material.needsUpdate=true}});
+  for(const z of[-.3,.3]){const hook=new THREE.Mesh(new THREE.TorusGeometry(.12,.03,8,14,4.2),mat('#c89a3c'));hook.position.set(.06,.04,z);l.add(hook);
+    box(.14,.12,.14,'#b08438',0,-H+.06,z,null,l)}
+  X={doors,ray,ropes,t:0,open:0,shut:false}}
+function hatch(dt){const{S,R}=T(),l=R.ladder;
+  if(S.done){if(!X.t&&!S.rope)sfx('box');X.t=S.rope?DROP+1:X.t+dt}
+  const down=Math.max(0,Math.min(1,(X.t-.5)/(DROP-.5)));
+  if(host()&&S.done&&!S.rope&&X.t>=DROP){S.rope=true;sfx('win')}            // climbable once it lands
+  const up=p=>p.x>LEDGE[1]||(p.x>LEDGE[0]+.6&&p.y>H-.4);
+  if(S.rope&&up(P)&&(gone||up(F)))X.shut=true;                              // both are up: the roof closes
+  const want=X.shut?0:S.done?1:Math.max(0,Math.min(1,(R.bx-BLOCK)/(SLOT-BLOCK)))*.8;
+  X.open+=(want-X.open)*Math.min(1,dt*3);
+  X.doors.forEach(d=>d.m.position.x=LX+d.s*(.26+.55*X.open));
+  X.ray.material.opacity=.22*X.open;
+  R.coil.visible=false;l.visible=S.done||S.rope;l.scale.y=1;
+  const top=ROOF+H+.1;l.position.y=top+(H-top)*down;l.rotation.z=down<1?Math.sin(X.t*9)*.03*(1-down):0;
+  X.ropes.forEach(r=>{const len=ROOF-l.position.y;r.visible=S.done&&down<1&&len>0;r.scale.y=Math.max(.01,len);r.position.y=ROOF-len/2})}
+
+// ---------- 2. the apple and the camel, on both phones ----------
+function tellFriend(){const now=performance.now(),f=Feed(),q=f.pal,on=!!(q||f.held);
+  if(solo||(!on&&!wasOn)||(on&&now-sent<80))return;sent=now;wasOn=on;
+  const m={t:'camel',level,held:f.held};
+  if(q){const r=q.a.root;Object.assign(m,{i:window.TwinTrekDesert.animals.indexOf(q.a),mode:q.mode,mt:q.t,side:q.side,x:r.position.x,y:r.position.y,z:r.position.z,ry:r.rotation.y})}
+  send(m)}
+function mirror(dt,t){const m=pal,apple=X.apple;apple.visible=false;X.hearts.forEach(h=>h.visible=false);
+  if(!m||gone)return;
+  const a=window.TwinTrekDesert.animals[m.i];
+  if(a){a.held=true;const r=a.root;r.visible=true;r.position.set(m.x,m.y,m.z);r.rotation.y=m.ry;clock+=dt;
+    const walking=m.mode==='come'||m.mode==='go',dip=m.mode==='love'?Math.min(.08,m.mt*.12):m.mode==='eat'?m.mt*.8:0;m.mt+=dt;
+    a.pose(walking?{x0:0,x1:1e4,speed:1.6,rest:1,phase:0}:{x0:0,x1:0,speed:1,rest:4,phase:((1+Math.min(.5,dip)*4-clock)%10+10)%10,graze:dip>0},clock);
+    if(m.mode==='thank')a.fed=true}
+  apple.visible=m.held||m.mode==='eat';
+  if(apple.visible){const hand=kids[1-me].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(apple.position);apple.position.y+=.05;apple.position.z+=.08;apple.scale.setScalar(1);
+    if(a&&m.mode==='eat'){const k=Math.min(1,m.mt/.7);apple.position.lerp({x:m.x-m.side*1.85*a.scale,y:m.y+.8*a.scale,z:m.z},k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,m.mt-.8)/1.1));apple.visible=m.mt<1.9}}
+  if(['love','eat','thank'].includes(m.mode)){window.TwinTrekCalm=true;
+    X.hearts.forEach((h,i)=>{const k=(t*.6+i/6)%1;h.visible=true;h.position.set(m.x-m.side*1.2+Math.sin(i*2.4+t)*.45,m.y+1.6+k*1.7,m.z+.3);h.scale.setScalar(.35*Math.sin(k*3.14)+.01)})}}
+// one close-up for both phones: it frames both players and the camel
+window.TwinTrekClose=c=>{if(!mine())return;const f=Feed(),q=f.pal,xs=[];
+  if(q||f.held)xs.push(q?q.a.root.position.x:P.x);
+  if(pal&&!gone&&!solo)xs.push(pal.mode?pal.x:F.x);
+  const on=xs.length>0;near+=((on?1:0)-near)*.05;
+  if(on){xs.push(P.x);if(!gone)xs.push(F.x);const a=Math.min(...xs),b=Math.max(...xs);X.fx=(a+b)/2;X.fz=Math.max(6.5,((b-a)/2+2)/(.466*c.aspect));X.fy=gone?P.y:(P.y+F.y)/2}
+  if(near<.01||X.fx===undefined)return;
+  c.position.x+=(X.fx-c.position.x)*near;c.position.y+=(X.fy+2.6-c.position.y)*near;c.position.z+=(X.fz-c.position.z)*near;
+  c.lookAt(camX+(X.fx-camX)*near,camY+1+(X.fy+1.2-camY-1)*near,0)};
+
+const oldBuild=build;build=function(n){pal=null;X=null;near=0;wasOn=false;oldBuild(n);if(!mine())return;make();
+  X.apple=Feed().apple.clone();world.add(X.apple);
+  const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');q.fillStyle='#ff3d6e';q.font='56px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('♥',32,34);
+  const tex=new THREE.CanvasTexture(c);
+  X.hearts=Array.from({length:6},()=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));h.visible=false;world.add(h);return h})};
+const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!X||!T().R)return;
+  hatch(dt);if(playing)tellFriend();mirror(dt,t)};
+const oldConnect=connect;connect=function(...a){oldConnect(...a);pal=null;ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
+  if(m.t==='camel'&&m.level===level&&mine())pal=m.held||m.mode?m:null})};
 })();
