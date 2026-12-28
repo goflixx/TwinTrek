@@ -13,6 +13,14 @@ const ITEMS={shirt:[C('','Classic',0),C('#2f7de1','Striped tee',20),C('#2f9e44',
  shoes:[C('','Classic',0),C('#2f9e44','Runners',20),C('#f08c00','High tops',20),C('#222222','Trek boots',20),C('#f4f4f4','Racers',30),C('#ffd21a','Winged gold',60)],
  cap:[C('','No cap',0),C('#2f7de1','Badge cap',20),C('#222222','Headphone cap',20),C('#e5394b','Propeller cap',20),C('hat:#d9b25a','Straw hat',40),C('crown:#ffd21a','Crown',100)],
  bag:[C('','Classic',0),C('#2f7de1','Camper',20),C('#2f9e44','Climber',20),C('#222222','Ranger',20),C('#e5394b','Explorer',30),C('#ffd21a','Jet pack',60)]};
+// jungle collection: explicit high prices (keep each at 2000 or less, the server's limit per sync)
+const WILD={leopard:'Leopard',tiger:'Tiger',zebra:'Zebra',giraffe:'Giraffe',snake:'Snake',jungle:'Jungle leaf'};
+const wild=(t,kind,word,base)=>Object.entries(WILD).forEach(([k,n],i)=>ITEMS[t].push([kind+':'+k,n+' '+word,base+i*100]));
+wild('shirt','skin','top',400);wild('shirt','dress','dress',1200);wild('pants','skin','pants',350);wild('shoes','skin','shoes',300);
+function party(){const b=document.createElement('div');b.style.cssText='position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9';
+  for(let i=0;i<70;i++){const c=document.createElement('i');c.style.cssText=`position:absolute;top:-16px;left:${Math.random()*100}%;width:8px;height:14px;background:hsl(${i*47%360},90%,60%)`;b.append(c);
+    c.animate([{transform:'none'},{transform:`translate(${Math.random()*120-60}px,110vh) rotate(${Math.random()*900}deg)`}],{duration:1300+Math.random()*900,fill:'forwards'})}
+  $('shop').append(b);setTimeout(()=>b.remove(),2300);sfx('coin')}
 let tab='shirt',pr;const pics={};
 function picture(look,back,girl){const id=JSON.stringify(look)+back+girl;if(pics[id])return pics[id];
   if(!pr){const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(2);r.setSize(200,260);const sc=new THREE.Scene(),c=new THREE.PerspectiveCamera(36,200/260,.1,20);
@@ -50,7 +58,7 @@ function openShop(){trial=null;ang=tab==='bag'?2.6:.35;$('shop').hidden=false;sh
 $('shop').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.close){trial=null;return $('shop').hidden=true}
   if(d.tab){tab=d.tab;trial=null;ang=tab==='bag'?2.6:.35;return shop()}
-  if(d.buy){const[v,name,price]=trial;if(S.coins<price)return shop(`You need ${price-S.coins} more coins for ${name}.`);S.coins-=price;S.add-=price;S.own.push(tab+v);trial=null;wear(v);return shop(`${name} is yours.`)}
+  if(d.buy){const[v,name,price]=trial;if(S.coins<price){$('info').querySelector('p').textContent=`Not enough coins! You need ${price-S.coins} more. Play the game to earn coins, or tap + on the home screen for free daily coins.`;return $('info').showModal()}S.coins-=price;S.add-=price;S.own.push(tab+v);trial=null;wear(v);party();return shop(`🎉 Congratulations! ${name} is yours.`)}
   const it=ITEMS[tab][d.i];if(has(tab,it[0],it[2])){trial=null;wear(it[0])}else trial=it;shop()};
 $('solo').addEventListener('click',()=>{dress(0,S.look);dress(1,{g:S.look.g==='girl'?'boy':'girl'})});
 $('pub').onclick=()=>{connect('',false,true);immersive()};
