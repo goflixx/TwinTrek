@@ -13,7 +13,10 @@ const smooth=k=>k<=0?0:k>=1?1:k*k*(3-2*k);
 const eyes=(p,x,y,z,r=.025)=>{for(const d of[-1,1])blob('#1c120c',p,x,y,d*z,r,r,r)};
 
 // walk from a to b, rest, walk back, rest
-function pace(t,o){const walk=Math.abs(o.x1-o.x0)/o.speed||1,T=2*(walk+o.rest),k=(t+o.phase)%T;
+function pace(t,o){
+  // loop: walk a full circle, always facing the way it is going
+  if(o.loop){const cx=(o.x0+o.x1)/2,rx=Math.abs(o.x1-o.x0)/2,rz=o.loop,u=t*o.speed/((rx+rz)/2)+o.phase;
+    return{x:cx+Math.cos(u)*rx,z:o.z+Math.sin(u)*rz,dir:1,moving:true,rest:0,ry:Math.atan2(-Math.cos(u)*rz,-Math.sin(u)*rx)}}const walk=Math.abs(o.x1-o.x0)/o.speed||1,T=2*(walk+o.rest),k=(t+o.phase)%T;
   const leg=(from,to,u)=>u<walk?{x:from+(to-from)*(u/walk),dir:Math.sign(to-from)||1,moving:true,rest:0}:{x:to,dir:Math.sign(to-from)||1,moving:false,rest:(u-walk)/o.rest};
   const s=k<T/2?leg(o.x0,o.x1,k):leg(o.x1,o.x0,k-T/2);
   // turn round during the last part of a rest instead of snapping
@@ -158,6 +161,6 @@ function add(type,world,o){const root=new THREE.Group();root.userData.color=o.co
 function update(t,camX){for(const a of list){
   const near=Math.abs((a.x0+a.x1)/2-camX)<Math.abs(a.x1-a.x0)/2+(a.type==='eagle'?55:36);a.root.visible=near;
   if(!near||a.held)continue;const s=a.pose(a,t);
-  if(s){const y=a.heightAt?a.heightAt(s.x):a.y;a.root.position.set(s.x,y,a.z);a.root.rotation.y=s.ry}}}
+  if(s){const y=a.heightAt?a.heightAt(s.x,s.z):a.y;a.root.position.set(s.x,y,s.z??a.z);a.root.rotation.y=s.ry}}}
 return{list,add,update,clear(){list.length=0}};
 })();
