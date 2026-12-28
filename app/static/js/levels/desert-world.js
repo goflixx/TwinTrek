@@ -399,6 +399,14 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     far.position.set(x+(L.door-x)*.11,-1,-100);far.visible=x<282&&under<.5}
   render(s,c)};
 
+// ---------- soft desert wind ----------
+let air=null;
+setInterval(()=>{const on=playing&&mine()&&window.TwinTrekSound();if(!ac||(!air&&!on))return;
+  if(!air){const b=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=(v+.02*(Math.random()*2-1))/1.02;d[i]=v*3.5}
+    const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;n.loop=true;f.type='bandpass';f.frequency.value=420;f.Q.value=.7;g.gain.value=0;n.connect(f).connect(g).connect(ac.destination);n.start();air={f,g}}
+  const now=ac.currentTime,gust=Math.sin(now*.37)*.6+Math.sin(now*.91)*.4;
+  air.g.gain.setTargetAtTime(on?.11+gust*.05:0,now,.6);air.f.frequency.setTargetAtTime(420+gust*170,now,.8)},300);
+
 // ---------- the picture on the map card ----------
 art[3]=(()=>{const c=document.createElement('canvas'),g=c.getContext('2d');c.width=480;c.height=300;
   const poly=(f,...p)=>{g.fillStyle=f;g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.fill()};
