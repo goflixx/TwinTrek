@@ -10,9 +10,9 @@ const L=course('The Lost Desert Kingdom','desert',k=>{
   k.ground(76);k.check(73)});
 LEVELS[3]=L;
 // Task 2's broken bridge: no sand, stones or animals over this stretch
-window.TwinTrekChasm=[156,207.6];
+window.TwinTrekChasm=[156,215.6];
 // the temple hall (Task 1 exit to the gate) has no desert props in it
-const hall=x=>x>112&&x<228;
+const hall=x=>x>150&&x<228;
 const chasm=x=>x>window.TwinTrekChasm[0]&&x<window.TwinTrekChasm[1];
 // start of each region, then the end of the map
 const R=[-6,60,112,166,228,284,360],NAMES=['Golden Dunes','Hidden Oasis','Red Canyon','Ancient Ruins','Storm Valley','Lost Kingdom Temple'];
