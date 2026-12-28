@@ -16,9 +16,9 @@ $('delyes').onclick=async()=>{const b=$('delyes');b.disabled=true;
 // account progress lives on the server; this device keeps a copy plus unsent changes
 async function sync(){if(!user||syncing)return;syncing=true;let again=false;
   const first=!S.who,add=S.add,look=S.newLook||(first&&Object.keys(S.look).length)?S.look:null;S.newLook=0;
-  try{const r=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({first,coins:S.coins,add,level:saved(),own:S.own,look})});
+  try{const r=await fetch('/api/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({first,coins:S.coins,add,level:saved(),own:S.own,slots:S.slots||2,look})});
     if(!r.ok)throw 0;const d=await r.json();
-    S.who=uid;S.add-=add;S.coins=Math.max(0,d.coins+S.add);S.own=[...new Set([...d.own,...S.own])];
+    S.who=uid;S.add-=add;S.slots=Math.max(S.slots||2,d.slots||2);S.coins=Math.max(0,d.coins+S.add);S.own=[...new Set([...d.own,...S.own])];
     if(d.look&&!S.newLook&&JSON.stringify(d.look)!==JSON.stringify(S.look)){S.look=d.look;if(!playing)dress(0,S.look)}
     if(d.level>saved()){try{localStorage.setItem('adv',d.level)}catch{}if(!playing)pick=null}
     cards();keep();again=!!(S.add||S.newLook||saved()>d.level)
@@ -37,7 +37,7 @@ function checkMe(){
     if(!user){forget();updateAccountUi();return}
     store={uid,name:user,tag:utag};stash();updateAccountUi();prefetch();
     inbox();
-    if(S.who&&S.who!==uid){Object.assign(S,{coins:0,own:[],look:{},add:0,newLook:0,who:''});try{localStorage.removeItem('adv')}catch{}pick=null;keep();cards();dress(0,S.look)}
+    if(S.who&&S.who!==uid){Object.assign(S,{coins:0,slots:2,own:[],look:{},add:0,newLook:0,who:''});try{localStorage.removeItem('adv')}catch{}pick=null;keep();cards();dress(0,S.look)}
     sync();
   }).catch(()=>{
     if(store.name){user=store.name;uid=store.uid;utag=store.tag||'';updateAccountUi()}
