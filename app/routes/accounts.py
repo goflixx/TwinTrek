@@ -152,6 +152,10 @@ def sync(body: dict, request: Request):
     best = {"progress.level": min(max(level, 0), 100)}
     if body.get("first"):   # first sync from a device: keep the higher total
         best["progress.coins"], add = min(max(coins, 0), 100000), 0
+    try:
+        best["progress.slots"] = min(max(int(body.get("slots") or 2), 2), 30)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Bad save data.")
     change = {"$max": best, "$addToSet": {"progress.own": {"$each": own}}}
     look = body.get("look")
     if isinstance(look, dict):
@@ -162,7 +166,7 @@ def sync(body: dict, request: Request):
     users.update_one(who, {"$inc": {"progress.coins": min(max(add, -2000), 2000)}})
     users.update_one(who, {"$max": {"progress.coins": 0}})
     p = users.find_one(who)["progress"]
-    return {"coins": p["coins"], "level": p["level"], "own": p.get("own", []), "look": p.get("look")}
+    return {"coins": p["coins"], "level": p["level"], "own": p.get("own", []), "slots": p.get("slots", 2), "look": p.get("look")}
 
 
 @router.post("/delete")
