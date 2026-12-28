@@ -410,7 +410,7 @@ function ropeStep(dt,t){ropes.forEach((r,i)=>{
 let blobs=[];
 // ---------- the ladder, the bag and the way over the last wall ----------
 const WX=251,TOP=4.6,SPOT=136;
-let bag={got:false,placed:false},up=-1,item,lean;
+let bag={by:-1,placed:false},up=-1,item,lean;   // by: which player picked up the ladder
 function ladder(h){const l=new THREE.Group(),m=new THREE.MeshPhongMaterial({color:'#9a6a34',map:TEX.wood||null});
   const part=(w,ht,d,x,y)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,ht,d),m);o.position.set(x,y,0);o.castShadow=true;l.add(o)};
   for(const x of[-.3,.3])part(.09,h,.09,x,h/2);for(let y=.3;y<h;y+=.38)part(.6,.07,.07,0,y);return l}
@@ -419,21 +419,19 @@ function props(){item=ladder(2.6);item.position.set(SPOT,0,-.85);item.rotation.z
   lean=ladder(5);lean.position.set(WX-.5,0,-.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.1);lean.visible=false;world.add(lean)}
 const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
 const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
-const ui=document.createElement('div');ui.style.cssText='position:fixed;top:10px;right:128px;z-index:50;font:600 14px system-ui;color:#fff;text-align:right';ui.hidden=true;
-ui.innerHTML='<button style="width:44px;height:44px;min-width:0;padding:0;margin:0;line-height:44px;border-radius:12px;border:1px solid #567;background:rgba(10,18,26,.8);font-size:22px">🎒</button><div hidden style="margin-top:6px;padding:10px 14px;border-radius:12px;background:rgba(10,18,26,.92);text-align:left;min-width:170px;line-height:1.9"></div>';
-document.body.append(ui);const[btn,list]=ui.children;
-function show(){list.innerHTML='<b>Your bag</b><br>'+(S&&mine()&&P.x>112?'🏺 Task 1 passed<br>':'')+(bag.got?(bag.placed?'🪜 Ladder (on the wall)':'🪜 Ladder'):'Nothing yet')}
-btn.onclick=()=>{list.hidden=!list.hidden;show()};
-setInterval(()=>{ui.hidden=!(mine()&&playing);if(ui.hidden)list.hidden=true},300);
-const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='bag'&&m.level===level&&mine()){bag={got:bag.got||m.bag.got,placed:bag.placed||m.bag.placed};show()}})};
+// only the player who picked something up sees it in the bag
+Bag.add(()=>mine()&&bag.by===me&&!bag.placed?['🪜 Ladder']:[]);
+Bag.note(()=>mine()&&P.x>112?'🏺 Task 1 passed':'');
+const show=()=>Bag.show();
+const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='bag'&&m.level===level&&mine()){bag={by:bag.by<0||m.bag.by===0?m.bag.by:bag.by,placed:bag.placed||m.bag.placed};show()}})};
 
-const oldBuild=build;build=function(n){swing=null;fly=0;skip=-1;oldBuild(n);if(!mine())return;make();bag={got:false,placed:false};up=-1;props();who=me;
+const oldBuild=build;build=function(n){swing=null;fly=0;skip=-1;oldBuild(n);if(!mine())return;make();bag={by:-1,placed:false};up=-1;props();who=me;
   gl.shadowMap.type=THREE.PCFSoftShadowMap;sun.shadow.radius=4;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});
   const soft=art2(64,64,q=>{const r=q.createRadialGradient(32,32,2,32,32,32);r.addColorStop(0,'rgba(0,0,0,.6)');r.addColorStop(1,'rgba(0,0,0,0)');q.fillStyle=r;q.fillRect(0,0,64,64)}).t;
   blobs=[0,1].map(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.8),new THREE.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false}));m.rotation.x=-1.5708;world.add(m);return m})};
 const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
-    if(!bag.got&&Math.abs(P.x-SPOT)<1.3&&P.y<1){bag.got=true;share();tell('🪜 Ladder added to your bag');return}
-    if(P.x>WX-2.4){if(!bag.got)return tell('You need the ladder to get over');if(!bag.placed){bag.placed=true;share();return}if(up<0){up=P.y;return}return}}
+    if(bag.by<0&&Math.abs(P.x-SPOT)<1.3&&P.y<1){if(Bag.full())return tell('Your bag is full');bag.by=me;share();tell('🪜 Ladder added to your bag');return}
+    if(P.x>WX-2.4){if(!bag.placed){if(bag.by!==me)return tell(bag.by<0?'You need the ladder to get over':'Your friend has the ladder');bag.placed=true;share();return}if(up<0){up=P.y;return}return}}
   if(!mine()||P.x<START-1)return oldAct();if(!playing||freeze>0)return;swing?let_go():grab()};
 
 const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
@@ -444,7 +442,7 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   for(const h of hazards)if(h.t==='rocks'){h.shadow.visible=false;h.ball.visible=h.ball.visible&&h.by<h.y+8.95}   // no warning
   if(camX>DOOR-24)fx.forEach(f=>f(t));
   [P,F].forEach((p,i)=>{const b=blobs[i],q=plats.find(q=>p.x>q.a+q.off&&p.x<q.b+q.off&&q.top<=p.y+.2);b.visible=!!q&&p.y-q.top<3;if(b.visible){b.position.set(p.x,q.top+.13,0);b.scale.setScalar(Math.max(.35,1-(p.y-q.top)*.25))}});
-  item.visible=!bag.got;item.children[item.children.length-1].rotation.z=t*2;lean.visible=bag.placed;
+  item.visible=bag.by<0;item.children[item.children.length-1].rotation.z=t*2;lean.visible=bag.placed;
   flames.forEach(f=>{f.visible=Math.abs(f.position.x-camX)<22;if(f.visible)f.burn(t)});
   const near=flames.slice().sort((a,b)=>Math.abs(a.position.x-camX)-Math.abs(b.position.x-camX));
   lamps.forEach((l,i)=>{l.position.set(near[i].position.x,3.3,-3.8);l.intensity=camX>150&&camX<226?1.5+Math.sin(t*13+i*2)*.15:0});
