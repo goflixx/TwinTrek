@@ -44,7 +44,20 @@ function weld(root,keep=[]){
       const one=new THREE.Mesh(geo,mat);one.castShadow=first.castShadow;one.receiveShadow=first.receiveShadow;one.userData.part=first.userData.part;
       list.forEach(m=>g.remove(m));g.add(one)}}
   return root}
+// jungle skin fabrics: a shop value like 'skin:leopard' or 'dress:tiger' paints this print on the cloth
+const SKINS={leopard:'#d8a24a',tiger:'#e07b1f',zebra:'#eeeae0',giraffe:'#d9a860',snake:'#6f7a3a',jungle:'#3f6b34'},PRINT={};
+function print(name){return PRINT[name]||(PRINT[name]=canvasTex(256,g=>{let n=7;const r=()=>(n=n*16807%2147483647)/2147483647;
+  g.fillStyle=SKINS[name];g.fillRect(0,0,256,256);
+  const blob=(x,y,a,b,c)=>{g.fillStyle=c;for(const dx of[-256,0,256])for(const dy of[-256,0,256]){g.beginPath();g.ellipse(x+dx,y+dy,a,b,x,0,7);g.fill()}};
+  const grid=(s,f)=>{for(let y=0;y<256;y+=s)for(let x=0;x<256;x+=s)f(x+(y/s%2)*s/2+r()*s*.2,y+r()*s*.2)};
+  if(name==='leopard')grid(32,(x,y)=>{blob(x,y,7,6,'#a8661f');for(let i=0;i<5;i++){const t=i*1.25+r();blob(x+Math.cos(t)*10,y+Math.sin(t)*9,5,3,'#231408')}});
+  if(name==='tiger'||name==='zebra')for(let i=0;i<8;i++){g.fillStyle='#17100a';for(const d of[-256,0,256]){g.beginPath();const y=i*32+d;g.moveTo(0,y);for(let x=0;x<=256;x+=32)g.lineTo(x,y+Math.sin(x*Math.PI/128+i)*12);for(let x=256;x>=0;x-=32)g.lineTo(x,y+Math.sin(x*Math.PI/128+i)*12+(name==='zebra'?15:5+Math.abs(Math.sin(x*Math.PI/64+i))*9));g.fill()}}
+  if(name==='giraffe')grid(32,(x,y)=>blob(x,y,14,13,r()<.5?'#6b3b18':'#7d4a20'));
+  if(name==='snake')grid(16,(x,y)=>{blob(x,y,9,7,'#2c3318');blob(x,y,7,5,Math.sin(x/40)+Math.sin(y/26)>.4?'#c9b46a':'#86914a')});
+  if(name==='jungle'){for(let i=0;i<110;i++)blob(r()*256,r()*256,22+r()*12,6+r()*5,['#14351c','#2f7d32','#7cb342','#5d4023'][i%4])}}))}
 function createKid(girl,o={},scene,loose){
+  const prints={},dress={};o={...o};
+  for(const t of['shirt','pants','shoes']){const[kind,name]=String(o[t]||'').split(':');if(SKINS[name]){o[t]=SKINS[name];prints[new THREE.Color(SKINS[name]).getHexString()]=name;if(kind==='dress')dress.name=name}}
   const style=girl?TwinTrekFemaleCharacter:TwinTrekMaleCharacter;
   const k=new THREE.Group(),body=new THREE.Group(),skin='#e8ad80',shirt=o.shirt||style.shirt,hair=style.hair,low=o.pants||style.pants,shin=o.pants||style.shin;k.add(body);
   let part='';const add=(g,c,x,y,z,p=body)=>{const m=mesh(g,c,x,y,z,p);m.userData.part=part;return m},joint=(p,x,y)=>{const g=new THREE.Group();g.position.set(x,y,0);p.add(g);return g};
@@ -119,6 +132,10 @@ function createKid(girl,o={},scene,loose){
   if(sh==='#f08c00'){add(box(.34,.045,.02),white,0,1.19,.17);ring(.055,.012,white,0,1.06,.178).rotation.x=0;band(.9,white,.2)}
   if(sh==='#222222'){add(box(.018,.44,.012),steel,0,1.06,.18);ring(.11,.035,ink,0,1.32,0);[-1,1].forEach(d=>{add(box(.09,.02,.02),steel,d*.12,.97,.17);[0,1,2].forEach(i=>add(ball(.016),steel,d*(.22+i*.04),1.36-i*.012,.04))})}
   if(sh==='#8e44ad'){band(.85,gold,.2);ring(.1,.022,gold,0,1.33,0);add(box(.06,.55,.014),gold,0,1.08,.185).rotation.z=.65;add(ball(.045),'#ff3355',.09,1.18,.19);[-1,1].forEach(d=>add(tube(.09,.1,.04),gold,d*.3,1.36,0))}
+  if(dress.name){part='shirt';const col=SKINS[dress.name],hem=girl?.42:.62;
+    add(new THREE.LatheGeometry([[.36,hem],[.31,hem+.1],[.23,.78],[.19,.92]].map(q=>new THREE.Vector2(...q)),32),col,0,0,0).material.side=THREE.DoubleSide;
+    for(let i=0;i<18;i++){const a=i*Math.PI/9,leaf=add(new THREE.ConeGeometry(.045,.13,4),i%2?'#2f7d32':'#6fae3a',Math.sin(a)*.345,hem-.02,Math.cos(a)*.345);leaf.rotation.x=3.1416;leaf.scale.z=.4}
+    ring(.2,.022,'#5a3a1c',0,.88,0).scale.y=.8;for(let i=-3;i<=3;i++)add(ball(.022),i%2?'#e8dcc0':'#c9352b',i*.045,1.3-Math.cos(i*.45)*.07,.17)}
   part='pants';const pn=o.pants;
   legs.forEach((g,i)=>{const d=i?1:-1;
     if(pn==='#2f7de1'){add(box(.008,.3,.012),'#ffcc66',d*.09,-.16,0,g);add(box(.09,.1,.012),'#1d5fb8',0,-.08,-.095,g);add(ball(.012),gold,d*.04,-.03,.095,g)}
@@ -154,7 +171,8 @@ function createKid(girl,o={},scene,loose){
   head.scale.setScalar(1.34);
   const dome=(r,from,len,t0,t1)=>add(new THREE.SphereGeometry(r,32,16,from,len,t0,t1),hair,0,.28,-.015,head);
   style.buildHair({head,add,dome,box,THREE,hair,cap:!!o.cap});
-  k.traverse(m=>{if(m.isMesh){const o=m.material;if(m.isInstancedMesh)return;m.material=new THREE.MeshPhongMaterial({color:o.color,emissive:o.emissive,transparent:o.transparent,opacity:o.opacity,shininess:14,specular:'#1c1c1c'})}});
+  k.traverse(m=>{if(m.isMesh){const o=m.material;if(m.isInstancedMesh)return;m.material=new THREE.MeshPhongMaterial({color:o.color,emissive:o.emissive,transparent:o.transparent,opacity:o.opacity,shininess:14,specular:'#1c1c1c',side:o.side});
+    const p=prints[o.color.getHexString()];if(p){m.material.color.set('#fff');m.material.map=print(p)}}});
   k.traverse(m=>{if(m.userData.hair!==undefined){const h=m.material;h.map=strand()[m.userData.hair];h.color.multiplyScalar(1.3);h.shininess=55;h.specular.set('#6a4a32')}});
   Object.assign(k,{limbs:[...legs,...arms],body,idle:0,joy:0,cheer:0,ly:0,phase:0,squash:0,lx:0,vx:0,was:false,dust:[0,1,2,3,4].map(()=>{const d=mesh(ball(.09),'#d9c9a0',0,-20,0,scene);d.castShadow=false;return d})});
   if(!loose)weld(k,[...k.brows,k.mouth,k.flat]);   // shop icons show single pieces, so they stay loose
