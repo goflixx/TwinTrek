@@ -58,12 +58,17 @@ const make={
     const legs=[[.2,.09],[.2,-.09],[-.2,.09],[-.2,-.09]].map(([x,z])=>{const h=joint(body,x,-.06,z);bar(fur,h,.045,.03,.34);blob(dark,h,.02,-.34,0,.05,.03,.04);return h});
     const head=joint(body,.34,.17,0);blob(fur,head,0,0,0,.14,.13,.13);cone(pale,head,.075,.19,.15,-.03,0,-1.57);blob(dark,head,.25,-.03,0,.025,.025,.025);eyes(head,.1,.04,.09,.022);
     for(const d of[-1,1]){const e=joint(head,-.03,.1,d*.09);e.rotation.x=d*.35;cone(fur,e,.085,.32,0,.13,0);cone('#d9967a',e,.045,.22,.03,.11,0)}
-    const tail=joint(body,-.32,.02,0);blob(fur,tail,-.2,0,0,.26,.09,.09);blob(pale,tail,-.43,0,0,.1,.065,.065);
+    blob('#c8924e',body,-.04,.09,0,.27,.09,.11);blob(pale,body,.25,.01,0,.11,.14,.12);
+    legs.forEach(h=>{bar('#8a5c34',h,.033,.028,.14,0,-.2,0)});
+    for(const d of[-1,1]){blob(pale,head,.04,-.05,d*.09,.08,.05,.05);blob('#fff',head,.122,.052,d*.093,.007,.007,.007);
+      for(let i=0;i<3;i++)part(new THREE.BoxGeometry(.004,.004,.15),'#f4ead6',head,.2,-.035-i*.014,d*.09).rotation.y=d*(.25+i*.2)}
+    blob('#c8924e',head,.1,.045,0,.1,.035,.05);
+    const tail=joint(body,-.32,.02,0);blob(dark,tail,-.13,.075,0,.07,.03,.045);blob(fur,tail,-.2,0,0,.26,.09,.09);blob(pale,tail,-.43,0,0,.1,.065,.065);
     return(a,t)=>{const s=pace(t,a),run=a.speed>2,f=run?15:8,w=s.moving?Math.sin(t*f):0;
       const lie=s.moving?0:smooth((s.rest-.45)*6)*smooth((.8-s.rest)*9);
       legs.forEach((l,i)=>l.rotation.z=(run?(i<2?w:-w)*.9:w*(i===0||i===3?.6:-.6))+lie*1.5);
       body.position.y=.42-lie*.27+(s.moving&&run?Math.abs(w)*.09:0);
-      head.rotation.y=s.moving?0:Math.sin(t*1.8+a.phase)*1.1*(1-lie*.7);head.rotation.z=-lie*.25;
+      head.rotation.y=s.moving?0:Math.sin(t*1.8+a.phase)*1.1*(1-lie*.7);const sniff=s.moving?0:smooth((.4-s.rest)*5)*smooth(s.rest*8);head.position.y=.17-sniff*.2;head.rotation.z=-lie*.25-sniff*.5;
       tail.rotation.z=run&&s.moving?.05:-.35+lie*.3;tail.rotation.y=Math.sin(t*2+a.phase)*.3+lie*.9;return s}},
   meerkat(g){const fur='#b9926a',belly='#dcc19a',dark='#3d2a1c';
     const body=joint(g,0,.16,0);blob(fur,body,0,.2,0,.12,.25,.11);blob(belly,body,.05,.19,0,.09,.2,.085);
@@ -125,10 +130,11 @@ const make={
     const pts=Array.from({length:N+1},()=>new THREE.Vector3()),T=new THREE.Vector3(),side=new THREE.Vector3(),top=new THREE.Vector3(),Z=new THREE.Vector3(0,0,1);
     const radius=s=>s<.12?.052+s*.1:s<.5?.064+(s-.12)*.066:Math.max(.006,.089*(1-Math.pow((s-.5)/.5,1.4)));
     let wave=0,last=0;
+    const sand=joint(g);for(let i=0;i<14;i++){const u=i*.449,r=.1+(i%4)*.055;blob(i%2?'#e3b56a':'#c99650',sand,Math.cos(u)*r,.015+(i%3)*.02,Math.sin(u)*r,.045,.028,.045)}
     return(a,t)=>{const m=pace(t,a),up=a.rear||0,hit=a.lunge||0;
       wave+=Math.min(.1,Math.max(0,t-last))*(up>.3?2.5:a.mode==='wait'||!a.held?6:2);last=t;
       pts.forEach((p,i)=>{const s=i/N,front=Math.max(0,1-s/.42),lift=up*Math.pow(front,1.25);
-        p.set(.25-s*L*.93+lift*.16+hit*.55*Math.max(0,1-s/.5),radius(s)+lift*.6-hit*.26*front,Math.sin(s*11-wave)*.14*Math.min(1,s*3)*(1-lift*.7)+(a.bend||0)*s*s*.45)});
+        p.set(.25-s*L*.93+lift*.16+hit*.55*Math.max(0,1-s/.5),radius(s)+lift*.6-hit*.26*front,Math.sin(s*11-wave)*.14*Math.min(1,s*3)*(1-lift*.7)+(a.bend||0)*s*s*.45);p.y-=smooth((a.dive||0)*1.6-s*.6)*.34});
       for(let i=0;i<=N;i++){const s=i/N,p=pts[i];T.subVectors(pts[Math.max(0,i-1)],pts[Math.min(N,i+1)]).normalize();
         side.copy(Z).addScaledVector(T,-T.z).normalize();top.crossVectors(side,T);
         const r=radius(s),hood=1+up*1.7*Math.exp(-Math.pow((s-.17)/.085,2));        // the neck spreads when it is angry
@@ -136,8 +142,9 @@ const make={
           pos[k]=p.x+side.x*x+top.x*y;pos[k+1]=p.y+side.y*x+top.y*y;pos[k+2]=p.z+side.z*x+top.z*y}}
       geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();
       head.position.copy(pts[0]);head.position.x+=.03;head.rotation.set(0,Math.sin(t*1.7+a.phase)*.18*(1-hit),-hit*.15);
-      jaw.rotation.z=-Math.max(hit*.95,up*.28);
-      tongue.visible=hit<.2&&Math.sin(t*7+a.phase)>-.2;tongue.rotation.z=Math.sin(t*23)*.25;
+      jaw.rotation.z=-Math.max(hit*1.25,up*.28);
+      const dv=a.dive||0,puff=Math.max(Math.sin(dv*3.1416),Math.max(0,hit)*.8);sand.visible=puff>.05||dv>.5;sand.position.set(dv>.01?-.2:.6,0,0);sand.scale.set(.6+puff*.9,.35+puff*2.2,.6+puff*.9);sand.rotation.y=t*(puff>.05?5:.4);
+      tongue.visible=(a.dive||0)<.2&&hit<.2&&Math.sin(t*7+a.phase)>-.2;tongue.rotation.z=Math.sin(t*23)*.25;
       return m}},
   eagle(g){const dark='#4a2e1c',mid='#6b4528';
     blob(dark,g,0,0,0,.36,.14,.14);blob('#f1e9d8',g,.37,.07,0,.12,.1,.1);cone('#f2b52a',g,.045,.16,.52,.045,0,-1.9);eyes(g,.43,.1,.08,.02);
