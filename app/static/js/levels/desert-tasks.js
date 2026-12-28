@@ -183,7 +183,7 @@ const S2=()=>window.TwinTrekSound();
 function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
   for(const a of A.animals){if((a.type!=='snake'&&a.type!=='scorpion')||a.x0>58)continue;
     if(a.hx===undefined)Object.assign(a,{hx:a.x0,hz:a.z,px:a.x0,pz:a.z,face:1,mode:'wait',clock:0,held:true});
-    const prey=(gone?[P]:[P,F]).filter(p=>p.y<2.5&&Math.abs(p.x-a.px)<3.5&&Math.abs(p.x-a.hx)<5).sort((p,q)=>Math.abs(p.x-a.px)-Math.abs(q.x-a.px))[0];
+    const prey=(gone?[P]:[P,F]).filter(p=>p.y<2.5&&Math.abs(p.x-a.px)<5.5&&Math.abs(p.x-a.hx)<6.5).sort((p,q)=>Math.abs(p.x-a.px)-Math.abs(q.x-a.px))[0];
     if(a.deaths!==deaths&&a.mode!=='strike'){Object.assign(a,{deaths,px:a.hx,pz:a.hz,mode:'wait',clock:0,rear:0})}   // after a fall they go home
     a.clock+=dt;a.rear=a.rear||0;a.lunge=0;
     const snake=a.type==='snake',heard=S2()&&Math.abs(a.px-camX)<9,hide=snake&&a.mode==='wait'&&!prey&&(t*.06+a.phase*.17)%1>.68;
@@ -193,15 +193,15 @@ function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
     a.yaw=a.yaw||0;a.bend=a.bend||0;
     if(a.mode==='wait'&&!prey){const tx=a.hx+2.5+Math.sin(t*.31+a.phase)*2.6+Math.sin(t*.83)*.6,wz=a.hz+Math.sin(t*.57+a.phase*2)*.8+Math.sin(t*1.13)*.25,dx=tx-a.px,dz=wz-a.pz,far=Math.hypot(dx,dz);
       tz=a.pz;if(far>.15&&Math.sin(t*.23+a.phase)<.8){turn(Math.atan2(-dz,dx));const v=Math.min(far,.6*dt);a.px+=Math.cos(a.yaw)*v;a.pz-=Math.sin(a.yaw)*v;tz=a.pz}else turn(a.yaw);a.face=Math.cos(a.yaw)<0?-1:1}
-    else if(a.mode==='wait'){const d=prey.x-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),.6*dt)}
-      {tz=.15;if(Math.abs(d)<1.1&&Math.abs(a.pz-tz)<.4&&a.dive<.1){a.mode='ready';a.clock=0;if(snake&&heard){grit(.55,.12,'highpass',4200);grit(.5,.07,'bandpass',6500,3,.3)}}}}
-    else if(a.mode==='ready'){tz=.15;rear=1;a.lunge=-.3*Math.max(0,Math.min(1,(a.clock-.65)/.25));if(a.clock>.9){a.mode='strike';a.clock=0;a.hit=false;if(snake&&heard){grit(.14,.3,'bandpass',2400,1,0,600);grit(.05,.22,'highpass',3000,1,.12);tone(160,.14,'sine',.22,60,.12)}}}
-    else if(a.mode==='strike'){tz=.15;rear=.6;const k=Math.min(1,a.clock/.5);a.lunge=k<.45?Math.sin(k/.45*1.5708):Math.max(0,1-(k-.45)/.55);
-      if(!a.hit&&a.clock>.25){a.hit=true;const gy=a.root.position.y;
-        if((solo?[P,F]:[P]).some(p=>{const d=(p.x-a.px)*a.face;return d>-.2&&d<1.1&&p.y<gy+.5})){die();return}}   // out, like every other danger
-      if(a.clock>.5){a.mode='rest';a.clock=0}}
-    else{tz=.15;if(a.clock>2.5){a.mode='wait';a.clock=0}}
-    a.pz+=Math.sign(tz-a.pz)*Math.min(Math.abs(tz-a.pz),1.1*dt);a.rear+=(rear-a.rear)*Math.min(1,dt*5);
+    else if(a.mode==='wait'){const d=prey.x-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),2.8*dt)}
+      {tz=.15;if(Math.abs(d)<1.5&&Math.abs(a.pz-tz)<.5&&a.dive<.1){a.mode='ready';a.clock=0;if(snake&&heard){grit(.55,.12,'highpass',4200);grit(.5,.07,'bandpass',6500,3,.3)}}}}
+    else if(a.mode==='ready'){tz=.15;rear=1;a.lunge=-.3*Math.max(0,Math.min(1,(a.clock-.15)/.15));if(a.clock>.32){a.mode='strike';a.clock=0;a.hit=false;if(snake&&heard){grit(.14,.3,'bandpass',2400,1,0,600);grit(.05,.22,'highpass',3000,1,.12);tone(160,.14,'sine',.22,60,.12)}}}
+    else if(a.mode==='strike'){tz=.15;rear=.6;const k=Math.min(1,a.clock/.28);a.lunge=k<.45?Math.sin(k/.45*1.5708):Math.max(0,1-(k-.45)/.55);
+      if(!a.hit&&a.clock>.11){a.hit=true;const gy=a.root.position.y;
+        if((solo?[P,F]:[P]).some(p=>{const d=(p.x-a.px)*a.face;return d>-.2&&d<1.6&&p.y<gy+.5})){die();return}}   // out, like every other danger
+      if(a.clock>.28){a.mode='rest';a.clock=0}}
+    else{tz=.15;if(a.clock>1){a.mode='wait';a.clock=0}}
+    a.pz+=Math.sign(tz-a.pz)*Math.min(Math.abs(tz-a.pz),3.2*dt);a.rear+=(rear-a.rear)*Math.min(1,dt*5);
     a.pose(a,t);a.root.position.set(a.px,A.groundAt(a.px,a.pz),a.pz);if(a.mode!=='wait'||prey)turn(a.face>0?0:Math.PI);a.root.rotation.y=a.yaw;
     if(a.type==='scorpion')a.root.rotation.z=a.face*0+a.rear*.35-a.lunge*.6}}
 
@@ -231,7 +231,7 @@ const oldStep=step;step=function(dt,t){if(!mine()||!R)return oldStep(dt,t);
   const n=performance.now();
   if(playing&&host()){run(dt);press=[0,0];if(n-sent>80){sent=n;send({t:'st',dt:S,level})}}
   else if(playing&&n-keyAt>100){keyAt=n;send({t:'dtkey',r:keys.r,level})}
-  const px=P.x,py=P.y;oldStep(dt,t);if(playing){solid(px,py,dt);if(freeze<=0)hunt(dt,t)}draw(R,dt,t)};
+  const px=P.x,py=P.y;oldStep(dt,t);if(playing){solid(px,py,dt);if(freeze<=0&&!window.TwinTrekCalm)hunt(dt,t)}draw(R,dt,t)};
 const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
   if(!mine()||m.level!==level)return;
   if(m.t==='dtuse'&&host())press[1]=1;if(m.t==='dtkey'&&host())want=m.r;if(m.t==='st'&&m.dt&&!host())S=m.dt;
@@ -258,6 +258,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     // the torch sits in the holder's right hand
     if(S.holder>=0){const hand=kids[S.holder].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(R.torch.position);R.torch.position.y+=.2;
       R.torch.rotation.z=-byKid()[S.holder].face*.15;R.glow.position.set(R.torch.position.x,R.torch.position.y+.55,R.torch.position.z+.35)}}
+  if(s===scene)window.TwinTrekClose?.(c);
   render(s,c)};
 })();
 
@@ -269,13 +270,15 @@ const mine=()=>level===3;
 // ---------- course ----------
 const stone=(a,b,o)=>Object.assign({a,b,top:0,t:'s'},o),fall=(a,b)=>({a,b,top:0,t:'c'});
 // small pads with jumps that need care; wider ones only where a checkpoint is
-const span=[stone(157.8,159.8),stone(161.6,162.9),fall(164.7,165.9),stone(167.7,168.9,{vy:.35,ph:2,float:true}),stone(170.7,175),
+const sm=(a,o)=>stone(a,a+.8,Object.assign({small:true},o));
+const span=[stone(157.8,159.2,{small:true}),sm(160.9),Object.assign(fall(163.4,164.2),{small:true}),sm(165.9,{vy:.25,ph:2}),sm(168.4),stone(170.9,175),
   stone(185,187.5),                                                             // far side of the ropes
   stone(188.8,194.6,{beam:true}),                                               // balance beam, tips with your weight
-  fall(196,197.1),stone(198.8,200,{vy:.8,ph:1}),stone(201.4,202.4,{amp:.4,ph:2}),stone(204,205.6),
-  ...[[207,208.2,.6],[210,211.2,1.2],[213,214.2,1.8],[216.4,218,.9]].map(([a,b,top],i)=>stone(a,b,{top,vy:.25,ph:i*2,float:true}))];
+  Object.assign(fall(196,196.8),{small:true}),sm(198.5,{vy:.5,ph:1}),sm(200.9,{amp:.3,ph:2}),stone(203.4,205.6),
+  ...[[207.1,.5],[209.6,1],[212.1,1.5],[214.6,1],[217.5,.5]].map(([a,top],i)=>sm(a,{top,vy:.2,ph:i*2}))];
+let small=[];
 // jwalamukhi: lava vents in the gaps. They glow first, then erupt
-const VENTS=[[160.7,0],[169.8,1.4],[203.2,.7],[215.3,2.1]];
+const VENTS=[[160.05,0],[170.05,1.4],[202.55,.7],[216.45,2.1]];
 let vents=[],lava=null,fxLava=()=>{},beam=null,pits=[];
 // flat temple floor from Task 1 to the gate: a long run, then the broken bridge
 const flat=(a,b)=>({a,b,top:0,t:'g'}),END=276;
@@ -300,7 +303,7 @@ function grab(){for(let i=0;i<ROPE.length;i++){const r=ropes[i];if(i===skip&&!P.
   if(Math.hypot(P.x-r.x,P.y+HAND-r.y)<1.35)return hold(i)}}
 
 function make(){
-  const g=new THREE.Group();world.add(g);ropes=[];flames=[];fx=[];
+  const g=new THREE.Group();world.add(g);ropes=[];small=[];flames=[];fx=[];
   const{masonry,fire,sign}=window.TwinTrekStone,MATS2={},rnd=i=>{const v=Math.sin(i*91.7)*43758.5;return v-Math.floor(v)};
   // one material per colour and tiling, with the stone joints raised by the bump map
   const M=(c,rx=1,ry=1)=>MATS2[c+rx+ry]||(MATS2[c+rx+ry]=(()=>{const t=masonry.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);
@@ -338,6 +341,10 @@ function make(){
   for(let i=0;i<34;i++)rock(.45+rnd(i+500)*.55,i%2?'#7c5b3a':'#96734c',151+rnd(i+501)*1.6-.8,i*.42,-6.6+rnd(i+502),g,.9);
   // the broken spans: separate paving stones on a jagged mass of rock
   for(const q of plats){if(q.a<A||q.a>=Z||q.t==='l')continue;const w=q.b-q.a,x=(q.a+q.b)/2,old=q.t==='c',move=q.amp||q.vy,y=q.base,m=q.m;g.add(m);
+    if(q.small){m.clear();const b=new THREE.Group();b.position.set(x,y,0);m.add(b);small.push({q,b,c:x,k:0,age:0,had:[false,false]});
+      B(w,.22,1.25,old?'#6e5848':'#948578',0,-.11,0,b,1.6);B(w-.1,.14,1.05,old?'#32261c':'#51453c',0,-.29,0,b);
+      for(const d of[-1,1])B(.07,.25,1.29,'#c8952f',d*(w/2-.035),-.12,0,b);
+      rock(.3,'#51453c',0,-.58,0,b,1.4);continue}
     if(q.beam){m.clear();const b=new THREE.Group();b.position.set(x,0,0);m.add(b);beam={q,b,c:x,th:0};
       B(w,.3,.9,'#807266',0,-.16,0,b,1.6);for(let i=-2;i<3;i++)B(.12,.34,.94,'#c8952f',i*1.2,-.16,0,b);
       rock(.55,'#51453c',x,-.95,0,m,1.3);B(.5,4,.5,'#3e332c',x,-3.2,0,m);continue}
@@ -505,6 +512,13 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   if(beam){const{q,c}=beam,on=(gone||solo?[P]:[P,F]).concat(solo?[F]:[]).filter(p=>p.x>q.a-.2&&p.x<q.b+.2&&Math.abs(p.y+(p.x-c)*beam.th)<.45);
     const want=Math.max(-.26,Math.min(.26,on.reduce((n,p)=>n+p.x-c,0)*.09))+Math.sin(t*2.3)*.025;beam.th+=(want-beam.th)*Math.min(1,dt*1.8);beam.b.rotation.z=-beam.th;
     q.top=-(Math.max(q.a,Math.min(q.b,P.x))-c)*beam.th;q.dy=P.on===q?q.top-P.y:0;if(P.on===q)slide=beam.th*7*dt}
+  // small pads rock when somebody lands: land near the middle, or steer back before you slide off
+  for(const p of small){const{q}=p,c=p.c+q.off;
+    [P,F].forEach((o,i)=>{const on=o.x>q.a+q.off-.25&&o.x<q.b+q.off+.25&&Math.abs(o.y-q.top)<.12;if(on&&!p.had[i]){p.k=1;p.age=0}p.had[i]=on});
+    p.age+=dt;p.k*=Math.exp(-dt*1.5);const a=p.k*.24*Math.sin(p.age*10),dip=-p.k*.13*Math.abs(Math.sin(p.age*10));
+    p.b.rotation.z=-a;p.b.position.y=q.base+dip;
+    if(!q.vy){q.top=q.base+dip-(P.on===q?Math.max(-.6,Math.min(.6,P.x-c))*a:0);q.dy=P.on===q?q.top-P.y:0}
+    if(P.on===q)slide+=((P.x-c)*p.k*2.4+a*p.k*5)*dt}
   if(playing&&freeze<=0)P.x+=slide;
   const px=P.x;oldStep(dt,t);
   if(lava){lava.value=t%1000;fxLava(t)}
@@ -540,10 +554,75 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
 
 // one player falls, both go back to the last checkpoint together (never back into Task 1)
 const oldDie=die;die=function(){if(mine()&&(P.x>112||solo&&F.x>112))cpi=Math.max(cpi,FIRST-1);oldDie()};
-const oldRestart=restart;restart=function(show){up=-1;from=-1;swing=null;fly=0;skip=-1;oldRestart(show)};
+const oldRestart=restart;restart=function(show){small.forEach(p=>{p.k=0;p.had=[false,false]});up=-1;from=-1;swing=null;fly=0;skip=-1;oldRestart(show)};
 
 const oldNext=next;next=function(n){const done=mine();oldNext(n);if(!done)return;
   const d=document.createElement('div');d.textContent='🏛 TASK 2 COMPLETED';
   d.style.cssText='position:fixed;top:18%;left:0;right:0;z-index:99;text-align:center;font:800 clamp(24px,6vw,48px) system-ui;color:#ffd45a;text-shadow:0 3px 14px #000;pointer-events:none';
   document.body.append(d);d.animate([{opacity:0,transform:'scale(.5)'},{opacity:1,transform:'scale(1.1)',offset:.15},{opacity:1,transform:'scale(1)',offset:.85},{opacity:0}],4000).onfinish=()=>d.remove()};
+})();
+
+// ---------- the apple stall and the camels: buy an apple, hold it, feed a camel ----------
+(()=>{
+const SHOP=8,COST=5,mine=()=>LEVELS[level].theme==='desert';
+let held=false,pal=null,apple=null,hearts=[],near=0,clock=0;
+const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
+const tex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new THREE.CanvasTexture(c)};
+const heart=tex(64,64,g=>{g.fillStyle='#ff3d6e';g.beginPath();g.moveTo(32,56);g.bezierCurveTo(-8,30,8,0,32,18);g.bezierCurveTo(56,0,72,30,32,56);g.fill()});
+const M=(c,glow)=>new THREE.MeshPhongMaterial({color:c,shininess:50,emissive:glow||'#000'});
+function fruit(r){const g=new THREE.Group(),add=(geo,m,x,y)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,0);o.castShadow=true;g.add(o);return o};
+  add(new THREE.SphereGeometry(r,14,10),M('#d81f26','#300'),0,0).scale.y=.92;add(new THREE.CylinderGeometry(r*.07,r*.07,r*.6,5),M('#5a3418'),0,r*1.05);
+  add(new THREE.SphereGeometry(r*.35,8,6),M('#4f8a2a'),r*.3,r*1.1).scale.set(1,.3,.6);return g}
+function stall(){const g=new THREE.Group();g.position.set(SHOP,window.TwinTrekDesert.groundAt(SHOP,-2.6),-2.6);world.add(g);
+  const box=(w,h,d,c,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o)};
+  for(const x of[-1.1,1.1]){box(.12,2.5,.12,'#6e4a28',x,1.25,-.45);box(.12,.9,.12,'#6e4a28',x,.45,.4)}
+  box(2.4,.12,1,'#8a5f34',0,.92,0);box(2.3,.55,.08,'#7a5230',0,.6,.45);
+  for(let i=0;i<8;i++)box(.3,.08,1.3,i%2?'#f4ead6':'#c8372f',-1.05+i*.3,2.5,-.15);
+  for(let i=0;i<14;i++){const a=fruit(.13);a.position.set(-.85+(i%7)*.28+(i>6?.1:0),1.1+(i>6?.17:0),i>6?-.05:.15);g.add(a)}
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.5),new THREE.MeshBasicMaterial({map:tex(256,76,q=>{q.fillStyle='#5a3418';q.fillRect(0,0,256,76);q.fillStyle='#ffe9b0';q.font='700 38px sans-serif';q.textAlign='center';q.fillText('🍎 = 🪙 '+COST,128,52)})}));
+  sign.position.set(0,2.05,.35);g.add(sign)}
+const count=()=>S.apples||0;
+Bag.add(()=>mine()&&count()?['🍎 Apple ×'+count()]:[]);
+Bag.use(item=>{if(!mine()||!item.startsWith('🍎'))return;held=!held;tell(held?'🍎 Apple in your hand. Go to a camel':'Apple put back');return true});
+function buy(){if(!count()&&Bag.full())return tell('Your bag is full');
+  if(S.coins<COST)return tell('You need '+(COST-S.coins)+' more coins');
+  S.coins-=COST;S.add-=COST;S.apples=count()+1;sfx('coin');save();hud();Bag.show();tell('🍎 Apple added to your bag')}
+const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
+    if(pal&&pal.mode==='love'){pal.mode='eat';pal.t=0;S.apples=Math.max(0,count()-1);save();Bag.show();sfx('button');return}
+    if(Math.abs(P.x-SHOP)<1.7&&P.y<1)return buy()}
+  oldAct()};
+const oldBuild=build;build=function(n){held=false;pal=null;near=0;window.TwinTrekCalm=false;oldBuild(n);if(!mine())return;stall();
+  apple=fruit(.14);apple.visible=false;world.add(apple);
+  hearts=Array.from({length:8},()=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:heart,transparent:true,depthWrite:false}));h.visible=false;world.add(h);return h})};
+// pose the camel: walking, standing, or head down to eat
+function animate(dt,walking,dip){const a=pal.a;clock+=dt;
+  a.pose(walking?{x0:0,x1:1e4,speed:1.6,rest:1,phase:0}:{x0:0,x1:0,speed:1,rest:4,phase:((1+Math.min(.5,dip)*4-clock)%10+10)%10,graze:dip>0},clock)}
+function walk(dt,x,z){const r=pal.a.root,dx=x-r.position.x,dz=z-r.position.z,d=Math.hypot(dx,dz),v=Math.min(d,3*dt);
+  if(d<.05)return true;r.position.x+=dx/d*v;r.position.z+=dz/d*v;r.position.y=window.TwinTrekDesert.groundAt(r.position.x,r.position.z);r.rotation.y=Math.atan2(-dz,dx);return false}
+function camel(dt){
+  if(!pal&&held){const a=window.TwinTrekDesert.animals.find(a=>a.type==='camel'&&!a.fed&&Math.abs(a.root.position.x-P.x)<8);
+    if(a){a.held=true;a.root.visible=true;pal={a,mode:'come',t:0,side:a.root.position.x<P.x?-1:1,home:a.root.position.clone()}}}
+  if(!pal)return;const{a}=pal,r=a.root;pal.t+=dt;
+  const reach=1.85*a.scale+.45,x=P.x+pal.side*reach;
+  if((pal.mode==='come'||pal.mode==='love')&&(!held||Math.abs(P.x-r.position.x)>9)){pal.mode='go';pal.t=0}
+  if(pal.mode==='come'){const there=walk(dt,x,-.15);animate(dt,!there,0);if(there){pal.mode='love';pal.t=0}}
+  else if(pal.mode==='love'){if(Math.abs(r.position.x-x)>1){pal.mode='come';return}r.rotation.y=pal.side>0?Math.PI:0;animate(dt,false,pal.t*.12>.08?.08:pal.t*.12)}
+  else if(pal.mode==='eat'){r.rotation.y=pal.side>0?Math.PI:0;animate(dt,false,pal.t*.8);if(pal.t>2){pal.mode='thank';pal.t=0;held=count()>0&&false;a.fed=true;sfx('win')}}
+  else if(pal.mode==='thank'){animate(dt,false,0);if(pal.t>2.2){pal.mode='go';pal.t=0}}
+  else{const there=walk(dt,pal.home.x,pal.home.z);animate(dt,!there,0);if(there){a.rest=1;pal=null;held=false}}}
+const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!apple)return;camel(dt);
+  const m=pal?.mode,feeding=m==='love'||m==='eat'||m==='thank';window.TwinTrekCalm=feeding;
+  if(m==='love'&&!P.vx)P.face=pal.side;
+  // the apple sits in the right hand, then goes to the camel's mouth and is eaten bite by bite
+  apple.visible=held||m==='eat';
+  if(apple.visible){const hand=kids[me].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(apple.position);apple.position.y+=.05;apple.position.z+=.08;apple.scale.setScalar(1);
+    if(m==='eat'){const k=Math.min(1,pal.t/.7),mouth={x:pal.a.root.position.x-pal.side*1.85*pal.a.scale,y:pal.a.root.position.y+.8*pal.a.scale,z:pal.a.root.position.z};
+      apple.position.lerp(mouth,k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,pal.t-.8)/1.1));apple.visible=pal.t<1.9}}
+  hearts.forEach((h,i)=>{h.visible=feeding;if(!feeding)return;const k=(t*(m==='love'?.45:.9)+i/8)%1;
+    h.position.set(pal.a.root.position.x-pal.side*1.2+Math.sin(i*2.4+t)*.45,pal.a.root.position.y+1.6+k*1.7,pal.a.root.position.z+.3);h.scale.setScalar((m==='love'?.26:.4)*Math.sin(k*3.14)+.01)});
+  near+=((held||feeding?1:0)-near)*(1-Math.exp(-dt*3))};
+// the camera comes close while the apple is out
+window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root.position.x)/2:P.x,y=P.y;
+  c.position.x+=(x-c.position.x)*near;c.position.y+=(y+2.4-c.position.y)*near;c.position.z+=(5.8-c.position.z)*near;
+  c.lookAt(camX+(x-camX)*near,camY+1+(y+1.2-camY-1)*near,0)};
 })();
