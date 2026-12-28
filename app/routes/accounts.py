@@ -21,7 +21,13 @@ def db():
     if not URI:
         raise HTTPException(503, "Accounts are not set up yet. Play as guest.")
     if _db is None:
-        d = MongoClient(URI, serverSelectionTimeoutMS=5000).get_default_database("strike")
+        client = MongoClient(URI, serverSelectionTimeoutMS=5000)
+        d = client.get_default_database("strike")
+        try:
+            d.command("ping")
+        except PyMongoError:
+            client.close()   # do not leave a new client behind after every failed try
+            raise
         d.users.create_index("name_key", unique=True)
         d.users.create_index("email", unique=True)
         d.users.create_index("tag", unique=True, sparse=True)
@@ -30,6 +36,15 @@ def db():
         d.messages.create_index("at", expireAfterSeconds=30 * 86400)   # kept for 30 days
         _db = d
     return _db
+
+
+def offline():
+    """True when accounts are set up but the database cannot be reached."""
+    try:
+        db().command("ping")
+        return False
+    except PyMongoError:
+        return True
 
 
 def digest(password, salt):
