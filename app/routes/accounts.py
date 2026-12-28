@@ -25,7 +25,8 @@ def db():
         d = client.get_default_database("strike")
         try:
             d.command("ping")
-        except PyMongoError:
+        except PyMongoError as e:
+            print(f"DB CONNECT FAILED: {e}", flush=True)   # the exact reason, shown in the server log
             client.close()   # do not leave a new client behind after every failed try
             raise
         d.users.create_index("name_key", unique=True)
