@@ -96,9 +96,9 @@ function connect(code,again,open){
   ws.onopen=()=>ws.send(JSON.stringify(again?{code,me}:{code,public:!!open,map:pick}));
   ws.onclose=()=>{if(room){$('hud').textContent='Reconnecting…';setTimeout(()=>connect(room,true),1500)}else say('Connection lost. Try again.')};
   ws.onmessage=e=>{const m=JSON.parse(e.data);
-    if(m.t==='joined'){me=m.me;room=m.code;region=m.region||'';if(m.ice)ice=m.ice;if(!again){dress(me,S.look);dress(1-me,{});say(me?'Joined. Starting…':open?'Looking for another player…':`Your room code: ${m.code} — send it to your friend`);if(!me&&!open)lobby(m.code)}}
+    if(m.t==='joined'){me=m.me;room=m.code;region=m.region||'';if(m.ice)ice=m.ice;if(!again){dress(me,S.look);dress(1-me,{});say(me?'Joined. Starting…':open?'Looking for another player…':`Your room code: ${m.code} — send it to your friend`);if(!me&&!open)lobby(m.code);if(me&&m.away)awaitFriend()}}
     else if(m.t==='look')dress(1-me,{g:'boy',...m.look});
-    else if(m.t==='start'){gone=false;if(!me)peerStart();send({t:'look',look:S.look});clockStart();const n=pick||0;if(!me&&n)send({t:'sync',level:n});go(n)}
+    else if(m.t==='start'||(m.t==='back'&&$('lobby')&&!$('lobby').hidden)){gone=false;if(!me)peerStart();send({t:'look',look:S.look});clockStart();const n=pick||0;if(!me&&n)send({t:'sync',level:n});go(n)}
     else if(m.t==='away'){gone=true;$('hud').textContent='Friend disconnected. Waiting…'}
     else if(m.t==='back'){gone=false;if(!me)peerStart();clockStart();send({t:'look',look:S.look});hud();if(!me)send({t:'sync',level,d:deaths,cp:cpi,box:crates.map(c=>[c.x,c.y,c.by])})}
     else if(m.t==='sync'){if(m.level!==level)go(m.level);else if(m.d!==undefined){const fell=m.d>deaths;deaths=m.d;cpi=Math.max(cpi,m.cp);if(fell)restart();m.box.forEach(([x,y,by],i)=>crates[i]&&Object.assign(crates[i],{x,y,by}));light();hud()}}
