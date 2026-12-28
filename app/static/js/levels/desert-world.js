@@ -349,7 +349,7 @@ const Z=window.TwinTrekDesertAnimals;
 function wildlife(){Z.clear();const on=(z)=>(x,at=z)=>ground(x,at);
   const roam=(type,x0,x1)=>type==='snake'||type==='scorpion'||type==='tortoise'?x0+Math.sign(x1-x0||1)*Math.max(4,Math.abs(x1-x0)):x1;
   const put4=(type,x0,x1,z,o={})=>(x1=roam(type,x0,x1),o.rest=Math.min(o.rest===undefined?5:o.rest,type==='croc'?o.rest:1.5),hall(x0))||Z.add(type,world,Object.assign({x0,x1,z,heightAt:on(z),y:ground(x0,z)},o));
-  put4('camel',5,15,-7.2,{speed:.8,rest:6,loop:1.2});put4('camel',17,12,-9.4,{speed:.6,rest:8,scale:.85,loop:1.2});put4('camel',29,38,-4.9,{speed:.7,rest:7,loop:1.2});
+  put4('camel',5,15,-7.2,{speed:.8,rest:6,loop:1.2});put4('camel',17,12,-9.4,{speed:.6,rest:8,scale:.85,graze:true,loop:1.2});put4('camel',29,38,-4.9,{speed:.7,rest:7,loop:1.2});
   put4('camel',64,69.500,-5.2,{speed:.5,rest:11,graze:true,scale:.95});put4('camel',292,304,-4.6,{speed:.75,rest:6});put4('camel',285,289,-6.5,{rest:9,scale:.85});
   put4('tortoise',66,72,-2.9,{speed:.16,rest:8,scale:.9});put4('tortoise',105,108,-7,{speed:.12,rest:12,scale:.7});put4('tortoise',320,325,-2.8,{speed:.14,rest:10});
   put4('fox',21,27,-3.3,{speed:1.1,rest:6,loop:1.2});put4('fox',54,44,-6,{speed:3,rest:5,scale:.9});put4('fox',233,246,-3,{speed:3.2,rest:7});put4('fox',300,306,-3.1,{speed:1,rest:8});
