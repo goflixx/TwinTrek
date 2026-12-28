@@ -9,6 +9,11 @@ const L=course('The Lost Desert Kingdom','desert',k=>{
   k.ground(12);k.check(9);k.wave(10,1);k.ground(12);k.wave(10,1.1);k.ground(12);
   k.ground(76);k.check(73)});
 LEVELS[3]=L;
+// Task 2's broken bridge: no sand, stones or animals over this stretch
+window.TwinTrekChasm=[156,207.6];
+// the temple hall (Task 1 exit to the gate) has no desert props in it
+const hall=x=>x>112&&x<228;
+const chasm=x=>x>window.TwinTrekChasm[0]&&x<window.TwinTrekChasm[1];
 // start of each region, then the end of the map
 const R=[-6,60,112,166,228,284,360],NAMES=['Golden Dunes','Hidden Oasis','Red Canyon','Ancient Ruins','Storm Valley','Lost Kingdom Temple'];
 THEMES.desert=Object.assign({},THEMES.day,{top:'#3d8fd6',low:'#f6dfb4',fog:'#efd9b0',sun:'#fff0c8',power:.88,hemi:.62,under:'#8a6238',hill:'#b98a5e',near:'#c89a62',water:'#23a7b0',deep:'#0d5a6a',leaf:['#4f7f28','#6a9a34','#88ae44'],grass:'#8a9a3a'});
@@ -134,15 +139,15 @@ function terrain(){const xs=[];
       c.set(blend(x,SAND,(a,b,k)=>'#'+c2.set(a).lerp(new THREE.Color(b),k).getHexString()));
       const green=smooth(60,70,x)*(1-smooth(104,113,x))*(smooth(1.9,3,-z)+smooth(3,4.5,z))*(1-smooth(17,23,-z));if(green)c.lerp(c2.set('#6f9a3e'),green*(.55+noise(x*3,z*3)*.4));
       c.multiplyScalar(.94+noise(x*2.3,z*1.9)*.1+(z>-2.2&&z<2.2?.06:0));if(y<h-.3)c.multiplyScalar(Math.max(.3,.75-(h-y)*.09));col.push(c.r,c.g,c.b)}
-    for(let i=0;i<cols.length-1;i++)for(let j=0;j<Z.length-1;j++){const a=i*Z.length+j,b=a+Z.length;ix.push(a,a+1,b,b,a+1,b+1)}
+    for(let i=0;i<cols.length-1;i++)if(!chasm((cols[i][0]+cols[i+1][0])/2))for(let j=0;j<Z.length-1;j++){const a=i*Z.length+j,b=a+Z.length;ix.push(a,a+1,b,b,a+1,b+1)}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();
     plain(g,m,0,0,0).receiveShadow=true}
   // worn stepping stones show the way
-  for(let x=-5,i=0;x<L.end;x+=1.15,i++){const r=region(x);if(r===0||r===4&&i%2)continue;C(r===2?'#d98a62':r===3?'#a48a6c':'#e2c08a',.34+hash(i)*.14,.03,x,floorAt(x)+.002,Math.sin(x*.4)*.5-.2,'stone',{sz:.26+hash(i+3)*.14,ry:hash(i+9)*3})}}
+  for(let x=-5,i=0;x<L.end;x+=1.15,i++){const r=region(x);if(hall(x)||r===0||r===4&&i%2)continue;C(r===2?'#d98a62':r===3?'#a48a6c':'#e2c08a',.34+hash(i)*.14,.03,x,floorAt(x)+.002,Math.sin(x*.4)*.5-.2,'stone',{sz:.26+hash(i+3)*.14,ry:hash(i+9)*3})}}
 
 // ---------- scattered natural detail, different in every region ----------
 function scatter(){const tones=['#c99a62','#b9a46a','#a8553c','#8a745e','#b08c62','#cfa872'];
-  for(let x=-28,i=0;x<L.end+30;x+=1.45,i++){const r=region(x),k=hash(i*13+1),back=-2.6-hash(i*7+2)*9,front=2.7+hash(i*11+3)*3.5,s=.12+hash(i+4)*.26;
+  for(let x=-28,i=0;x<L.end+30;x+=1.45,i++){if(hall(x))continue;const r=region(x),k=hash(i*13+1),back=-2.6-hash(i*7+2)*9,front=2.7+hash(i*11+3)*3.5,s=.12+hash(i+4)*.26;
     if(pool(x,back)<.05)rockAt(x,ground(x,back)+s*.4,back,s,s*.7,s*.85,tones[r],i);
     if(i%3===0&&!(r===2&&front>2.6))rockAt(x+.6,ground(x+.6,front)+.05,front,s*.55,s*.35,s*.5,tones[r],i+1);
     if(r!==3&&pool(x,back)<.05){const z=-2.7-k*6;if(k<.2)tuft(x+.4,z);else if(k<.3&&r!==1)dryBush(x+.7,z,.8+k);else if(k<.34&&(r===0||r===4))cactus(x+.5,z-1,.65+k)}
@@ -301,12 +306,14 @@ function temple(){const D=L.door;
   for(let i=0;i<11;i++)B(i%2?'#d2a66a':'#e0b87c',6-i*.14,.34,.9,T,.16+i*.31,-13.5-i*.66,'stone');
   for(const d of[-5.5,5.5]){colossus(T+d*1.25,-15.5,2.1);}
   // the great gate behind the way out
+  if(!L.noDoor){
   for(const d of[-1,1]){for(let i=0;i<6;i++)B(i%2?'#d9ad6e':'#e4bd7e',3.6-i*.22,1.2,1.8,D+d*4.3,.6+i*1.2,-5.4,'stone');B('#e8b83a',2.8,.3,2.1,D+d*4.3,7.35,-5.4,null,'#3a2a00');panel(d<0?0:1,1.7,3.6,D+d*4.3,2.9,-4.45);
     colossus(D+d*7.6,-5.8,1.35);lantern4(D+d*2.4,-2.9)}
   B('#e4bd7e',5.2,1.1,1.5,D,5.9,-5.4,'stone');B('#e8b83a',5.6,.25,1.7,D,6.55,-5.4,null,'#3a2a00');panel(0,4,.8,D,5.9,-4.6);
   put(geo('sundisc',()=>new THREE.CylinderGeometry(.75,.75,.2,28)),mat('#ffd04a',null,'#8a5a00'),D,7.35,-5,{rx:1.571});
   for(const d of[-3.3,3.3]){const x=D+d,g=new THREE.Group();g.position.set(x,4.6,-4.3);world.add(g);const f=mesh(new THREE.PlaneGeometry(.8,1.9,6,1),'#a8321f',0,-.95,0,g);f.material.side=THREE.DoubleSide;const p=f.geometry.attributes.position;
     animate(x,f,t=>{for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*5+t*3+d)*.09);p.needsUpdate=true})}
+  }
   for(let x=D+11;x<L.end+34;x+=6)house(x,-10-hash(x)*4,3,2+hash(x+1)*2);
   chest(340,-3.6);coinsAt(341,-3.2);shards(303,-3);barrel(296,-3.4);barrel(296.700,-3.8)}
 
@@ -340,7 +347,7 @@ function puffs(){for(let i=0;i<14;i++){const base=i<9?i*6:232+(i-9)*10,m=plain(n
 // ---------- wildlife ----------
 const Z=window.TwinTrekDesertAnimals;
 function wildlife(){Z.clear();const on=(z)=>x=>ground(x,z);
-  const put4=(type,x0,x1,z,o={})=>Z.add(type,world,Object.assign({x0,x1,z,heightAt:on(z),y:ground(x0,z)},o));
+  const put4=(type,x0,x1,z,o={})=>hall(x0)||Z.add(type,world,Object.assign({x0,x1,z,heightAt:on(z),y:ground(x0,z)},o));
   put4('camel',5,15,-7.2,{speed:.8,rest:6});put4('camel',17,12,-9.4,{speed:.6,rest:8,scale:.85,graze:true});put4('camel',29,38,-4.9,{speed:.7,rest:7});
   put4('camel',64,69.500,-5.2,{speed:.5,rest:11,graze:true,scale:.95});put4('camel',292,304,-4.6,{speed:.75,rest:6});put4('camel',285,289,-6.5,{rest:9,scale:.85});
   put4('tortoise',66,72,-2.9,{speed:.16,rest:8,scale:.9});put4('tortoise',105,108,-7,{speed:.12,rest:12,scale:.7});put4('tortoise',320,325,-2.8,{speed:.14,rest:10});
@@ -352,7 +359,7 @@ function wildlife(){Z.clear();const on=(z)=>x=>ground(x,z);
   for(const[x,z]of[[31,1.75],[46,-2.4],[143,1.8],[173,-2.3],[269,1.7],[311,-2.4]])put4('scorpion',x,x+1.6,z,{speed:.28,rest:4,scale:1.15});
   for(const[x,c]of[[17,'#8a7a2e'],[39,'#6e3a1c'],[53,'#57702a']])put4('snake',x,x+1.4,-1.6,{speed:.3,rest:3,color:c,scale:1.25});
   // eagles circle the peaks and come down to rest on a rock
-  [[20,7.5,-12,[24,3.4,-10]],[134,8.4,-9,[145,3.95,-5.6]],[257,8,-10,[255,4.3,-9]],[330,9,-12,[320,7.5,-9.6]]].forEach(([x,y,z,perch],i)=>Z.add('eagle',world,{x0:x,x1:x,y,z,radius:7+i,speed:.32,phase:i*.27,perch,scale:1.15}));
+  [[20,7.5,-12,[24,3.4,-10]],[134,8.4,-9,[145,3.95,-5.6]],[257,8,-10,[255,4.3,-9]],[330,9,-12,[320,7.5,-9.6]]].forEach(([x,y,z,perch],i)=>x===134||Z.add('eagle',world,{x0:x,x1:x,y,z,radius:7+i,speed:.32,phase:i*.27,perch,scale:1.15}));
   mesa(24,-.3,-10,.9,3.5,TAN,24)}
 
 // ---------- put the map together ----------
@@ -363,7 +370,7 @@ const oldHorizon=horizon;horizon=function(end,T){if(T!==THEMES.desert)return old
   crownGeo=makeCrown();crownMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:'#0c1604'});
   const px=new Uint8Array(32*64*4);for(let x=0;x<32;x++){const ph=hash(x+1)*7,sh=.45+hash(x+2)*.55,edge=Math.min(1,Math.min(x,31-x)/5);for(let y=0;y<64;y++){const v=Math.max(0,Math.sin(y*.39+ph))*sh;px.set([110+145*v,200+55*v,215+40*v,230*edge],(y*32+x)*4)}}
   falls=new THREE.DataTexture(px,32,64,THREE.RGBAFormat);falls.wrapT=THREE.RepeatWrapping;falls.magFilter=THREE.LinearFilter;falls.repeat.set(1,2);falls.needsUpdate=true;
-  terrain();distant();scatter();dunes();oasis();canyon();ruins();storm();temple();puffs();wildlife();
+  terrain();distant();scatter();dunes();oasis();storm();temple();puffs();wildlife();
   sky=makeSky();dust=makeDust();far=landmark();
   // two lamps follow whichever torches and crystals are nearest
   lights=Array.from({length:LOW?1:2},()=>{const l=new THREE.PointLight('#ff8a28',0,12,2);world.add(l);return l})};
@@ -387,7 +394,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     for(const a of anim){const near=Math.abs(a.x-x)<a.reach+zoom;if(a.obj)a.obj.visible=near;if(near)a.f(t)}
     Z.update(t,x);dust.move(t,under>.5,windy);
     const close=flames.slice().sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x));
-    lights.forEach((l,i)=>{const f=close[i];l.position.set(f.x,f.y,f.z);l.color.set(f.c);l.intensity=under*(1.5+Math.sin(t*13+f.x)*.18)});
+    lights.forEach((l,i)=>{const f=close[i];if(!f)return;l.position.set(f.x,f.y,f.z);l.color.set(f.c);l.intensity=under*(1.5+Math.sin(t*13+f.x)*.18)});
     far.position.set(x+(L.door-x)*.11,-1,-100);far.visible=x<282&&under<.5}
   render(s,c)};
 
