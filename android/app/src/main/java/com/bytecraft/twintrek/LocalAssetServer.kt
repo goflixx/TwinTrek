@@ -72,7 +72,9 @@ class LocalAssetServer(context: Context) {
                     )
                 }
             }
-            path.startsWith("/static/") -> {
+            // The server's page asks for "file?v=...": let that come from the server, so the app
+            // never runs old game files. The bundled offline page has no "?v=" and uses the copies here.
+            path.startsWith("/static/") && uri.getQueryParameter("v") == null -> {
                 val relative = path.removePrefix("/static/")
                 if (!isSafeRelativePath(relative)) {
                     null
