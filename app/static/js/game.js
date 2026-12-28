@@ -8,7 +8,7 @@ if(matchMedia('(pointer:coarse)').matches){
   const fit=()=>{if(!kb.hidden)document.documentElement.style.setProperty('--kb',kb.offsetHeight+'px')};
   const toLast=()=>{if(t){t.scrollLeft=t.scrollWidth;$('clog').scrollTop=$('clog').scrollHeight;$('vcLog')&&($('vcLog').scrollTop=1e6)}};
   const open=(box,button)=>{t=box;send=button;
-    ($('prof').open?$('prof'):document.body).append(kb);   // an open dialog only lets its own contents be tapped
+    (box.closest('dialog')||($('prof').open?$('prof'):document.body)).append(kb);   // an open dialog only lets its own contents be tapped
     kb.hidden=false;$('prof').classList.add('kb');document.body.classList.add('typing');fit();setTimeout(toLast,60)};
   const shut=()=>{kb.hidden=true;t=null;$('prof').classList.remove('kb');document.body.classList.remove('typing')};
   const press=k=>{if(!t)return;
@@ -17,9 +17,9 @@ if(matchMedia('(pointer:coarse)').matches){
     else if(k==='✕')return t.blur();
     else if(t.value.length<t.maxLength)t.value+=k==='Space'?' ':k;
     t.scrollLeft=t.scrollWidth};
-  for(const keys of[...'1234567890 qwertyuiop asdfghjkl zxcvbnm,.?'.split(' ').map(s=>[...s]),['Space','⌫','Send','✕']]){
+  for(const keys of[[...'1234567890','✕'],...'qwertyuiop asdfghjkl zxcvbnm,.?-'.split(' ').map(s=>[...s]),['⌫','Space','Send']]){
     const row=el('div');
-    for(const k of keys){const b=el('button',k);b.type='button';b.onpointerdown=e=>{e.preventDefault();press(k)};row.append(b)}
+    for(const k of keys){const b=el('button',k);b.type='button';b.dataset.k=k;b.onpointerdown=e=>{e.preventDefault();press(k)};row.append(b)}
     kb.append(row)}
   useKb=(box,button)=>{box.inputMode='none';
     box.addEventListener('focus',()=>open(box,button));box.addEventListener('blur',shut);
