@@ -185,8 +185,12 @@ function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
     const prey=(gone?[P]:[P,F]).filter(p=>p.y<2.5&&Math.abs(p.x-a.px)<3.5&&Math.abs(p.x-a.hx)<5).sort((p,q)=>Math.abs(p.x-a.px)-Math.abs(q.x-a.px))[0];
     if(a.deaths!==deaths){Object.assign(a,{deaths,px:a.hx,pz:a.hz,mode:'wait',clock:0,rear:0})}   // after a fall they go home
     a.clock+=dt;a.rear=a.rear||0;a.lunge=0;let tz=a.hz,rear=0;
-    if(a.mode==='wait'){const tx=prey?prey.x:a.hx+2.5+Math.sin(t*.3+a.phase)*3,d=tx-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(!prey||Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),.6*dt)}
-      if(prey){tz=.15;if(Math.abs(d)<1.1&&Math.abs(a.pz-tz)<.4){a.mode='ready';a.clock=0}}}
+    const turn=want=>{const d=Math.atan2(Math.sin(want-a.yaw),Math.cos(want-a.yaw)),k=Math.sign(d)*Math.min(Math.abs(d),2.4*dt);a.yaw+=k;a.bend+=((dt?k/dt:0)*.35-a.bend)*Math.min(1,dt*6)};
+    a.yaw=a.yaw||0;a.bend=a.bend||0;
+    if(a.mode==='wait'&&!prey){const tx=a.hx+2.5+Math.sin(t*.31+a.phase)*2.6+Math.sin(t*.83)*.6,wz=a.hz+Math.sin(t*.57+a.phase*2)*.8+Math.sin(t*1.13)*.25,dx=tx-a.px,dz=wz-a.pz,far=Math.hypot(dx,dz);
+      tz=a.pz;if(far>.15&&Math.sin(t*.23+a.phase)<.8){turn(Math.atan2(-dz,dx));const v=Math.min(far,.6*dt);a.px+=Math.cos(a.yaw)*v;a.pz-=Math.sin(a.yaw)*v;tz=a.pz}else turn(a.yaw);a.face=Math.cos(a.yaw)<0?-1:1}
+    else if(a.mode==='wait'){const d=prey.x-a.px;if(Math.abs(d)>.05){a.face=Math.sign(d);if(Math.abs(d)>.8)a.px+=a.face*Math.min(Math.abs(d),.6*dt)}
+      {tz=.15;if(Math.abs(d)<1.1&&Math.abs(a.pz-tz)<.4){a.mode='ready';a.clock=0}}}
     else if(a.mode==='ready'){tz=.15;rear=1;if(a.clock>.9){a.mode='strike';a.clock=0;a.hit=false}}
     else if(a.mode==='strike'){tz=.15;rear=.6;a.lunge=Math.sin(Math.min(1,a.clock/.5)*Math.PI);
       if(!a.hit&&a.clock>.25){a.hit=true;const gy=a.root.position.y;
@@ -194,7 +198,7 @@ function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
       if(a.clock>.5){a.mode='rest';a.clock=0}}
     else{tz=.15;if(a.clock>2.5){a.mode='wait';a.clock=0}}
     a.pz+=Math.sign(tz-a.pz)*Math.min(Math.abs(tz-a.pz),1.1*dt);a.rear+=(rear-a.rear)*Math.min(1,dt*5);
-    a.pose(a,t);a.root.position.set(a.px,A.groundAt(a.px,a.pz),a.pz);a.root.rotation.y=a.face>0?0:Math.PI;
+    a.pose(a,t);a.root.position.set(a.px,A.groundAt(a.px,a.pz),a.pz);if(a.mode!=='wait'||prey)turn(a.face>0?0:Math.PI);a.root.rotation.y=a.yaw;
     if(a.type==='scorpion')a.root.rotation.z=a.face*0+a.rear*.35-a.lunge*.6}}
 
 // walls and doors stop this phone's own player
