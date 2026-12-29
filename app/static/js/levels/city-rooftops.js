@@ -8,10 +8,11 @@ L.p[L.p.length-1].b=161.5;
 for(const[a,b,top,slant]of ROOFS)L.p.push({a,b,top,slant,t:'g'});   // the last one must stay last
 // each roof is a row of houses drawn by city-world like the ones behind
 L.roofs=ROOFS.flatMap(([a,b,top,s=0],r)=>{const n=Math.ceil((b-a)/4.2),w=(b-a)/n;return Array.from({length:n},(_,k)=>[a+w*(k+.5),w,r*3+k+1,Math.min(top,top+s)])});
-L.end=242;L.door=237;L.doorY=END_Y;
-L.checks.push({x:166.2,y:H+.8},{x:194,y:H},{x:214,y:TALL});
+L.p.push({a:253,b:270,top:4,t:'g'});   // desert landing, must stay last
+L.end=270;L.door=264;L.doorY=4;
+L.checks.push({x:166.2,y:H+.8},{x:194,y:H},{x:214,y:TALL},{x:234,y:END_Y});
 L.boxes.push({x:204,y:TOPR});
-let V=null,vy=0,falling=false,told=0,was=false,fell=0,tip=-1,cur=-1,win=0,sat=0,plank=null,hit=9,planks=[],power=13.6;
+let V=null,vy=0,falling=false,told=0,was=false,fell=0,tip=-1,cur=-1,win=0,sat=0,plank=null,hit=9,planks=[],power=13.6,cv=0,slip=0;
 const M=(c,w,h,d,x,y,z=0)=>{const m=new THREE.Mesh(box(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);world.add(m);return m};
 // Mangalore tiles: rows of curved terracotta
 const tiles=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#8f3520';g.fillRect(0,0,128,128);
@@ -35,9 +36,10 @@ function below(){const col=['#c9775a','#e3c9a0','#8fa9b8','#9db08a','#d8a05a','#
       for(const dx of[.8,2.1])M('#294257',.55,.6,.04,x+dx,t-.6,z+d/2+.01)}})}
 const slab=(a,b,top)=>({a,b,top,off:0,d:0,dy:0,t:'k',solid:true,m:new THREE.Group()});
 const oldBuild=build;build=function(n){oldBuild(n);V=null;vy=fell=0;tip=1;falling=was=false;if(n!==2)return;
-  ROOFS.forEach(block);below();win=sat=0;tip=cur=-1;
-  plats.push(slab(BA-.2,BB+.2,TOPR),slab(195.6,196.4,H+1.4),slab(196.4,197.4,H+2.8));
-  plank=slab(197.8,201,PIV+.32);plank.slant=-.64;plats.push(plank);
+  ROOFS.forEach(block);ROOFS.forEach(crown);below();desert();win=sat=0;tip=cur=-1;
+  plats.push(slab(BA-.2,BB+.2,TOPR),...[[195.6,196.4,H+1.4],[196.4,197.4,H+2.8],[197.4,197.75,H+1.4]].map(q=>({...slab(...q),t:'g'})));
+  M('#c9775a',.35,1.4,1.2,197.57,H+.7,-.1);M('#d9d2c4',.4,.1,1.3,197.57,H+1.36,-.1);
+  plank=slab(197.8,201,PIV+.32);plank.slant=-.64;plank.t='g';plank.see=true;cv=0;plats.push(plank);
   // the house behind: a balcony you can stand on, and its tiled roof where the box waits
   const c=(BA+BB)/2,w=BB-BA;
   M('#e3c9a0',w+1.2,TOPR-H,1.4,c,(TOPR+H)/2,-1.95);
@@ -59,6 +61,24 @@ const oldBuild=build;build=function(n){oldBuild(n);V=null;vy=fell=0;tip=1;fallin
   for(const z of[-.62,.62]){M('#59616c',.16,.55,.1,MID,H+.27,z);M('#59616c',.5,.07,.2,MID,H+.04,z)}
   // compound wall along the edge of the long tall roof
   for(let x=212.5;x<221.5;x+=1.5)M('#d8d4ca',.2,.75,.2,x,TALL+.37,-1.35);M('#c9775a',9.4,.45,.16,216.75,TALL+.22,-1.38);M('#f3e6cc',9.5,.08,.24,216.75,TALL+.48,-1.38)};
+const WALLS=[[195.6,197.75,H+1.4],[212,221.5,TALL],[224.5,226.75,8],[232.1,241,END_Y]];
+const R0=240.6,R1=256,HAND=1.35,SAND=4,rope=x=>END_Y+HAND+(SAND+.25-END_Y)*(x-R0)/(R1-R0);
+const onRope=p=>p.x>=R0&&p.x<R1&&Math.abs(p.y+HAND-rope(p.x))<.5;
+// extra character on every house: domes, temple towers, water tanks and arches, all set behind the path
+function crown([a,b,top,s=0],i){const x=(a+b)/2,y=Math.min(top,top+s),z=-2,S=(g,c,px,py)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(px,py,z);world.add(m)},
+  col=['#e8b04b','#3f8f8a','#c9604a','#e9e2d0'][i%4],cyl=(r,q,h,c,py,px=x,n=16)=>S(new THREE.CylinderGeometry(r,q,h,n),c,px,py),dome=(r,py,px=x)=>{S(new THREE.SphereGeometry(r,20,10,0,7,0,Math.PI/2),col,px,py);cyl(.03,.03,.4,'#d8b13a',py+r+.15,px)};
+  M('#d9c3a0',b-a-.2,1.3,.5,x,y+.45,z-.1);for(let px=a+.5;px<b-.3;px+=.9){M('#3d5366',.38,.55,.04,px,y+.55,z+.17);cyl(.19,.19,.05,'#f3e6cc',y+.83,px)}
+  if(i%4===0){cyl(.75,.75,.5,'#f3e6cc',y+1.35);dome(.72,y+1.6)}
+  else if(i%4===1)for(let k=0;k<4;k++)cyl(.55-k*.11,.75-k*.12,.4,k%2?col:'#e9d3ab',y+1.3+k*.4,x,4);
+  else if(i%4===2){cyl(.55,.55,.8,'#3a3f45',y+1.8);cyl(.1,.6,.3,'#565d66',y+2.35);for(const d of[-.4,.4])cyl(.05,.05,.5,'#6b4326',y+1.2,x+d)}
+  else for(const d of[-.7,0,.7]){cyl(.22,.22,.45,'#f3e6cc',y+1.3,x+d);dome(d?.24:.36,y+1.52,x+d)}}
+function desert(){M('#d9a95c',28,SAND,7,262,SAND/2,-1.5);M('#efc77a',28,.1,7,262,SAND-.04,-1.5);
+  for(const[x,z,r]of[[252,-5,3],[262,-6,4],[273,-4,3.5]]){const m=new THREE.Mesh(new THREE.SphereGeometry(r,20,10,0,7,0,Math.PI/2),new THREE.MeshLambertMaterial({color:'#e3b566'}));m.scale.y=.45;m.position.set(x,SAND-.1,z);world.add(m)}
+  for(const x of[251,259.5,268]){M('#4f8a38',.3,1.8,.3,x,SAND+.9,-2);for(const d of[-1,1]){M('#4f8a38',.5,.2,.2,x+d*.35,SAND+.9+d*.2,-2);M('#4f8a38',.2,.6,.2,x+d*.55,SAND+1.2+d*.2,-2)}}
+  // posts and rope
+  M('#6b4326',.16,2,.16,R0-.3,END_Y+1,-.7);M('#6b4326',.16,2.4,.16,R1+.3,SAND+1.2,-.7);
+  M('#c9a26b',Math.hypot(R1-R0,rope(R0)-rope(R1)),.06,.06,(R0+R1)/2,(rope(R0)+rope(R1))/2,0).rotation.z=Math.atan2(rope(R1)-rope(R0),R1-R0)}
+const ropeDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V)kids.forEach((k,i)=>{if(onRope(i===me?P:F))for(const a of k.limbs.slice(2)){a.rotation.set(-3,0,0);a.joint.rotation.x=0}});ropeDraw(sc,cam)};
 const onDeck=(p,x)=>Math.abs(p.x-x)<.55&&p.y>H-.1&&p.y<H+1.05;
 const boost=()=>{P.vy=power;P.on=null;P.coy=P.buf=0;win=sat=0;sfx('box')};
 // a rider who jumped just before the friend landed still flies; otherwise there is a moment left to press jump
@@ -85,8 +105,15 @@ const oldStep=step;step=function(dt,t){
   if(!P.on)fell=Math.max(fell,P.y);
   else{if(fell>H+1.3&&onDeck(P,STOMP)){const v=Math.min(13.6,Math.max(9,9+(fell-H-1.65)*4.5));send({t:'pull',level,stomp:1,v});stomp(v);if(solo&&onDeck(F,SEAT))wantSwap=1}fell=0}
   if(win<=0&&!onDeck(P,STOMP)&&!onDeck(F,STOMP))tip=-1;
-  cur+=(tip-cur)*Math.min(1,dt*10);hit+=dt;const bend=.2*Math.exp(-hit*3)*Math.cos(hit*15);
+  // weighted plank: it swings, knocks its end and settles
+  const h=Math.min(dt,.03);cv+=((tip-cur)*90-cv*11)*h;cur+=cv*h;if(Math.abs(cur)>1){cur=Math.sign(cur);cv*=-.3}hit+=dt;const bend=.2*Math.exp(-hit*3)*Math.cos(hit*15);
   for(const q of planks){const u=q.position.x/1.6;q.position.y=-bend*u*u}
   plank.top=PIV-cur*.32-bend*.6;plank.slant=cur*.64||.001;V.rotation.z=Math.atan(cur*.2);
+  // tiles are slippery: the slide builds up unless you keep stepping uphill
+  const q=P.on;if(q&&q.slant&&!q.see){const up=Math.sign(q.slant);slip=dir===up?0:Math.min(2.6,slip+3.2*dt);P.x-=up*slip*dt}else slip=0;
+  // a box never rests inside a wall
+  for(const b of crates)if(b.by<0)for(const[a,z,top]of WALLS)if(b.y<top-.1&&b.x>a-.4&&b.x<z+.4){b.x=b.x<(a+z)/2?a-.4:z+.4;break}
+  // zip line down to the desert (solo: a friend left hanging keeps sliding too)
+  for(const p of solo?[P,F]:[P])if(onRope(p)){p.x=Math.min(R1,p.x+6*h);p.y=rope(p.x)-HAND;p.vy=p.vx=0;p.on=null;if(p===F)F.tx=F.x,F.ty=F.y}
 };
 })();
