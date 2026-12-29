@@ -50,6 +50,28 @@ def barred_pair(sid_a, sid_b):
     return bool(a and b and auth.barred(a, b))
 
 
+def is_banned(name):
+    return bool(auth.URI and auth.db().users.find_one({"name": name, "banned": True}))
+
+
+online = {}   # open game and waiting-room lines of signed-in players: socket -> name
+
+
+async def kick(name):
+    """Ends the games of a player who was just banned."""
+    for ws, who in list(online.items()):
+        if who == name:
+            for code, r in list(rooms.items()):   # their friend is told, not left waiting
+                if ws in r["seats"]:
+                    rooms.pop(code, None)
+                    post(r["seats"][1 - r["seats"].index(ws)], {"t": "left"})
+            await send(ws, {"t": "error", "msg": auth.BANNED, "closed": True})
+            try:
+                await ws.close()
+            except Exception:
+                pass
+
+
 async def send(ws, m):
     try:
         if ws:
@@ -107,6 +129,11 @@ async def adv(ws: WebSocket):
         first = await ws.receive_json()
         if auth.URI and not await asyncio.to_thread(auth.user_name, ws.cookies.get("sid")):
             return await send(ws, {"t": "error", "msg": "Sign in to play online."})
+        if auth.URI:
+            name = await asyncio.to_thread(auth.user_name, ws.cookies.get("sid"))
+            if await asyncio.to_thread(is_banned, name):
+                return await send(ws, {"t": "error", "msg": auth.BANNED, "closed": True})
+            online[ws] = name
         for c, r in list(rooms.items()):   # drop rooms empty for 10 minutes
             if not any(r["seats"]) and time.time() - r["idle"] > 600:
                 rooms.pop(c)
@@ -180,6 +207,7 @@ async def adv(ws: WebSocket):
     except (WebSocketDisconnect, RuntimeError, ValueError, AttributeError):
         pass
     finally:
+        online.pop(ws, None)
         if hasattr(ws.state, "link"):
             ws.state.link.task.cancel()
         if room and ws in room["seats"]:
@@ -285,6 +313,9 @@ async def lobby(ws: WebSocket):
     name = await asyncio.to_thread(auth.user_name, sid) if auth.URI else "Player " + key[:4]
     if not name:
         return await send(ws, {"t": "error", "msg": "Sign in to play online."})
+    if await asyncio.to_thread(is_banned, name):
+        return await send(ws, {"t": "error", "msg": auth.BANNED})
+    online[ws] = name
     u = await asyncio.to_thread(lambda: auth.db().users.find_one({"name": name})) if auth.URI else None
     me = waiting[key] = {"ws": ws, "name": name, "uid": u and u["_id"], "blocked": set((u or {}).get("blocked", ())), "asked": set(), "map": mapno(ws.query_params.get("map")),
                          "region": ws.query_params.get("region", "")[:3]}
@@ -325,5 +356,6 @@ async def lobby(ws: WebSocket):
     except (WebSocketDisconnect, RuntimeError, ValueError, AttributeError):
         pass
     finally:
+        online.pop(ws, None)
         waiting.pop(key, None)
         await roster()
