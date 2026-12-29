@@ -6,6 +6,8 @@ const ROOFS=[[164.2,166.2,H,.8],[166.2,168.2,H+.8,-.8],[171.2,176.2,5.6,.9],[179
   [186,191,6.6,-.8],[193.7,212,H],[212,221.5,TALL],[224.5,226.75,7.2,.8],[226.75,229,8,-.8],[232.1,241,END_Y]];
 L.p[L.p.length-1].b=161.5;
 for(const[a,b,top,slant]of ROOFS)L.p.push({a,b,top,slant,t:'g'});   // the last one must stay last
+// each roof is a row of houses drawn by city-world like the ones behind
+L.roofs=ROOFS.flatMap(([a,b,top,s=0],r)=>{const n=Math.ceil((b-a)/4.2),w=(b-a)/n;return Array.from({length:n},(_,k)=>[a+w*(k+.5),w,r*3+k+1,Math.min(top,top+s)])});
 L.end=242;L.door=237;L.doorY=END_Y;
 L.checks.push({x:166.2,y:H+.8},{x:194,y:H},{x:214,y:TALL});
 L.boxes.push({x:204,y:TOPR});
@@ -18,28 +20,14 @@ const tiles=(()=>{const c=document.createElement('canvas');c.width=c.height=128;
 const tin=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');for(let x=0;x<64;x+=8){g.fillStyle='#7f909a';g.fillRect(x,0,8,64);g.fillStyle='#aebdc4';g.fillRect(x+2,0,3,64)}g.fillStyle='#9a5b34';g.fillRect(8,40,12,18);return c})();
 function tiled(w,h,d,x,y,z,map=tiles){const t=new THREE.CanvasTexture(map);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(w/1.4,Math.max(d,h)/1.4);
   const m=new THREE.Mesh(box(w,h,d),new THREE.MeshLambertMaterial({map:t}));m.position.set(x,y,z);world.add(m);return m}
-const STYLE=[0,0,1,2,2,3,4,1,3,3,0];
-function facade(a,b,top,k){const low=.8,w=b-a;
-  if(k===2){M('#3f6f8f',w-.3,top-1,.05,(a+b)/2,(top-1)/2+.2,1.12);for(let x=a+.15;x<=b-.1;x+=(w-.3)/Math.round(w))M('#dfe6ea',.06,top-1,.07,x,(top-1)/2+.2,1.15);for(let y=low;y<top-.8;y+=1.1)M('#dfe6ea',w-.3,.07,.07,(a+b)/2,y,1.15);return}
-  if(k===0)for(let y=.4;y<top-.7;y+=.34)for(let x=a+.3+(Math.round(y*3)%2)*.3;x<b-.3;x+=.62)M('#9d4630',.5,.04,.02,x,y,1.11);
-  for(let x=a+.7;x<b-.4;x+=k===3?1.1:1.35)for(let y=top-1.5;y>low;y-=1.35){
-    if(k===3){M('#f6efdc',.62,.8,.05,x,y-.08,1.11);const arc=new THREE.Mesh(new THREE.CircleGeometry(.31,12,0,Math.PI),new THREE.MeshLambertMaterial({color:'#f6efdc'}));arc.position.set(x,y+.32,1.14);world.add(arc);M('#33485c',.44,.7,.05,x,y-.08,1.15)}
-    else{M(k===4?'#e8e2d0':'#6b4326',.74,.9,.05,x,y,1.11);M('#294257',.58,.74,.05,x,y,1.14);
-      if(k===4)for(const d of[-.48,.48])M('#2f7a6b',.2,.9,.07,x+d,y,1.15);
-      if(k===0)M('#cfc8ba',.86,.1,.14,x,y+.52,1.16);
-      if(k===1){M('#cfc8ba',1,.09,.4,x,y-.5,1.3);M('#33363b',1,.05,.05,x,y-.18,1.48);for(let q=-.45;q<.5;q+=.18)M('#33363b',.03,.32,.03,x+q,y-.34,1.48)}}}
-  if(k===3)for(const y of[top-.55,top-2.2])M('#f6efdc',w,.14,.14,(a+b)/2,y,1.16);
-  if(k===4){M('#59616c',.12,top,.12,b-.22,top/2,1.2);M('#d9d2c4',.6,.4,.25,a+.8,top-2.25,1.24)}}
-function block([a,b,top,s=0],i){const k=STYLE[i],wall=['#b5573c','#f2c9a0','#cfd6da','#e3b45a','#9fc0b0'][k];
-  const sh=new THREE.Shape();sh.moveTo(a,0);sh.lineTo(b,0);sh.lineTo(b,top+s);sh.lineTo(a,top);sh.lineTo(a,0);
-  const m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:2.6,bevelEnabled:false}),new THREE.MeshLambertMaterial({color:wall}));m.position.z=-1.5;world.add(m);
-  const len=Math.hypot(b-a,s),ang=Math.atan2(s,b-a),x=(a+b)/2,y=top+s/2;
-  if(s){const sheet=a>170&&a<190?tin:tiles;tiled(len+.12,.14,3,x,y-.06,-.15,sheet).rotation.z=ang;const eave=tiled(len+.1,.75,.1,x,y-.42,1.38,sheet);eave.rotation.set(-.45,0,ang);
-    const ridge=M(sheet===tin?'#5d6b73':'#7c2d1c',len+.12,.1,.16,x,y-.08,1.2);ridge.rotation.z=ang}
-  else{M('#cfc8ba',b-a,.14,2.8,x,y-.07,-.2);M('#a8605a',b-a,.3,.14,x,top+.15,-1.5);
-    if(i%2){M('#2f3338',.8,.9,.8,a+.8,top+.75,-1.1);M('#565d66',.9,.1,.9,a+.8,top+1.25,-1.1);for(const d of[-.3,.3])M('#59616c',.08,.3,.08,a+.8+d,top+.15,-1.1)}
-    else{for(let k=0;k<3;k++){const q=M('#26466b',.8,.06,.7,b-2.4+k*.9,top+.45,-1);q.rotation.x=.5;M('#8d877c',.06,.4,.06,b-2.4+k*.9,top+.2,-1.1)}}}
-  facade(a,b,top,k)}
+function block([a,b,top,s=0],i){const low=Math.min(top,top+s),len=Math.hypot(b-a,s),ang=Math.atan2(s,b-a),x=(a+b)/2,y=top+s/2;
+  if(s){const sh=new THREE.Shape();sh.moveTo(a,low-.1);sh.lineTo(b,low-.1);sh.lineTo(b,top+s);sh.lineTo(a,top);sh.lineTo(a,low-.1);
+    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:2.6,bevelEnabled:false}),new THREE.MeshLambertMaterial({color:'#e8c48a'}));m.position.z=-1.5;world.add(m);
+    const sheet=a>170&&a<190?tin:tiles;tiled(len+.12,.14,3,x,y-.06,-.15,sheet).rotation.z=ang;tiled(len+.1,.55,.1,x,y-.32,1.38,sheet).rotation.set(-.45,0,ang)}
+  else{M('#a8605a',b-a,.3,.14,x,top+.15,-1.5);
+    if(i%2){M('#2f3338',.8,.9,.8,a+.8,top+.75,-1.1);M('#565d66',.9,.1,.9,a+.8,top+1.25,-1.1)}
+    // flower boxes along the front edge
+    for(let fx=a+.5;fx<b-.3;fx+=1.3){M('#8a4b30',.7,.16,.18,fx,top-.22,1.24);for(let k=0;k<4;k++){M('#4f8a38',.17,.14,.14,fx-.25+k*.17,top-.1,1.27);M(['#d9483b','#e86aa6','#f2b830'][(k+i)%3],.09,.09,.08,fx-.25+k*.17,top-.04,1.33)}}}}
 function below(){const col=['#c9775a','#e3c9a0','#8fa9b8','#9db08a','#d8a05a','#a8605a','#d9d2c4'];
   [[-4,3.4,2.9],[-.1,4.4,2.1],[4.2,4.2,2.4],[8.5,4.4,1.5],[13,4.6,1]].forEach(([z,d,h],row)=>{
     for(let x=161.6,k=row;x<246;x+=3,k++){const t=h+(k*7%3)*.22,i=(k*3+row)%7;M(col[i],3.02,t,d,x+1.5,t/2,z);
@@ -56,6 +44,8 @@ const oldBuild=build;build=function(n){oldBuild(n);V=null;vy=fell=0;tip=1;fallin
   M('#6b4326',1.2,1.55,.08,c-.5,BAL+.78,-1.22);M('#9fd0e8',.8,.6,.04,c-.5,BAL+1.05,-1.17);
   for(const x of[c-1.7,c+1.2]){M('#f3e6cc',.9,.95,.06,x,BAL+.9,-1.23);M('#294257',.74,.8,.06,x,BAL+.9,-1.2)}
   M('#d9d2c4',w,.18,2,c,BAL-.09,-.25);
+  for(const x of[c-1.7,c+1.2]){for(const d of[-.6,.6])M('#3f6b4f',.26,.95,.07,x+d,BAL+.9,-1.18);M('#8a4b30',1,.16,.2,x,BAL+.36,-1.1);for(let k=0;k<6;k++){M('#4f8a38',.16,.16,.14,x-.4+k*.16,BAL+.5,-1.08);M(['#d9483b','#e86aa6','#f2b830'][k%3],.09,.09,.08,x-.4+k*.16,BAL+.6,-1.02)}}
+  for(let x=BA+.4;x<BB;x+=.8){M('#a9512f',.3,.2,.22,x,BAL+.1,.55);M('#4f8a38',.34,.18,.24,x,BAL+.27,.55);M(['#d9483b','#e86aa6'][Math.round(x)%2],.12,.12,.1,x,BAL+.4,.6)}
   for(const x of[BA+.35,c,BB-.35]){M('#8d877c',.18,.5,1,x,BAL-.42,-.75);M('#6b4326',.12,TOPR-BAL,.12,x,(TOPR+BAL)/2,-1.15)}
   for(let x=BA+.1;x<BB;x+=.34)M('#2b3036',.04,.42,.04,x,BAL+.21,.72);M('#2b3036',w,.06,.08,c,BAL+.44,.72);
   tiled(w+.4,.14,2.2,c,TOPR-.07,-.3);tiled(w+.4,.45,.1,c,TOPR-.3,.85).rotation.x=-.5;
