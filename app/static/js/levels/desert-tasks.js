@@ -262,7 +262,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     // the torch sits in the holder's right hand
     if(S.holder>=0){const hand=kids[S.holder].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(R.torch.position);R.torch.position.y+=.2;
       R.torch.rotation.z=-byKid()[S.holder].face*.15;R.glow.position.set(R.torch.position.x,R.torch.position.y+.55,R.torch.position.z+.35)}}
-  if(s===scene)window.TwinTrekClose?.(c);
+  if(s===scene&&!window.TwinTrekSeaCam?.(c))window.TwinTrekClose?.(c);
   render(s,c)};
 })();
 
@@ -490,7 +490,7 @@ function ladder(h){const l=new THREE.Group(),m=new THREE.MeshPhongMaterial({colo
 function props(){item=new THREE.Group();item.position.set(SPOT,0,-.85);
   for(let i=0;i<4;i++){const f=ladder(1.1);f.rotation.z=Math.PI/2;f.position.set(.55,.12+i*.11,(i%2)*.06);f.scale.x=.55;item.add(f)}
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,8,32,5.2),new THREE.MeshBasicMaterial({color:'#ffd45a'}));ring.position.set(0,1.3,.12);item.add(ring);world.add(item);
-  lean=ladder(TOP+.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.5,0,-.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.1);lean.visible=false;world.add(lean)}
+  lean=ladder(TOP+.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.75,0,-.35);/* straight, facing the camera */lean.visible=false;world.add(lean)}
 const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
 const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
 // only the player who picked something up sees it in the bag
@@ -633,56 +633,100 @@ window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root
   c.lookAt(camX+(x-camX)*near,camY+1+(y+1.2-camY-1)*near,0)};
 })();
 
-// Map 4 ending: stand on the last wall, parachute to the boat, sail away
+// Map 4 ending: climb, parachute to the boat, row to Bytecraft island, hug under the flag
 (()=>{
-const WX=251,TOP=4.6,BX=WX+10,SEA=.35,mine=()=>level===3;
+const WX=251,TOP=4.6,BX=WX+10,SEA=.35,GO=28,IX=BX+GO+6,mine=()=>level===3;
 const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
-let g,boat,water,chute,mate,fly=0,sail=0,done=false;
+let g,boat,water,chute,mate,oars,fly=0,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
 const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
 function add(geo,c,x,y,z,p=g){const m=new THREE.Mesh(geo,typeof c==='string'?M(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
-const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Y=(a,b,h,n=8)=>new THREE.CylinderGeometry(a,b,h,n),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
+const rod=(p,a,b,r,c)=>{const A=new THREE.Vector3(...a),Z=new THREE.Vector3(...b),d=Z.clone().sub(A),m=add(Y(r,r,d.length(),6),c,0,0,0,p);m.position.copy(A).add(Z).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return m};
+function palm(x,y,z,h,lean){const[geo,mat]=window.TwinTrekCrown(),leaf=mat.clone();leaf.clippingPlanes=null;
+  for(let i=0;i<11;i++){const k=i/11,px=x+lean*k*k,py=y+(i+.5)*h/11;add(Y(.16-k*.07,.19-k*.07,h/11*1.08),i%2?'#8d6a42':'#9c7a4e',px,py,z).rotation.z=-lean*2*k/h;add(Y(.2-k*.07,.2-k*.07,.07),'#5f4429',px,y+i*h/11+.05,z)}
+  add(geo,leaf,x+lean,y+h,z);for(let i=0;i<4;i++)add(new THREE.SphereGeometry(.14,8,6),'#6e4a22',x+lean+Math.cos(i*1.6)*.19,y+h-.2,z+Math.sin(i*1.6)*.19)}
+function rocks(n,x,w,y,z,d){for(let i=0;i<n;i++)add(new THREE.DodecahedronGeometry(.12+R(i+x)*(i%9?.25:.75)),['#8f7a66','#a98e70','#6f6256'][i%3],x+R(i+x+2)*w,y,z+R(i+x+3)*d).rotation.set(R(i)*3,R(i+2)*3,0)}
+function tufts(n,cx,cz,r,y){for(let i=0;i<n;i++){const a=R(i+7)*6.28,d=Math.sqrt(R(i+9))*r;for(let k=-1;k<=1;k++)add(new THREE.ConeGeometry(.04,.3+R(i+k+20)*.3,4),['#4f8a2a','#6aa336','#3d7424'][i%3],cx+Math.cos(a)*d+k*.07,y+.16,cz+Math.sin(a)*d*.6).rotation.z=-k*.45}}
+function hull(){   // a curved wooden hull, lofted plank by plank
+  const N=20,row=[[.82,1],[.55,.95],[.3,.82],[.08,.55],[-.08,.05]],tone=['#8a5630','#9b653a','#7a4826','#5c361c'];
+  const at=(i,j,s)=>{const t=i/N*2-1,w=Math.pow(Math.max(0,1-Math.pow(Math.abs(t),2.6)),.75),lift=Math.pow(Math.abs(t),3)*.55;return[t*2.7,row[j][0]+lift,s*row[j][1]*w*1.15]};
+  for(let j=0;j<4;j++){const pos=[];for(const s of[-1,1])for(let i=0;i<N;i++){const a=at(i,j,s),b=at(i+1,j,s),c=at(i,j+1,s),d=at(i+1,j+1,s);pos.push(...a,...c,...b,...b,...c,...d)}
+    const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));q.computeVertexNormals();add(q,new THREE.MeshPhongMaterial({color:tone[j],side:THREE.DoubleSide,flatShading:true}),0,0,0,boat)}
+  for(const s of[-1,1])for(let i=0;i<N;i++){rod(boat,at(i,0,s),at(i+1,0,s),.075,'#3f2412');rod(boat,at(i,2,s),at(i+1,2,s),.028,'#3f2412')}
+  for(let k=-2;k<=2;k++)add(B(.34,.08,1.7),'#b07c46',k*.85,.52,0,boat);                    // benches
+  for(let k=-4;k<=4;k++)add(B(4.3,.04,.17),k%2?'#8d5c34':'#99673c',0,.22,k*.19,boat)}
+function flag(x,y,z){add(Y(.07,.09,4),'#5c4028',x,y+2,z);add(new THREE.SphereGeometry(.14,8,8),'#e8b83a',x,y+4.05,z);
+  const c=document.createElement('canvas'),q=c.getContext('2d');c.width=512;c.height=256;q.fillStyle='#c8242c';q.fillRect(0,0,512,256);q.strokeStyle='#ffd45a';q.lineWidth=16;q.strokeRect(8,8,496,240);q.fillStyle='#fff';q.font='700 96px system-ui,sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('bytecraft',256,132,450);
+  add(new THREE.PlaneGeometry(2.6,1.3,12,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide}),x+1.34,y+3.25,z).name='flag'}
 function make(){
   scene.traverse(o=>{if(o.material&&!o.material.isShaderMaterial&&!kids.some(k=>k.getObjectById(o.id)))[].concat(o.material).forEach(m=>m.clippingPlanes=[cut])});
-  g=new THREE.Group();world.add(g);fly=sail=0;done=false;
+  g=new THREE.Group();world.add(g);fly=off=v=land=0;done=false;
   water=add(new THREE.PlaneGeometry(140,90,60,40),new THREE.MeshPhongMaterial({color:'#1688a8',specular:'#bfefff',shininess:70,flatShading:true}),WX+72,SEA,-25);water.rotation.x=-Math.PI/2;
-  add(B(5,.6,70),'#e2c38c',WX+3,.15,-20).rotation.z=-.09;                  // beach
-  for(let i=0;i<40;i++)add(B(.5,.04,.7+R(i)),'#f4fbff',WX+5.6+R(i+1)*.7,SEA+.06,-38+i*1.3);  // foam
-  for(let i=0;i<90;i++){const x=i<45?WX+1+R(i)*4.5:WX-3+R(i)*2.5,z=i%2?2+R(i+3)*2:-3-R(i+4)*14;
-    add(new THREE.DodecahedronGeometry(.12+R(i+7)*(i%9?.25:.8)),['#8f7a66','#a98e70','#6f6256'][i%3],x,.35,z).rotation.set(R(i)*3,R(i+2)*3,0)}
-  // carved stone courses and battlements on the wall
+  add(B(5,.6,70),'#e2c38c',WX+3,.15,-20).rotation.z=-.09;
+  for(let i=0;i<70;i++)add(new THREE.SphereGeometry(.2+R(i)*.2,6,4),'#eefaff',WX+5.5+R(i+1)*.6,SEA,-38+i*.75).scale.set(.7,.15,1.8);
+  rocks(45,WX+1,4.5,.35,-17,14);rocks(30,WX+1,4.5,.35,2,2);rocks(30,WX-3,2.5,.35,-17,14);
   for(let row=0;row<9;row++)for(let k=0;k<12;k++){const z=-3-k*1.05-(row%2)*.5;add(B(.8,.47,1),['#b98f60','#a87f54','#c69c6c'][(row*5+k)%3],WX,.25+row*.5,z);if(row===8&&k%2)add(B(.8,.5,.6),'#b98f60',WX,4.75,z)}
-  for(const[x,z,h]of[[WX+2,-4,4.2],[WX+3.5,-9,5.2],[WX-4,-5,4.6],[WX+4,3,3.2]]){   // palms
-    for(let i=0;i<8;i++)add(new THREE.CylinderGeometry(.17-i*.01,.2-i*.01,h/8+.05,8),i%2?'#7a5232':'#8b603c',x+i*i*.012,(i+.5)*h/8,z);
-    for(let i=0;i<9;i++){const a=i*.7,l=new THREE.Group();l.position.set(x+.6,h,z);l.rotation.y=a;g.add(l);
-      add(new THREE.ConeGeometry(.3,2.1,4),i%2?'#3f7f2c':'#579a36',.9,-.15,0,l).rotation.z=-1.85}}
-  for(let i=0;i<9;i++)add(new THREE.ConeGeometry(7+R(i)*6,6+R(i+3)*7,7),i%2?'#8d7f9c':'#a08a92',WX+i*13,2,-62-R(i+5)*8);   // far hills
-  boat=new THREE.Group();boat.position.set(BX,SEA,0);g.add(boat);
-  const hull=add(new THREE.CylinderGeometry(1,.6,4.6,12,1,false,0,Math.PI),'#7a4a28',0,.45,0,boat);hull.rotation.z=Math.PI/2;hull.rotation.x=Math.PI;hull.scale.z=1.1;
-  add(B(4.4,.1,1.9),'#a9743f',0,.45,0,boat);
-  for(const z of[-1,1]){add(B(4.7,.14,.14),'#5c361c',0,.8,z,boat);for(let x=-2;x<=2;x+=.8)add(B(.1,.4,.1),'#5c361c',x,.6,z,boat)}
-  add(new THREE.CylinderGeometry(.08,.11,4,8),'#5c361c',.3,2.4,-.8,boat);
-  const s=add(new THREE.PlaneGeometry(1.9,2.6,6,1),new THREE.MeshPhongMaterial({color:'#f3e6c8',side:THREE.DoubleSide}),1.35,2.9,-.8,boat);
-  const a=s.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.cos(a.getX(i)*1.5)*.35);s.geometry.computeVertexNormals();
+  palm(WX+2,0,-4,4.2,.7);palm(WX+3.5,0,-9,5.2,-.6);palm(WX-4,0,-5,4.6,.5);
+  for(let i=0;i<9;i++)add(new THREE.ConeGeometry(7+R(i)*6,6+R(i+3)*7,7),i%2?'#8d7f9c':'#a08a92',WX+i*13,2,-62-R(i+5)*8);
+  // the island: sand, a grassy top, palms, bushes, rocks and the flag
+  add(Y(6,7.4,.8,36),'#e8cc92',IX,.3,-1.5).scale.z=.7;add(Y(4.2,5,.3,28),'#6c9a3a',IX+.8,.72,-2.2).scale.z=.6;
+  palm(IX+2.5,.8,-3.5,4.4,.9);palm(IX-.5,.8,-4.3,3.6,-.7);palm(IX+4,.7,-1.6,3,.8);
+  for(let i=0;i<14;i++)add(new THREE.IcosahedronGeometry(.3+R(i+60)*.3,1),['#3f7a26','#56912e','#356b20'][i%3],IX-2+R(i+61)*6,.95,-4.4+R(i+62)*1.6).scale.y=.7;
+  tufts(90,IX+.8,-2.2,4,.85);rocks(18,IX-6,12,.45,1.6,1);rocks(8,IX+3,3,.8,-3,1.5);flag(IX+.9,.8,-1.8);
+  // the boat: hull, mast, sail, ropes, rudder and two oars
+  boat=new THREE.Group();boat.position.set(BX,SEA,0);g.add(boat);hull();
+  rod(boat,[.4,.2,-.8],[.4,4.2,-.8],.09,'#5c361c');rod(boat,[.3,4,-.8],[2.4,3.8,-.8],.05,'#5c361c');
+  for(const end of[[-2.6,1.3,0],[2.6,1.3,0]])rod(boat,[.4,4.15,-.8],end,.012,'#d8c8a0');
+  const s=add(new THREE.PlaneGeometry(1.9,2.4,10,4),new THREE.MeshPhongMaterial({color:'#f3e6c8',side:THREE.DoubleSide}),1.4,2.65,-.8,boat),a=s.geometry.attributes.position;
+  for(let i=0;i<a.count;i++)a.setZ(i,Math.cos(a.getX(i)*1.6)*Math.cos(a.getY(i))*.45);s.geometry.computeVertexNormals();
+  rod(boat,[-2.5,1.2,0],[-3.2,-.1,0],.06,'#4a2c16');add(B(.5,.45,.06),'#7a4826',-3.15,.05,0,boat);
+  oars=[-1,1].map(d=>{const o=new THREE.Group();o.position.set(-.4,.95,d*1.1);boat.add(o);rod(o,[0,.25,-d*.6],[0,-.5,d*1.2],.045,'#c08c52');add(B(.34,.06,.6),'#a06c3a',0,-.55,d*1.35,o).rotation.x=d*.4;return o});
   chute=new THREE.Group();world.add(chute);chute.visible=false;
   for(let i=0;i<8;i++)add(new THREE.SphereGeometry(1.1,3,6,i*Math.PI/4,Math.PI/4,0,1.2),new THREE.MeshPhongMaterial({color:i%2?'#e8473f':'#fff1d0',side:THREE.DoubleSide}),0,1.5,0,chute);
-  for(const x of[-.85,.85]){const r=add(B(.02,1.6,.02),'#333333',x/2,1.2,0,chute);r.rotation.z=-x*.6}
-  mate=chute.clone();mate.visible=false;world.add(mate);
-}
+  for(const x of[-.85,.85])add(B(.02,1.6,.02),'#333333',x/2,1.2,0,chute).rotation.z=-x*.6;
+  mate=chute.clone();mate.visible=false;world.add(mate)}
 const oldBuild=build;build=function(n){oldBuild(n);g=null;gl.localClippingEnabled=mine();if(mine())make()};
-const oldRestart=restart;restart=function(a){fly=sail=0;done=false;if(boat)boat.position.x=BX;oldRestart(a)};
-const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!g)return;
+const oldRestart=restart;restart=function(a){fly=off=v=land=0;done=false;if(boat)boat.position.x=BX;oldRestart(a)};
+const seat=i=>BX+(solo?(i?-1.3:.3):(i===me?me:1-me)?-1.3:.3);
+const oldStep=step;step=function(dt,t){
+  const rowing=mine()&&fly===1&&!land,push=rowing&&P.buf>0;if(push)P.buf=0;
+  oldStep(dt,t);if(!mine()||!g)return;
   const a=water.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.sin(a.getX(i)*.8+t*1.8)*.09+Math.cos(a.getY(i)*.9+t*1.3)*.08);a.needsUpdate=true;
+  const fl=g.getObjectByName('flag').geometry.attributes.position;for(let i=0;i<fl.count;i++){const x=fl.getX(i)+1.3;fl.setZ(i,Math.sin(x*3-t*5)*.09*x)}fl.needsUpdate=true;
   boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
-  const seat=BX+(solo||me?-1:.2),deck=SEA+.5;
+  const deck=SEA+.5,mine2=solo?0:me,fx=seat(1-mine2),aboard=solo||F.x>WX+5&&F.y<2;
   if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5&&P.buf>0){fly=.001;P.buf=0;sfx('box')}
-  if(fly){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
-    Object.assign(P,{x:x0+(seat+boat.position.x-BX-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
-    if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}}
+  if(!fly)return;
+  if(fly<1){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
+    Object.assign(P,{x:x0+(seat(mine2)+off-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
+    if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}return}
   if(!solo&&F.x>WX&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
-  if(solo&&fly===1){F.x=F.tx=P.x+1.2;F.y=P.y}
-  if(fly===1&&(solo||F.x>WX+5&&F.y<2)){sail+=dt;boat.position.x=BX+Math.max(0,sail-1)*2.2;
-    if(sail>8&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}}
+  // every push moves the boat; the friend's pushes arrive through where they sit
+  if(push){v=Math.min(4,v+1.4);stroke[0]=1;sfx('box')}
+  off=Math.min(GO,off+v*dt);v*=Math.exp(-dt*1.1);if(!solo&&aboard&&F.y<1.2)off=Math.max(off,Math.min(GO,F.x-fx));
+  if(off-was>dt*.3&&!stroke[0])stroke[1]=1;was=off;boat.position.x=BX+off;
+  if(off>=GO&&aboard)land+=dt;
+  if(!land){Object.assign(P,{x:seat(mine2)+off,y:deck,vx:0,vy:0,on:null,coy:0,face:1})}
+  else{const k=Math.min(1,land/1.5),to=IX+(mine2?-1.75:-1.15);Object.assign(P,{x:seat(mine2)+off+(to-seat(mine2)-off)*k,y:deck+(.95-deck)*k+Math.sin(k*Math.PI)*1.2,vx:0,vy:0,on:null,coy:0,face:mine2?1:-1})}
+  if(solo){F.x=F.tx=land?IX-1.75:seat(1)+off;F.y=P.y;F.face=land?1:F.face}
+  if(land>5&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}
 };
+// level camera over the sea, easing in during the parachute jump
+window.TwinTrekSeaCam=c=>{if(!mine()||!g||fly<.4)return false;const q=Math.min(1,(fly-.4)/.6),x=land?IX-.6:P.x+.4,p=c.position;
+  p.set(p.x+(x-p.x)*q,p.y+(4.4-p.y)*q,p.z+(10.5-p.z)*q);c.lookAt(x,camY+1+(1.5-camY-1)*q,-.8*q);return true};
+// sitting, rowing and hugging poses, set after the normal walk pose
+const render=gl.render.bind(gl);gl.render=(s,c)=>{
+  if(s===scene&&mine()&&g){const now=performance.now()/1000;
+    [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],climbing=p.y>.06&&p.y<TOP-.05&&Math.abs(p.x-(WX-.75))<.12,sit=p.x>WX+5&&p.x<IX-3&&p.y<1.2,hug=p.x>IX-2.2&&p.y<1.2;
+      if(climbing){const w=Math.sin(p.y*7.5);k.rotation.y=Math.PI;k.position.z=-.02;k.body.rotation.set(.08,0,0);
+        k.limbs.forEach((l,n)=>{const d=n%2?-1:1;if(n<2){l.rotation.set(-.65-d*w*.55,0,0);l.joint.rotation.x=1.15+d*w*.7}else{l.rotation.set(-2.2+d*w*.65,0,-d*.06);l.joint.rotation.x=-.5-d*w*.4;l.fingers.rotation.x=-1.6}})}
+      else if(sit){const who=i===me?0:1,pull=stroke[who]>0?Math.sin(stroke[who]*Math.PI):0;k.rotation.y=1.5;k.position.y=p.y-.2;k.body.rotation.set(.3-pull*.55,0,0);
+        k.limbs.forEach((l,n)=>{if(n<2){l.rotation.set(-1.5,0,0);l.joint.rotation.x=1.5}else{l.rotation.set(-1.3+pull*.5,0,0);l.joint.rotation.x=-.3-pull*1.1}})}
+      else if(hug){k.rotation.y=p.face*1.55;k.body.rotation.set(.14,0,0);
+        k.limbs.forEach((l,n)=>{if(n>=2){l.rotation.set(-1.45,0,n%2?-.5:.5);l.joint.rotation.x=-.9}else{l.rotation.set(0,0,0);l.joint.rotation.x=0}})}});
+    const q=Math.max(stroke[0],stroke[1]);oars.forEach((o,n)=>o.rotation.y=(n?-1:1)*Math.sin(q*Math.PI*2)*.55);
+    stroke=stroke.map(x=>Math.max(0,x-.035))}
+  render(s,c)};
 })();
 
 // Map 4: the friend never sinks into stone, both phones see the apple and camel,
