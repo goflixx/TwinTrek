@@ -21,11 +21,12 @@ const ITALY=['#d9a05b','#c96f4a','#efe0bd','#9aae8c','#d98f78','#8ea6b8','#e8c48
 const FIRMS=['NIMBUS SOFT','KAVERI BANK','LUMEN MEDIA','ROSSI & CO','ORBIT LABS'];
 const WALL=['#c9775a','#e3c9a0','#8fa9b8','#d9d2c4','#a8605a','#9db08a','#d8a05a'];
 const SHOPS=['CAFE','BOOKS','BAKERY','PHARMACY','FLOWERS','NOODLES','GELATO','MARKET','BANK','CYCLES'];
-function building(x,w,i){const z=-9,f=z+1.52,udupi=10>=x-w/2-.06&&10<x+w/2+.06,floors=udupi?2:[2,4,3,5,2,3][i%6],h=2.7+(floors-1)*1.4,wall=ITALY[(i*5)%13],style=i%3,trim='#f3e6cc',green=['#3f6b4f','#3d5f7a','#7a4a32'][style];
+function building(x,w,i,top){const z=top?-.42:-9,f=z+1.52,udupi=10>=x-w/2-.06&&10<x+w/2+.06,floors=top?Math.floor((top-2.1)/1.4)+1:udupi?2:[2,4,3,5,2,3][i%6],h=top||2.7+(floors-1)*1.4,wall=ITALY[(i*5)%13],style=i%3,trim='#f3e6cc',green=['#3f6b4f','#3d5f7a','#7a4a32'][style];
   B(ITALY[(i*3+4)%13],w,2.55,3,x,1.27,z);B(wall,w,h-2.55,3,x,(h+2.55)/2,z);B(trim,w+.1,.16,3.1,x,2.55,z);
-  if(i%4===1){C(wall,.7,h-2.55,x-w/2+.55,(h+2.55)/2,f-.4);const cap=M(new THREE.ConeGeometry(.9,.9,20),'#a9512f',x-w/2+.55,h+.65,f-.4)}
-  if(i%4===2){const g=new THREE.Shape();g.moveTo(-w*.35,0);g.lineTo(0,1.2);g.lineTo(w*.35,0);M(new THREE.ExtrudeGeometry(g,{depth:.25,bevelEnabled:false}),wall,x,h+.15,f-.3);M(new THREE.CircleGeometry(.28,20),'#f3e6cc',x,h+.6,f-.04)}
-  if(style===0){B('#a9512f',w+.25,.22,3.5,x,h+.11,z);for(let a=-w/2+.15;a<w/2;a+=.3)B('#c0643c',.16,.14,.5,x+a,h+.15,f+.28)}
+  if(!top&&i%4===1){C(wall,.7,h-2.55,x-w/2+.55,(h+2.55)/2,f-.4);const cap=M(new THREE.ConeGeometry(.9,.9,20),'#a9512f',x-w/2+.55,h+.65,f-.4)}
+  if(!top&&i%4===2){const g=new THREE.Shape();g.moveTo(-w*.35,0);g.lineTo(0,1.2);g.lineTo(w*.35,0);M(new THREE.ExtrudeGeometry(g,{depth:.25,bevelEnabled:false}),wall,x,h+.15,f-.3);M(new THREE.CircleGeometry(.28,20),'#f3e6cc',x,h+.6,f-.04)}
+  if(top)B(trim,w+.04,.14,3.08,x,h-.045,z);
+  else if(style===0){B('#a9512f',w+.25,.22,3.5,x,h+.11,z);for(let a=-w/2+.15;a<w/2;a+=.3)B('#c0643c',.16,.14,.5,x+a,h+.15,f+.28)}
   else if(style===1){B(trim,w+.2,.4,3.2,x,h+.2,z);for(let a=-w/2+.6;a<w/2-.4;a+=1.1){C('#8a4b30',.2,.3,x+a,h+.55,z+.9);C('#4f8a38',.3,.35,x+a,h+.85,z+.9)}}
   else{B(trim,w+.15,.15,3.2,x,h,z);B(wall,w*.5,.8,2,x,h+.4,z);B('#a9512f',w*.55,.18,2.4,x,h+.9,z)}
   const n=w>5.5?2:1,gap=w/n;
@@ -35,12 +36,12 @@ function building(x,w,i){const z=-9,f=z+1.52,udupi=10>=x-w/2-.06&&10<x+w/2+.06,f
     if(t===1){const c=M(new THREE.CircleGeometry(ww/2+.08,20,0,Math.PI),trim,a,y+wh/2+.07,f+.05)}
     if(t===3)B(trim,.05,wh,.1,a-.4,y,f);
     if(t===2){B(wall,ww+.3,.2,.4,a,y+.6,f+.2);for(const d of[-.66,.66])B(wall,.14,1.1,.4,a+d,y,f+.2)}
-    if(bal){const bw=Math.min(gap-.15,i%2?2.3:1.8);B(trim,bw,.1,.6,a,y-.55,f+.3);B(i%3?'#33363b':trim,bw,.06,.05,a,y-.1,f+.58);for(let q=-bw/2+.05;q<=bw/2;q+=.22)B(i%3?'#33363b':trim,.035,.44,.035,a+q,y-.3,f+.58);if(i%2)flower(a-bw/3,y-.45,f+.45,'#d94f4f')}
+    if(bal){const bw=Math.min(gap-.15,i%2?2.3:1.8);B(trim,bw,.1,.6,a,y-.55,f+.3);B(i%3?'#33363b':trim,bw,.06,.05,a,y-.1,f+.58);for(let q=-bw/2+.05;q<=bw/2;q+=.22)B(i%3?'#33363b':trim,.035,.44,.035,a+q,y-.3,f+.58);if(top){for(const d of[-1,0,1])flower(a+d*bw/3,y-.45,f+.45,['#d94f4f','#e86aa6','#f2b830'][(i+r+d+1)%3])}else if(i%2)flower(a-bw/3,y-.45,f+.45,'#d94f4f')}
     else for(const d of[-1,1])B(green,.3,wh+.08,.08,a+d*(ww/2+.2),y,f+.03)}
   for(const d of[-w/4,w/4]){B(trim,1.3,1.4,.06,x+d,.7,f);B('#3d4f5c',1.14,1.34,.08,x+d,.7,f+.01);B('#6b3f28',.05,1.34,.04,x+d,.7,f+.06)}
   for(let k=0,a=-w/2+.2;a<w/2-.3;a+=.36,k++)B(k%2?'#f6ead2':['#a8432f','#3f6b4f','#3d5f7a','#b9843a'][i%4],.36,.05,.8,x+a+.18,1.82,f+.42,null,null,{rx:.38});
   sign(udupi?'UDUPI CAFE':SHOPS[i%SHOPS.length],Math.min(w-.8,udupi?3.4:2.4),x,2.27,f+.06,trim,udupi?'#1f6b47':'#6b3424');
-  if(!udupi&&floors>3)sign(FIRMS[i%5],Math.min(w-.6,3.6),x,h-.35,f+.08,['#1d3557','#7a2e2a','#1f5c4a'][style],'#fdf6e3')}
+  if(!top&&!udupi&&floors>3)sign(FIRMS[i%5],Math.min(w-.6,3.6),x,h-.35,f+.08,['#1d3557','#7a2e2a','#1f5c4a'][style],'#fdf6e3')}
 function palm(x,z,h){for(let k=0;k<6;k++)C(k%2?'#8a7052':'#9a805f',.13-k*.01,h/6,x+k*k*.008,h/12+k*h/6,z);const t=x+.2;for(let k=0;k<9;k++){const a=k*.7;B(k%2?'#3f7d34':'#57963f',1.5,.05,.32,t+Math.cos(a)*.65,h-.1,z-Math.sin(a)*.65,'leaf',null,{ry:a,rz:-.32})}C('#6b8f3a',.2,.25,t,h,z)}
 
 // ---------- food shops: counter, steel pots, plates, menu board, tables ----------
@@ -561,6 +562,7 @@ function draw(){
   for(let i=0;i<8;i++)B(wood,.14,NY,.14,cx+Math.cos(i*.785)*R,NY/2,cz+Math.sin(i*.785)*R);
   net=new THREE.Mesh(new THREE.RingGeometry(.001,WD/2,48,8).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:'#2a2d33',side:THREE.DoubleSide}));
   net.position.set(cx,NY,cz);world.add(net);
+  for(const q of L.roofs||[])building(...q);
   weld(world)}
 
 const netBuild=build;build=function(n){netBuild(n);net=null;if(n!==2)return;
