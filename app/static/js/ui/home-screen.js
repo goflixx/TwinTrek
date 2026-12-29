@@ -441,14 +441,14 @@ const tell = text => { $('info').querySelector('p').textContent = text; $('info'
 // after the Play Store upload: 'https://play.google.com/store/apps/details?id=YOUR.APP.ID'
 const RATE_URL = '';
 // coin packs. Purchases stay off until Google Play Billing is connected.
-const PACKS = [[100,'Starter pack'],[500,'Explorer pack'],[1200,'Treasure pack']];
+const PACKS = [[50,'Mini pack'],[100,'Starter pack'],[500,'Explorer pack'],[1200,'Treasure pack']];
 document.body.insertAdjacentHTML('beforeend', `<dialog id="rate" class="sheet" aria-labelledby="rateT"><h2 id="rateT">Rate TwinTrek</h2><p>Your rating helps other players find the game.</p><button id="rateGo" class="main"></button><form method="dialog"><button>Not now</button></form></dialog>
 <dialog id="store" class="sheet" aria-labelledby="storeT"><h2 id="storeT">Coin store</h2><p>Balance: <b id="stBal"></b> coins</p><div class="item"><i></i><span><b>Daily reward</b><small id="stMsg" role="status"></small></span><button id="stFree"></button></div><div class="item"><i></i><span><b>Watch an ad</b><small>5 coins for a 30-second ad</small></span><button disabled>Coming soon</button></div>${PACKS.map(([n,name])=>`<div class="item"><i></i><span><b>${n} coins</b><small>${name}</small></span><button disabled>Coming soon</button></div>`).join('')}<form method="dialog"><button>Close</button></form></dialog>`);
 const storeState = msg => {
   const done = S.daily === today();
   $('stBal').textContent = S.coins;
   $('stFree').textContent = done ? 'Claimed today' : 'Claim free'; $('stFree').disabled = done;
-  $('stMsg').textContent = msg || (done ? 'Come back tomorrow' : '50 free coins');
+  $('stMsg').textContent = msg || (done ? 'Come back tomorrow' : '5 free coins');
 };
 $('aProf').onclick = openProfile;
 $('aMsg').onclick = openMessages;
