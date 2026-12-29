@@ -74,16 +74,17 @@ const animate=(x,obj,f,reach=40)=>anim.push({x,obj,f,reach});
 const glowMat=(c,o,extra={})=>new THREE.MeshBasicMaterial(Object.assign({color:c,transparent:true,opacity:o,depthWrite:false},extra));
 const plain=(g,m,x,y,z,parent=world)=>{const q=new THREE.Mesh(g,m);q.position.set(x,y,z);parent.add(q);return q};
 
+window.TwinTrekCrown=()=>[crownGeo,crownMat];
 // ---------- palms: one shared crown, swaying as a whole ----------
 let crownGeo=null,crownMat=null;
 function makeCrown(){const pos=[],col=[],c=new THREE.Color(),P=(v,shade)=>{pos.push(...v);c.set(shade);col.push(c.r,c.g,c.b)};
-  for(let f=0;f<10;f++){const a=f*.628+hash(f)*.3,lift=.35+hash(f+5)*.75,len=2+hash(f+9)*.6,ca=Math.cos(a),sa=Math.sin(a),n=11;
+  for(let f=0;f<15;f++){const a=f*.42+hash(f)*.3,lift=.15+hash(f+5)*.95,len=2+hash(f+9)*.7,ca=Math.cos(a),sa=Math.sin(a),n=18;
     const spine=s=>[ca*len*s,lift*s*1.6-1.9*s*s,sa*len*s];
-    for(let i=0;i<n;i++){const s=i/n,p=spine(s),q=spine(s+1/n),w=.5*Math.sin(Math.PI*(s*.85+.12));
-      for(const d of[-1,1]){const tip=spine(s+.15);tip[0]-=sa*d*w;tip[2]+=ca*d*w;tip[1]-=w*.35;const shade=['#3f7a26','#56912e','#6ea638'][(f+i)%3];P(p,'#8aa03e');P(q,shade);P(tip,shade)}}}
+    for(let i=0;i<n;i++){const s=i/n,p=spine(s),q=spine(s+1/n),w=.55*Math.sin(Math.PI*(s*.85+.12));
+      for(const d of[-1,1]){const tip=spine(s+.11);tip[0]-=sa*d*w;tip[2]+=ca*d*w;tip[1]-=w*.35;const shade=f%7===6?'#a98a3c':['#2f6420','#478326','#66a032'][(f+(i>>2))%3];P(p,'#8aa03e');P(q,shade);P(tip,shade)}}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g}
 function palm(x,z,h,lean=.5){const y=ground(x,z)-.15,n=9;
-  for(let i=0;i<n;i++){const k=i/n;C(i%2?'#8d6a42':'#9c7a4e',.19-k*.08,h/n*1.08,x+lean*k*k,y+(i+.5)*h/n,z,'bark',{rz:-lean*2*k/h})}
+  for(let i=0;i<n;i++){const k=i/n;C(i%2?'#8d6a42':'#9c7a4e',.19-k*.08,h/n*1.08,x+lean*k*k,y+(i+.5)*h/n,z,'bark',{rz:-lean*2*k/h});C('#5f4429',.215-k*.08,.07,x+lean*k*k,y+i*h/n+.05,z,'bark')}
   const top=new THREE.Group();top.position.set(x+lean,y+h,z);world.add(top);
   const m=new THREE.Mesh(crownGeo,crownMat);m.castShadow=true;top.add(m);
   for(let i=0;i<3;i++)mesh(ball(.13),'#7a4e24',Math.cos(i*2.1)*.17,-.17,Math.sin(i*2.1)*.17,top);
