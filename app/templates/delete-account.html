@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delete account · TwinTrek</title>
+<link rel="icon" href="/logo-192.png">
+<style>body{margin:0;background:#0b1430;color:#eef;font:16px/1.55 system-ui,sans-serif}main{max-width:720px;margin:0 auto;padding:24px 18px}a{color:#ffd45a}input{display:block;box-sizing:border-box;width:100%;max-width:360px;margin:8px 0;padding:11px;border-radius:9px;border:1px solid #3a4258;background:#121826;color:#fff;font-size:16px}button{padding:11px 18px;border:0;border-radius:9px;background:#c0392b;color:#fff;font-size:16px;cursor:pointer}</style>
+</head>
+<body>
+<main>
+<h1>Delete your TwinTrek account</h1>
+<p>This permanently removes your name, email, password, coins, maps, outfits, friends and messages. It cannot be undone. Player reports and server logs may stay for a limited time for safety.</p>
+<form id="f">
+<input id="n" placeholder="Player name or email" autocomplete="username" required>
+<input id="p" type="password" placeholder="Password" autocomplete="current-password" required>
+<button>Delete forever</button>
+</form>
+<p id="m" role="alert"></p>
+<p>Cannot sign in? Reset your password on the <a href="/login">sign in page</a>, or contact us: {{CONTACT}}.</p>
+<p><a href="/privacy">Privacy policy</a></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const post=async(path,body)=>{const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'Something went wrong.')}};
+$('f').onsubmit=async e=>{e.preventDefault();if(!confirm('Delete this account forever?'))return;$('m').textContent='Please wait…';
+  try{await post('login',{name:$('n').value,password:$('p').value});await post('delete',{password:$('p').value});
+    $('f').hidden=true;$('m').textContent='Your account is deleted.'}
+  catch(x){$('m').textContent=x.message}};
+</script>
+</body>
+</html>
