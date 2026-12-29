@@ -10,16 +10,21 @@ if(matchMedia('(pointer:coarse)').matches){
   const open=box=>{t=box;
     (box.closest('dialog')||($('prof').open?$('prof'):document.body)).append(kb);   // an open dialog only lets its own contents be tapped
     kb.hidden=false;$('prof').classList.add('kb');document.body.classList.add('typing');fit();setTimeout(toLast,60)};
-  const shut=()=>{kb.hidden=true;t=null;$('prof').classList.remove('kb');document.body.classList.remove('typing')};
+  let hold=0;const stop=()=>clearTimeout(hold);
+  // hold ⌫ to keep deleting
+  const repeat=ms=>{hold=setTimeout(()=>{press('⌫');repeat(70)},ms)};
+  for(const e of['pointerup','pointercancel','blur'])addEventListener(e,stop);
+  const shut=()=>{stop();kb.hidden=true;t=null;$('prof').classList.remove('kb');document.body.classList.remove('typing')};
   const press=k=>{if(!t)return;
     if(k==='⌫')t.value=Array.from(t.value).slice(0,-1).join('');
     else if(k==='Aa'){caps=!caps;kb.querySelectorAll('button').forEach(b=>{if(/^[a-z]$/.test(b.dataset.k))b.textContent=caps?b.dataset.k.toUpperCase():b.dataset.k;if(b.dataset.k==='Aa')b.setAttribute('aria-pressed',caps)});return}
     else if(k==='✕')return t.blur();
-    else if(t.value.length<t.maxLength)t.value+=k==='Space'?' ':caps?k.toUpperCase():k;
-    t.scrollLeft=t.scrollWidth};
-  for(const keys of[[...'1234567890'],[...'qwertyuiop'],[...'asdfghjkl'],['Aa',...'zxcvbnm,.?-'],['⌫','Space','✕']]){
+    else{const c=k==='↵'?'\n':k==='Space'?' ':caps&&/^[a-z]$/.test(k)?k.toUpperCase():k;if(t.value.length+c.length<=t.maxLength)t.value+=c}
+    t.scrollLeft=t.scrollWidth;t.scrollTop=t.scrollHeight};
+  for(const keys of[[...'1234567890','✕'],[...'qwertyuiop'],[...'asdfghjkl'],['Aa',...'zxcvbnm,.?-'],['↵','Space','⌫']]){
     const row=el('div');
-    for(const k of keys){const b=el('button',k);b.type='button';b.dataset.k=k;b.onpointerdown=e=>{e.preventDefault();press(k)};row.append(b)}
+    for(const k of keys){const b=el('button',k);b.type='button';b.dataset.k=k;b.onpointerdown=e=>{e.preventDefault();stop();press(k);if(k==='⌫')repeat(400)};
+      if(k==='⌫')b.onpointerleave=stop;b.oncontextmenu=e=>e.preventDefault();row.append(b)}
     kb.append(row)}
   useKb=box=>{box.inputMode='none';
     box.addEventListener('focus',()=>open(box));box.addEventListener('blur',shut);
