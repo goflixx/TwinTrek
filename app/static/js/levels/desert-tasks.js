@@ -490,7 +490,7 @@ function ladder(h){const l=new THREE.Group(),m=new THREE.MeshPhongMaterial({colo
 function props(){item=new THREE.Group();item.position.set(SPOT,0,-.85);
   for(let i=0;i<4;i++){const f=ladder(1.1);f.rotation.z=Math.PI/2;f.position.set(.55,.12+i*.11,(i%2)*.06);f.scale.x=.55;item.add(f)}
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,8,32,5.2),new THREE.MeshBasicMaterial({color:'#ffd45a'}));ring.position.set(0,1.3,.12);item.add(ring);world.add(item);
-  lean=ladder(TOP+.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.75,0,-.35);/* straight, facing the camera */lean.visible=false;world.add(lean)}
+  lean=ladder(TOP+.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.77,0,.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.09);lean.visible=false;world.add(lean)}
 const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
 const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
 // only the player who picked something up sees it in the bag
@@ -637,7 +637,7 @@ window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root
 (()=>{
 const WX=251,TOP=4.6,BX=WX+10,SEA=.35,GO=28,IX=BX+GO+6,mine=()=>level===3;
 const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
-let g,boat,water,chute,mate,oars,fly=0,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
+let last=0,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
 const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
 function add(geo,c,x,y,z,p=g){const m=new THREE.Mesh(geo,typeof c==='string'?M(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
 const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Y=(a,b,h,n=8)=>new THREE.CylinderGeometry(a,b,h,n),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
@@ -661,7 +661,23 @@ function flag(x,y,z){add(Y(.07,.09,4),'#5c4028',x,y+2,z);add(new THREE.SphereGeo
 function make(){
   scene.traverse(o=>{if(o.material&&!o.material.isShaderMaterial&&!kids.some(k=>k.getObjectById(o.id)))[].concat(o.material).forEach(m=>m.clippingPlanes=[cut])});
   g=new THREE.Group();world.add(g);fly=off=v=land=0;done=false;
-  water=add(new THREE.PlaneGeometry(140,90,60,40),new THREE.MeshPhongMaterial({color:'#1688a8',specular:'#bfefff',shininess:70,flatShading:true}),WX+72,SEA,-25);water.rotation.x=-Math.PI/2;
+  water=add(new THREE.PlaneGeometry(140,90,110,70),new THREE.ShaderMaterial({uniforms:{t:{value:0},bx:{value:BX},sp:{value:0}},
+    vertexShader:`uniform float t;varying vec3 w,n;
+      void main(){vec4 p=modelMatrix*vec4(position,1.);float y=0.,dx=0.,dz=0.;
+        for(int i=0;i<4;i++){float f=float(i),a=f*1.9+.3,k=.55*pow(1.65,f),h=.07*pow(.62,f);vec2 d=vec2(cos(a),sin(a));float q=dot(d,p.xz)*k+t*(1.1+f*.45);y+=sin(q)*h;dx+=cos(q)*h*k*d.x;dz+=cos(q)*h*k*d.y;}
+        p.y+=y;w=p.xyz;n=normalize(vec3(-dx,1.,-dz));gl_Position=projectionMatrix*viewMatrix*p;}`,
+    fragmentShader:`uniform float t,bx,sp;varying vec3 w,n;
+      float H(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+      float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1,0)),f.x),mix(H(i+vec2(0,1)),H(i+1.),f.x),f.y);}
+      void main(){vec3 m=normalize(n+vec3(N(w.xz*2.4+t*.7)-.5,0.,N(w.xz*2.4-t*.6+9.)-.5)*.55),v=normalize(cameraPosition-w),s=normalize(vec3(.35,.45,-.8));
+        float fr=pow(1.-max(dot(m,v),0.),4.),deep=smoothstep(256.,268.,w.x);vec3 c=mix(vec3(.16,.72,.68),vec3(.015,.24,.4),deep);
+        c=mix(c,vec3(.93,.82,.68),fr*.75);c+=vec3(1.,.86,.6)*pow(max(dot(reflect(-s,m),v),0.),240.)*.9;
+        float shore=smoothstep(2.6,0.,w.x-256.4+sin(t*1.4+w.z)*.35),behind=bx-2.4-w.x;
+        float wake=sp*step(0.,behind)*smoothstep(9.,0.,behind)*smoothstep(.35,0.,abs(abs(w.z)-.5-behind*.28));
+        float ring=smoothstep(.45,0.,abs(length((w.xz-vec2(bx,0.))/vec2(2.9,1.35))-1.));
+        float foam=clamp((shore+wake+ring*.7)*smoothstep(.35,.7,N(w.xz*4.+t)),0.,1.);
+        c=mix(c,vec3(.97),foam);c=mix(c,vec3(.93,.83,.7),smoothstep(45.,100.,distance(cameraPosition,w)));gl_FragColor=vec4(c,1.);}`}),WX+72,SEA,-25);
+  water.rotation.x=-Math.PI/2;
   add(B(5,.6,70),'#e2c38c',WX+3,.15,-20).rotation.z=-.09;
   for(let i=0;i<70;i++)add(new THREE.SphereGeometry(.2+R(i)*.2,6,4),'#eefaff',WX+5.5+R(i+1)*.6,SEA,-38+i*.75).scale.set(.7,.15,1.8);
   rocks(45,WX+1,4.5,.35,-17,14);rocks(30,WX+1,4.5,.35,2,2);rocks(30,WX-3,2.5,.35,-17,14);
@@ -681,22 +697,41 @@ function make(){
   for(let i=0;i<a.count;i++)a.setZ(i,Math.cos(a.getX(i)*1.6)*Math.cos(a.getY(i))*.45);s.geometry.computeVertexNormals();
   rod(boat,[-2.5,1.2,0],[-3.2,-.1,0],.06,'#4a2c16');add(B(.5,.45,.06),'#7a4826',-3.15,.05,0,boat);
   oars=[-1,1].map(d=>{const o=new THREE.Group();o.position.set(-.4,.95,d*1.1);boat.add(o);rod(o,[0,.25,-d*.6],[0,-.5,d*1.2],.045,'#c08c52');add(B(.34,.06,.6),'#a06c3a',0,-.55,d*1.35,o).rotation.x=d*.4;return o});
+  for(const[x,z]of[[1.5,.45],[1.95,-.4]]){add(Y(.26,.26,.6,12),'#8a5a2c',x,.6,z,boat);for(const y of[.4,.8])add(Y(.28,.28,.05,12),'#33291f',x,y,z,boat)}
+  add(B(.55,.45,.55),'#b98a4e',-1.9,.5,.35,boat);add(B(.6,.06,.1),'#5c361c',-1.9,.74,.35,boat);
+  for(let i=0;i<3;i++)add(new THREE.TorusGeometry(.26-i*.05,.035,6,20),'#cdb27a',-1.8,.28+i*.05,-.4,boat).rotation.x=Math.PI/2;
+  rod(boat,[2.55,1,0],[3.1,1.55,0],.09,'#4a2c16');add(new THREE.SphereGeometry(.17,10,8),'#e8b83a',3.15,1.6,0,boat);
+  rod(boat,[-2.45,1,0],[-2.45,1.75,0],.035,'#33291f');add(new THREE.SphereGeometry(.14,10,8),new THREE.MeshBasicMaterial({color:'#ffd978'}),-2.45,1.85,0,boat);
+  add(new THREE.ConeGeometry(.2,.16,8),'#33291f',-2.45,2.03,0,boat);
+  rod(boat,[2,.9,1],[2,.15,1.15],.04,'#565e66');add(new THREE.TorusGeometry(.22,.045,6,14,Math.PI),'#565e66',2,.35,1.15,boat).rotation.z=Math.PI;
+  add(new THREE.PlaneGeometry(.8,.35),new THREE.MeshPhongMaterial({color:'#c8242c',side:THREE.DoubleSide}),.82,4.4,-.8,boat);
+  {const c=document.createElement('canvas'),q=c.getContext('2d');c.width=512;c.height=200;q.fillStyle='#bfe9ff';q.fillRect(0,0,512,200);q.strokeStyle='#2b6f9e';q.lineWidth=14;q.strokeRect(7,7,498,186);q.fillStyle='#0d3d63';q.font='800 70px system-ui,sans-serif';q.textAlign='center';q.fillText('NEXT MAP',256,82);q.fillText('❄ ICE ➜',256,164);
+  add(Y(.07,.09,1.8),'#5c4028',IX-2.6,1.6,-1.4);add(new THREE.PlaneGeometry(2,.8),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide}),IX-2.6,2.6,-1.32)}
+  for(let i=0;i<14;i++){const s=add(new THREE.OctahedronGeometry(.14+R(i)*.16),new THREE.MeshPhongMaterial({color:'#c9f0ff',emissive:'#2a5f7a',shininess:100,flatShading:true}),IX-3.8+R(i+5)*2.4,1,-1.9+R(i+8));s.scale.y=2.2}
+  {const p=[];for(let i=0;i<350;i++)p.push(IX-6+R(i)*12,R(i+1)*6,-5+R(i+2)*7);const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  snow=new THREE.Points(q,new THREE.PointsMaterial({color:'#ffffff',size:.09}));snow.visible=false;g.add(snow)}
   chute=new THREE.Group();world.add(chute);chute.visible=false;
   for(let i=0;i<8;i++)add(new THREE.SphereGeometry(1.1,3,6,i*Math.PI/4,Math.PI/4,0,1.2),new THREE.MeshPhongMaterial({color:i%2?'#e8473f':'#fff1d0',side:THREE.DoubleSide}),0,1.5,0,chute);
   for(const x of[-.85,.85])add(B(.02,1.6,.02),'#333333',x/2,1.2,0,chute).rotation.z=-x*.6;
   mate=chute.clone();mate.visible=false;world.add(mate)}
-const oldBuild=build;build=function(n){oldBuild(n);g=null;gl.localClippingEnabled=mine();if(mine())make()};
-const oldRestart=restart;restart=function(a){fly=off=v=land=0;done=false;if(boat)boat.position.x=BX;oldRestart(a)};
+function say(text){if(said===text)return;said=text;box2?.remove();box2=document.createElement('div');box2.textContent=text;
+  box2.style.cssText='position:fixed;top:17%;left:0;right:0;z-index:99;text-align:center;pointer-events:none;font:800 clamp(18px,4vw,30px) system-ui;color:#fff;text-shadow:0 2px 10px #000';document.body.append(box2);const d=box2;setTimeout(()=>d.remove(),3500)}
+const oldAct=act;act=function(){if(mine()&&fly===1&&!land){hand=1;return}oldAct()};
+const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(mine())make()};
+const oldRestart=restart;restart=function(a){fly=off=v=land=last=hand=0;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
 const seat=i=>BX+(solo?(i?-1.3:.3):(i===me?me:1-me)?-1.3:.3);
 const oldStep=step;step=function(dt,t){
-  const rowing=mine()&&fly===1&&!land,push=rowing&&P.buf>0;if(push)P.buf=0;
+  const rowing=mine()&&fly===1&&!land&&(solo||F.x>WX+5&&F.y<2),push=rowing&&(keys.r||hand)&&t-last>.55;if(push){last=t;hand=0}if(rowing)P.buf=0;
   oldStep(dt,t);if(!mine()||!g)return;
-  const a=water.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.sin(a.getX(i)*.8+t*1.8)*.09+Math.cos(a.getY(i)*.9+t*1.3)*.08);a.needsUpdate=true;
+  const U=water.material.uniforms;U.t.value=t;U.bx.value=BX+off;U.sp.value=Math.min(1,v);
   const fl=g.getObjectByName('flag').geometry.attributes.position;for(let i=0;i<fl.count;i++){const x=fl.getX(i)+1.3;fl.setZ(i,Math.sin(x*3-t*5)*.09*x)}fl.needsUpdate=true;
   boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
   const deck=SEA+.5,mine2=solo?0:me,fx=seat(1-mine2),aboard=solo||F.x>WX+5&&F.y<2;
-  if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5&&P.buf>0){fly=.001;P.buf=0;sfx('box')}
+  const up2=F.y>TOP-.35&&Math.abs(F.x-WX)<2,flying=F.x>WX-.6&&F.y>1.3,gone=F.x>WX+5&&F.y<2;
+  if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5){if(!solo&&!up2&&!gone&&!flying)say('Wait on the wall for your friend');else if(!flying)say('Press jump: one by one to the boat');
+    if(P.buf>0){P.buf=0;if(solo||(up2||gone)&&!flying){fly=.001;sfx('box')}}}
   if(!fly)return;
+  if(fly===1&&!land)say(aboard?'Hold ▶ or tap ✋ to row':'Wait for your friend in the boat');
   if(fly<1){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
     Object.assign(P,{x:x0+(seat(mine2)+off-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
     if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}return}
@@ -707,18 +742,22 @@ const oldStep=step;step=function(dt,t){
   if(off-was>dt*.3&&!stroke[0])stroke[1]=1;was=off;boat.position.x=BX+off;
   if(off>=GO&&aboard)land+=dt;
   if(!land){Object.assign(P,{x:seat(mine2)+off,y:deck,vx:0,vy:0,on:null,coy:0,face:1})}
-  else{const k=Math.min(1,land/1.5),to=IX+(mine2?-1.75:-1.15);Object.assign(P,{x:seat(mine2)+off+(to-seat(mine2)-off)*k,y:deck+(.95-deck)*k+Math.sin(k*Math.PI)*1.2,vx:0,vy:0,on:null,coy:0,face:mine2?1:-1})}
+  else{const u=Math.min(1,land/4.5),k=u*u*(3-2*u),to=IX+(mine2?-1.75:-1.15);Object.assign(P,{x:seat(mine2)+off+(to-seat(mine2)-off)*k,y:deck+(.95-deck)*k+Math.sin(k*Math.PI)*.7,vx:0,vy:0,on:null,coy:0,face:mine2?1:-1})}
   if(solo){F.x=F.tx=land?IX-1.75:seat(1)+off;F.y=P.y;F.face=land?1:F.face}
-  if(land>5&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}
+  if(land>4.8){say('❄ NEXT: ICE MAP ❄');snow.visible=true;const s=snow.geometry.attributes.position;for(let i=0;i<s.count;i++)s.setY(i,(s.getY(i)-dt*(.6+i%5*.12)+6)%6);s.needsUpdate=true}
+  if(land>10&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}
 };
 // level camera over the sea, easing in during the parachute jump
-window.TwinTrekSeaCam=c=>{if(!mine()||!g||fly<.4)return false;const q=Math.min(1,(fly-.4)/.6),x=land?IX-.6:P.x+.4,p=c.position;
+window.TwinTrekSeaCam=c=>{if(!mine()||!g)return false;
+  if(fly<.4){const q=Math.max(0,Math.min(1,(P.x-243)/5)),p=c.position;if(!q||P.x>WX+1)return false;p.set(p.x+(245-p.x)*q,p.y+(5.6-p.y)*q,p.z+(11.5-p.z)*q);c.lookAt(camX+(250.2-camX)*q,camY+1+(3-camY-1)*q,0);return true}const q=Math.min(1,(fly-.4)/.6),x=land?IX-.6:P.x+.4,p=c.position;
   p.set(p.x+(x-p.x)*q,p.y+(4.4-p.y)*q,p.z+(10.5-p.z)*q);c.lookAt(x,camY+1+(1.5-camY-1)*q,-.8*q);return true};
 // sitting, rowing and hugging poses, set after the normal walk pose
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&g){const now=performance.now()/1000;
     [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],climbing=p.y>.06&&p.y<TOP-.05&&Math.abs(p.x-(WX-.75))<.12,sit=p.x>WX+5&&p.x<IX-3&&p.y<1.2,hug=p.x>IX-2.2&&p.y<1.2;
-      if(climbing){const w=Math.sin(p.y*7.5);k.rotation.y=Math.PI;k.position.z=-.02;k.body.rotation.set(.08,0,0);
+      const onTop=p.y>=TOP-.05&&Math.abs(p.x-(WX-.75))<.12;
+      if(onTop){const s=i?.75:-.75;k.position.set(WX+.582*s,4.95,-.35+.813*s);k.rotation.y=1.3}
+      if(climbing){const w=Math.sin(p.y*7.5),d=1.17-.09*p.y;k.position.x=WX-.813*d;k.position.z=-.35+.582*d;k.rotation.y=Math.PI-.95;k.body.rotation.set(.08,0,0);
         k.limbs.forEach((l,n)=>{const d=n%2?-1:1;if(n<2){l.rotation.set(-.65-d*w*.55,0,0);l.joint.rotation.x=1.15+d*w*.7}else{l.rotation.set(-2.2+d*w*.65,0,-d*.06);l.joint.rotation.x=-.5-d*w*.4;l.fingers.rotation.x=-1.6}})}
       else if(sit){const who=i===me?0:1,pull=stroke[who]>0?Math.sin(stroke[who]*Math.PI):0;k.rotation.y=1.5;k.position.y=p.y-.2;k.body.rotation.set(.3-pull*.55,0,0);
         k.limbs.forEach((l,n)=>{if(n<2){l.rotation.set(-1.5,0,0);l.joint.rotation.x=1.5}else{l.rotation.set(-1.3+pull*.5,0,0);l.joint.rotation.x=-.3-pull*1.1}})}
