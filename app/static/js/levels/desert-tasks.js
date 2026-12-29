@@ -11,7 +11,7 @@ let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,lad=false,auto=
 const FOOT=LEDGE[0]-.55;                      // stand here to climb: close to the ladder, not inside the wall
 
 const shuffled=()=>{const a=[0,1,2,3];for(let i=3;i;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const fresh=()=>({bx:BLOCK,done:false,moving:false,rope:false,holder:-1,code:shuffled(),n:0,lock:false,pull:0,last:-1,open:false});
+const fresh=()=>({bx:BLOCK,done:false,seated:false,moving:false,rope:false,holder:-1,code:shuffled(),n:0,lock:false,pull:0,last:-1,open:false});
 const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
 // the two characters by their own number, which stays the same when a solo player switches
 const byKid=()=>me?[F,P]:[P,F];
@@ -134,8 +134,9 @@ function make(){
 function run(dt){const who=byKid();
   // 1: shoulder to shoulder. The stone moves only while both lean on its face
   S.moving=false;
-  if(!S.done){const face=S.bx-GAP,both=solo?keys.r:keys.r&&want;
-    if(both&&who.every(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1)){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.done=true;sfx('win')}}}
+  if(S.seated&&!S.done&&(solo||gone?[P]:who).every(p=>p.x<S.bx-GAP-.7)){S.done=true;sfx('box')}
+  if(!S.seated){const face=S.bx-GAP,both=solo?keys.r:keys.r&&want;
+    if(both&&who.every(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1)){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.seated=true;sfx('win')}}}
   who.forEach((p,i)=>{if(!press[i])return;const other=who[1-i];
     // 2: the one on top lets the ladder down
     if(!S.rope&&p.y>H-.2&&Math.abs(p.x-LEDGE[0]-1.2)<1.1){S.rope=true;sfx('box')}
@@ -216,11 +217,10 @@ function solid(px,py,dt){
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
   // pulling yourself up from your friend's shoulders
   if(climb){climb.t+=dt/.8;const k=Math.min(1,climb.t);P.y=climb.y+(H-climb.y)*Math.min(1,k*1.4);P.x=climb.x+(LEDGE[0]+.25-climb.x)*Math.max(0,(k-.55)/.45);P.vx=P.vy=0;if(k===1)climb=null;return}
-  if(!lad&&S.rope&&P.buf>0&&py<.2&&Math.abs(px-FOOT)<.7){lad=true;auto=false;P.buf=0}
-  // the ladder: hold → (or tap the hand) to climb up, ← to climb down
+  // the ladder: hold → and ↑ together to climb up, ← to climb down
   if(lad&&Math.abs(px-FOOT)>.5)lad=false;
-  if(!lad&&S.rope&&(keys.r||window.TwinTrekUp())&&py<.2&&px>FOOT-.3&&px<FOOT+.1){lad=true;auto=false}
-  if(lad){const dir=keys.l?-1:keys.r||window.TwinTrekUp()?1:0;P.x=FOOT;P.y=Math.max(0,py+dir*1.3*dt);P.vx=P.vy=0;P.on=null;P.buf=0;
+  if(!lad&&S.rope&&keys.r&&window.TwinTrekUp()&&py<.2&&Math.abs(px-FOOT)<.7){lad=true;auto=false}
+  if(lad){const dir=keys.l?-1:keys.r&&window.TwinTrekUp()?1:0;P.x=FOOT;P.y=Math.max(0,py+dir*1.3*dt);P.vx=P.vy=0;P.on=null;P.buf=0;
     if(P.y>=H){P.y=H;P.x=LEDGE[0]+.15;lad=false}else if(dir<0&&P.y===0)lad=false;return}
   const inside=P.x>LEDGE[0]-.55&&P.x<LEDGE[1]+.3;
   if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?FOOT:LEDGE[1]+.3;P.vx=0}}
@@ -230,7 +230,6 @@ window.TwinTrekTask1={get S(){return S},get R(){return R}};
 const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;lad=false;fade=1;R=make()};
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
   if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:Math.min(P.x,FOOT+.1),y:P.y};sfx('box');return}   // hands reach the edge
-  if(S.rope&&P.y<H-.3&&Math.abs(P.x-FOOT)<.6){lad=true;auto=false;P.x=FOOT;sfx('box');return}
   if(host())press[me]=1;else send({t:'dtuse',level})};
 const oldStep=step;step=function(dt,t){if(!mine()||!R)return oldStep(dt,t);
   const n=performance.now();
@@ -500,7 +499,7 @@ const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
 Bag.add(()=>mine()&&bag.by===me&&!bag.placed?['🪜 Ladder']:[]);
 Bag.note(()=>mine()&&P.x>112?'🏺 Task 1 passed':'');
 const show=()=>Bag.show();
-const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='bag'&&m.level===level&&mine()){bag={by:bag.by<0||m.bag.by===0?m.bag.by:bag.by,placed:bag.placed||m.bag.placed};show()}})};
+const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='back'&&mine()&&bag.by>=0)send({t:'bag',level,bag});if(m.t==='bag'&&m.level===level&&mine()){bag={by:bag.by<0||m.bag.by===0?m.bag.by:bag.by,placed:bag.placed||m.bag.placed};show()}})};
 
 const oldBuild=build;build=function(n){swing=null;fly=0;skip=-1;oldBuild(n);if(!mine())return;make();bag={by:-1,placed:false};up=-1;props();who=me;
   gl.shadowMap.type=THREE.PCFSoftShadowMap;sun.shadow.radius=4;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});
@@ -508,7 +507,7 @@ const oldBuild=build;build=function(n){swing=null;fly=0;skip=-1;oldBuild(n);if(!
   blobs=[0,1].map(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.8),new THREE.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false}));m.rotation.x=-1.5708;world.add(m);return m})};
 const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
     if(bag.by<0&&Math.abs(P.x-SPOT)<1.3&&P.y<1){if(Bag.full())return tell('Your bag is full');bag.by=me;share();tell('🪜 Ladder added to your bag');return}
-    if(P.x>WX-2.4){if(!bag.placed){if(bag.by!==me)return tell(bag.by<0?'You need the ladder to get over':'Your friend has the ladder');bag.placed=true;share();return}if(up<0){up=P.y;return}return}}
+    if(P.x>WX-2.4){if(!bag.placed){if(bag.by!==me)return tell(bag.by<0?'You need the ladder to get over':'Your friend has the ladder');bag.placed=true;share();return}return}}
   if(!mine()||P.x<START-1)return oldAct();if(!playing||freeze>0)return;swing?let_go():grab()};
 
 const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
@@ -550,8 +549,8 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   lamps.forEach((l,i)=>{l.position.set(near[i].position.x,3.3,-3.8);l.intensity=camX>150&&camX<226?1.5+Math.sin(t*13+i*2)*.15:0});
   if(!playing||freeze>0)return;
   const foot=WX-.75;
-  if(up<0&&bag.placed&&(P.buf>0||keys.r||window.TwinTrekUp())&&P.y<TOP-.3&&Math.abs(P.x-foot)<.7&&!window.TwinTrekAshore?.()){up=P.y;P.buf=0}
-  if(up>=0){const d=keys.l?-1:keys.r||window.TwinTrekUp()?1:0;up=Math.max(0,Math.min(TOP,up+d*1.9*dt));Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});if(up<TOP)P.buf=0;if(d<0&&up===0)up=-1;
+  if(up<0&&bag.placed&&keys.r&&window.TwinTrekUp()&&P.y<TOP-.3&&Math.abs(P.x-foot)<.7&&!window.TwinTrekAshore?.()){up=P.y;P.buf=0}
+  if(up>=0){const d=keys.l?-1:keys.r&&window.TwinTrekUp()?1:0;up=Math.max(0,Math.min(TOP,up+d*1.9*dt));Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});if(up<TOP)P.buf=0;if(d<0&&up===0)up=-1;
     }
   else if(P.x>WX-.7&&!window.TwinTrekAshore?.()){P.x=WX-.7;P.vx=0}
   if(swing){const s=swing,dir=keys.r-keys.l;// press → as it goes forward and ← as it comes back to build the swing
@@ -696,7 +695,8 @@ function make(){
         float foam=clamp((shore+wake+ring*.7)*smoothstep(.35,.7,N(w.xz*4.+t)),0.,1.);
         c=mix(c,vec3(.97),foam);c=mix(c,vec3(.93,.83,.7),smoothstep(45.,100.,distance(cameraPosition,w)));gl_FragColor=vec4(c,1.);}`}),WX+72,SEA,-25);
   water.rotation.x=-Math.PI/2;
-  add(B(5,.6,70),'#e2c38c',WX+3,.15,-20).rotation.z=-.09;
+  const bank=new THREE.Shape([[-.4,.005],[2,.46],[3,.46],[5,.1],[5,-.3],[-.4,-.3]].map(([x,y])=>new THREE.Vector2(x,y)));
+  add(new THREE.ExtrudeGeometry(bank,{depth:70,bevelEnabled:false}),'#e2c38c',WX,0,-55);
   for(let i=0;i<70;i++)add(new THREE.SphereGeometry(.2+R(i)*.2,6,4),'#eefaff',WX+5.5+R(i+1)*.6,SEA,-38+i*.75).scale.set(.7,.15,1.8);
   rocks(45,WX+1,4.5,.35,-17,14);rocks(30,WX+1,4.5,.35,2,2);rocks(30,WX-3,2.5,.35,-17,14);
   for(let row=0;row<9;row++)for(let k=0;k<12;k++){const z=-3-k*1.05-(row%2)*.5;add(B(.8,.47,1),['#b98f60','#a87f54','#c69c6c'][(row*5+k)%3],WX,.25+row*.5,z);if(row===8&&k%2)add(B(.8,.5,.6),'#b98f60',WX,4.75,z)}
@@ -751,7 +751,11 @@ function say(text){if(said===text)return;said=text;box2?.remove();box2=document.
 const oldAct=act;act=function(){if(mine()&&fly===1&&(!land||Math.abs(P.x-GATE)<1.5)){hand=1;return}oldAct()};
 const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t!=='row'||m.level!==level)return;if(m.end){if(!me&&!done&&Math.abs(P.x-GATE)<1.5&&Math.abs(F.x-GATE)<1.5){done=true;playing=false;finish(level+1)}return}
   if(m.p){tf=performance.now()/1000;stroke[1]=1}else goal=m.off})};
-const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(!mine())return;make();
+let intro=-1,last=0;   // -1: none, 0: waiting to start
+window.TwinTrekIntro=x=>{if(intro<0||!mine()||!playing)return x;const now=performance.now();intro+=Math.min(.1,(now-(last||now))/1000)/7;last=now;const k=intro;   // counts shown frames, so loading does not eat it
+  if(k>=1){intro=-1;return x}return GATE+(P.x-GATE)*k*k*(3-2*k)};
+for(const e of['pointerdown','keydown'])addEventListener(e,()=>{if(intro>0)intro=-1},true);   // any touch skips it
+const oldBuild=build;build=function(n){intro=n===3?0:-1;last=0;oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(!mine())return;make();
   // nothing of the old ground lies under the sea; the snow land gets its own floor
   plats=plats.filter(q=>q.a<WX).map(q=>q.b>WX+3?Object.assign(q,{b:WX+3}):q);
   for(const[a,b,top]of[[WX+3,IX-3,SEA+.5],[IX-3,IX+24,GY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()})};   // boat floor, then snow
@@ -790,6 +794,7 @@ const oldStep=step;step=function(dt,t){
     if(off>=GO&&aboard){say('Press jump to get off the boat');if(jumped){land=FREE;Object.assign(P,{x:IX+(mine2?-1.75:-1.15),y:GY+.4});if(solo){F.x=F.tx=IX+(mine2?-1.15:-1.75);F.y=F.ty=GY+.4;F.vy=0}sfx('box')}}}
   else{   // on the snow: both walk and jump freely
     P.x=Math.max(IX-2.8,Math.min(IX+23.5,P.x));
+    if(solo&&Math.abs(P.x-F.x)>1){const d=P.x-F.x;F.x+=Math.sign(d)*Math.min(Math.abs(d)-1,5*dt);F.tx=F.x;F.face=Math.sign(d)}
     const here=p=>Math.abs(p.x-GATE)<1.5&&p.y<GY+.3;
     say(here(P)&&here(F)?'Tap ✋ to go through the arch':here(P)||here(F)?'Both of you stand under the lantern arch':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
     if(hand){hand=0;if(here(P)&&here(F)){if(solo||!me){if(!done){done=true;playing=false;finish(level+1)}}else send({t:'row',level,end:1})}}}
