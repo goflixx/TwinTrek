@@ -243,7 +243,7 @@ const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventList
 
 // ---------- inside: deep shadow and firelight, with a lower, closer camera ----------
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
-  if(s===scene&&mine()&&R){const out=Math.max(0,Math.min(1,(camX-110)/6,(154-camX)/6),(camX-219)/7),k=(1-fade)*(1-out);   // bright on the desert run
+  if(s===scene&&mine()&&R){const out=Math.min(1,Math.max(0,Math.min(1,(camX-110)/6,(154-camX)/6),(camX-219)/7)),k=(1-fade)*(1-out);   // bright on the desert run
     sun.intensity*=1-.92*k;hemi.intensity*=1-.68*k;
     if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
     // look down a little while both shoulder the stone, so both are seen side by side
@@ -264,7 +264,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     // the torch sits in the holder's right hand
     if(S.holder>=0){const hand=kids[S.holder].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(R.torch.position);R.torch.position.y+=.2;
       R.torch.rotation.z=-byKid()[S.holder].face*.15;R.glow.position.set(R.torch.position.x,R.torch.position.y+.55,R.torch.position.z+.35)}}
-  if(s===scene&&!window.TwinTrekSeaCam?.(c))window.TwinTrekClose?.(c);
+  if(s===scene&&!(level===3&&P.x>241))window.TwinTrekClose?.(c);   // camel close-up: desert only, never at sea or on snow
   render(s,c)};
 })();
 
@@ -773,11 +773,10 @@ const oldStep=step;step=function(dt,t){
   // the friend's parachute shows only during the jump from the wall, never in the boat or on the snow
   if(!land&&F.x>WX&&F.x<BX-2.5&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
   const deck=SEA+.5,mine2=me,fx=seat(1-mine2),aboard=solo?boarded[0]&&boarded[1]:F.x>WX+5&&F.y<deck+.2;
-  const up2=F.y>TOP-.35&&Math.abs(F.x-WX)<2,flying=F.x>WX-.6&&F.y>1.3,gone=F.x>WX+5&&F.y<2;
   if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me)+off;F.y=F.ty=deck;F.vy=0;F.face=1}
   if(solo&&fly)wantSwap=0;
-  if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5){if(!solo&&!up2&&!gone&&!flying)say('Wait on the wall for your friend');else if(!flying)say('Press jump: one by one to the boat');
-    if(P.buf>0){P.buf=0;if(solo||(up2||gone)&&!flying){fly=.001;window.TwinTrekClimbReset();sfx('box')}}}
+  if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5){say('Press jump to parachute to the boat');   // nobody waits for the friend
+    if(P.buf>0){P.buf=0;fly=.001;window.TwinTrekClimbReset();sfx('box')}}
   if(!fly)return;
     if(fly<1){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
     Object.assign(P,{x:x0+(seat(mine2)+off-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
@@ -800,6 +799,40 @@ const oldStep=step;step=function(dt,t){
     if(hand){hand=0;if(here(P)&&here(F)){if(solo||!me){if(!done){done=true;playing=false;finish(level+1)}}else send({t:'row',level,end:1})}}}
   if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me);F.y=F.ty=deck;F.vy=0;if(!fly&&P.x<WX)say('Now your other child: climb the ladder and jump')}
 };
+// the voyage: both phones show one boat, plus spray, gulls, icebergs, a real hop ashore and a livelier snow land
+let gv=0,gt=0,gl0=0,hop=null,was0=[0,0],spray,drop=[],next=0,gulls=[];
+const clock=()=>performance.now()/1000,bob=t=>Math.sin(t*1.7)*.07;
+const link2=connect;connect=function(...a){link2(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t!=='row'||m.off===undefined||m.level!==level)return;
+  const n=clock();gv=n-gt<1?(m.off-gl0)/Math.max(.05,n-gt):0;gl0=m.off;gt=n})};
+// the friend sits exactly in their seat on this screen's boat, not where the network last saw them
+const oldFollow=follow;follow=function(dt){oldFollow(dt);if(!mine()||!g||solo||land)return;
+  if(F.tx>WX+5&&F.tx<IX-3&&F.ty<SEA+.85){F.x=seat(1-me)+off;F.y=SEA+.5+bob(U0);F.face=1}};
+let U0=0;
+const splash=(x,y,z,n,p)=>{for(let i=0;i<n;i++){const k=next++%160;drop[k]={x,y,z,vx:(Math.random()-.5)*p,vy:.8+Math.random()*p,vz:(Math.random()-.5)*p,l:.9}}};
+function deco(){hop=null;drop=[];gulls=[];gv=gl0=0;
+  const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(new Array(480).fill(-99),3));
+  spray=new THREE.Points(q,new THREE.PointsMaterial({color:'#f4fdff',size:.14,transparent:true,opacity:.9,depthWrite:false}));spray.frustumCulled=false;g.add(spray);
+  for(let i=0;i<5;i++){const b=new THREE.Group();g.add(b);for(const d of[-1,1]){const w=new THREE.Group();b.add(w);add(B(.5,.03,.14),'#ffffff',d*.25,0,0,w)}add(B(.1,.08,.3),'#e8e8e8',0,0,0,b);gulls.push(b)}
+  for(let i=0;i<9;i++){const x=BX+13+i*2.6,z=-7-R(i+5)*9,r=.6+R(i)*1.3;add(new THREE.DodecahedronGeometry(r),'#dff3ff',x,SEA+r*.2,z).scale.y=.8+R(i+1);add(Y(r*1.3,r*1.4,.12,7),'#f4fbff',x,SEA+.05,z)}
+  for(let i=0;i<5;i++){add(B(.34,.12,2.2),i%2?'#8a5a32':'#9c6a3c',IX-4.5+i*.38,.78,0);if(i%2===0)for(const z of[-1.15,1.15])add(Y(.09,.09,1,8),'#5c3a20',IX-4.5+i*.38,.55,z)}
+  for(const[x,z]of[[3,-2.6],[4,-3],[10,-2.3],[17,-2.8]]){const X=IX+x;add(new THREE.SphereGeometry(.28,12,10),'#222a38',X,GY+.36,z).scale.y=1.35;
+    add(new THREE.SphereGeometry(.2,10,8),'#f6f8ff',X,GY+.32,z+.15).scale.y=1.4;add(new THREE.SphereGeometry(.17,10,8),'#222a38',X,GY+.82,z);add(new THREE.ConeGeometry(.06,.18,6),'#f39a2b',X,GY+.8,z+.22).rotation.x=Math.PI/2}
+  for(const x of[1,9,16]){add(Y(.05,.07,1.7,8),'#33291f',IX+x,GY+.85,-1.7);add(new THREE.SphereGeometry(.15,10,8),new THREE.MeshBasicMaterial({color:'#ffd978'}),IX+x,GY+1.8,-1.7)}
+}
+const build2=build;build=function(n){build2(n);if(mine()&&g)deco()};
+const step2=step;step=function(dt,t){const before=land,jump=P.buf>0;step2(dt,t);if(!mine()||!g||!spray)return;U0=t;
+  const y=SEA+bob(t),sea=fly===1&&!land;
+  if(!solo&&me&&!land&&clock()-gt<.4&&off<GO){const aim=Math.min(GO,gl0+gv*(clock()-gt));off+=(aim-off)*Math.min(1,dt*6);boat.position.x=BX+off}
+  boat.rotation.z=Math.sin(t*1.3)*.025+Math.min(v,1.7)*.012;
+  if(sea&&boarded){P.y=SEA+.5+bob(t)}
+  stroke.forEach((s,i)=>{if(s>was0[i])for(const z of[-2.5,2.5])splash(BX+off-.4,SEA+.1,z,9,1.4);was0[i]=s});
+  if(sea&&v>.4&&Math.random()<dt*30)splash(BX+off+3,SEA+.15,(Math.random()-.5),2,1.1);
+  if(!before&&land){hop={k:0,x:BX+off+(me?-1.3:.3),to:IX+(me?-1.75:-1.15)}}
+  if(hop){hop.k=Math.min(1,hop.k+dt/.8);const k=hop.k;P.x=hop.x+(hop.to-hop.x)*k;P.y=y+.5+(GY-y-.5)*k+Math.sin(k*Math.PI)*1.3;P.vx=P.vy=0;
+    if(k===1){splash(P.x,GY+.1,0,30,1.8);sfx('box');hop=null}}
+  const a=spray.geometry.attributes.position;drop.forEach((d,i)=>{d.l-=dt;d.vy-=6*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;a.setXYZ(i,d.x,d.l>0?d.y:-99,d.z)});a.needsUpdate=true;
+  gulls.forEach((b,i)=>{const r=t*.35+i*1.9;b.position.set(BX+off+Math.cos(r)*(4+i),3.6+i*.45+Math.sin(t+i)*.3,-5+Math.sin(r)*2);b.rotation.y=-r;
+    b.children[0].rotation.z=-(b.children[1].rotation.z=Math.sin(t*6+i)*.45)})};
 // offline: no switching from the first jump until both are on the snow, so nobody leaves their seat
 const oldTrySwap=trySwap;trySwap=function(dt){if(mine()&&solo&&!land&&(fly||boarded[0]||boarded[1])){wantSwap=0;return}oldTrySwap(dt)};
 window.TwinTrekAshore=()=>fly===1;   // past the wall: the wall no longer holds anyone back
