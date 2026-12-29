@@ -134,7 +134,7 @@ function make(){
 function run(dt){const who=byKid();
   // 1: shoulder to shoulder. The stone moves only while both lean on its face
   S.moving=false;
-  if(S.seated&&!S.done&&(solo||gone?[P]:who).every(p=>p.x<S.bx-GAP-.7)){S.done=true;sfx('box')}
+  if(S.seated&&!S.done&&(S.wait=(S.wait||0)+dt)>.6){S.done=true;sfx('box')}   // drops by itself, even if → is still held
   if(!S.seated){const face=S.bx-GAP,both=solo?keys.r:keys.r&&want;
     if(both&&who.every(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1)){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.seated=true;sfx('win')}}}
   who.forEach((p,i)=>{if(!press[i])return;const other=who[1-i];
