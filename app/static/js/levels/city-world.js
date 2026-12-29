@@ -105,7 +105,7 @@ const skyTex=(()=>{const c=document.createElement('canvas');c.width=2048;c.heigh
   for(let n=0;n<70;n++){const cx=hash(n)*2048,cy=425+hash(n+50)*70,size=20+hash(n+90)*40;for(let k=0;k<22;k++){const dx=(hash(n*31+k)-.5)*size*5,dy=(hash(n*17+k)-.5)*size*.55;puff(cx+dx,cy+dy+5,size*.8,'170,185,210',.12);puff(cx+dx,cy+dy,size*.7,'255,250,242',.2)}}
   return new THREE.CanvasTexture(c)})();
 const oldHorizon=horizon;horizon=function(end,T){if(T!==THEMES.city)return oldHorizon(end,T);
-  end=Math.min(end,232);
+  end=Math.min(end,272);
   // one solid ground: pavement, curbs and roads, reaching past the camera so nothing floats
   let from=-40;const pieces=[];for(const r of[...ROADS,end+44]){const to=Math.min(r-4,end+40);if(from<PIT[0]&&to>PIT[1]){pieces.push([from,PIT[0]],[PIT[1],to]);const pw=PIT[1]-PIT[0],pm=(PIT[0]+PIT[1])/2;B('#8d8478',pw,3,33,pm,-1.52,-19.5);floor(pavers,pw,33,pm,0,-19.5,3.2)}else pieces.push([from,to]);from=r+4}
   for(const[from,to]of pieces){B('#8d8478',to-from,3,72,(from+to)/2,-1.52,0);floor(pavers,to-from,72,(from+to)/2,0,0,3.2);detail(from,to);
@@ -177,7 +177,7 @@ const oldHorizon=horizon;horizon=function(end,T){if(T!==THEMES.city)return oldHo
   C('#e8c48a',1.2,12,40,6,-33);C('#f3e6cc',1.45,.4,40,12,-33);C('#a9512f',.9,1.8,40,13.1,-33);
   landmarks();dig()};
 
-const oldPut=put;put=function(g,m,x,y,z,o){if(mine()&&x>250)return;if(mine()&&!digging&&inPit(x)&&z>-3)return;if(mine()&&z>-2&&z<=-1&&y>.2&&Math.abs(x-EXIT)<2.2&&!o?.sx)return;oldPut(g,m,x,y,z,o)};
+const oldPut=put;put=function(g,m,x,y,z,o){if(mine()&&x>290)return;if(mine()&&!digging&&inPit(x)&&z>-3)return;if(mine()&&z>-2&&z<=-1&&y>.2&&Math.abs(x-EXIT)<2.2&&!o?.sx)return;oldPut(g,m,x,y,z,o)};
 const oldLantern=lantern;lantern=function(x,y,w){if(!mine())oldLantern(x,y,w)};
 const oldPoint=checkpoint;checkpoint=function(c,i,w){return mine()?{x:c.x,y:c.y,cloth:new THREE.Mesh(new THREE.PlaneGeometry(.9,.5,10,1),new THREE.MeshLambertMaterial()),fire:new THREE.Group()}:oldPoint(c,i,w)};
 const oldHud=hud;hud=function(){oldHud();if(mine())$('hud').textContent='🪙 '+(S?S.coins:0)};
