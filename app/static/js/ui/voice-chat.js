@@ -23,7 +23,7 @@ document.body.insertAdjacentHTML('beforeend', `<div id="vc" hidden><button id="v
 <div class="row"><textarea id="vcText" maxlength="120" placeholder="Type a message" aria-label="Message" rows="1"></textarea><button id="vcSend">Send</button></div></div>
 <div id="vcPop" role="status" hidden></div><audio id="vcAudio" autoplay></audio>`);
 const el = id => document.getElementById(id);
-let sock, pc, mic, making = false, ignore = false, timer, busy = false, queue = Promise.resolve();
+let warmed = false, sock, pc, mic, making = false, ignore = false, timer, busy = false, queue = Promise.resolve();
 const out = m => { if (sock && sock.readyState === 1) sock.send(JSON.stringify(m)); };
 const pop = text => { const p = el('vcPop'); p.textContent = text; p.hidden = false; clearTimeout(timer); timer = setTimeout(() => p.hidden = true, 3000); };
 // Sound goes straight to the friend's phone when the networks allow it. When they do not (often the case
@@ -31,7 +31,7 @@ const pop = text => { const p = el('vcPop'); p.textContent = text; p.hidden = fa
 // is arriving; until then the talker keeps sending through the server
 const RATE = 12000, STEP = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767],
   MOVE = [-1,-1,-1,-1,2,4,6,8];
-let vsock, grab, heard = -1e9, direct = -1e9, playAt = 0, got = 0, predictor = 0, step = 0;
+let cushion = .06, vsock, grab, heard = -1e9, direct = -1e9, playAt = 0, got = 0, predictor = 0, step = 0;
 const sound = () => { const c = window.ac0 = window.ac0 || new (window.AudioContext || window.webkitAudioContext)(); if (c.state !== 'running') c.resume(); return c; };
 addEventListener('pointerdown', () => { if (vsock) sound(); });   // phones only play sound after a tap
 
@@ -59,23 +59,26 @@ function playRelay(data) {
   const state = { p: new DataView(data).getInt16(0), i: b[2] }, buf = c.createBuffer(1, (b.length - 3) * 2, RATE), out = buf.getChannelData(0);
   for (let n = 0; n < out.length; n++) { nibble(state, b[3 + (n >> 1)] >> (n & 1) * 4 & 15); out[n] = state.p / 32768; }
   const now = c.currentTime;
-  if (playAt < now) playAt = now + .15;   // a small cushion, so uneven arrival does not break up words
-  else if (playAt > now + .7) return;     // too far behind: skip and catch up
+  // a small cushion, so uneven arrival does not break up words. A break while someone is talking makes it
+  // a little longer; a steady line brings it slowly back down
+  if (playAt < now) { if (now - playAt < .3) cushion = Math.min(.18, cushion + .02); playAt = now + cushion; }
+  else if (playAt > now + cushion + .18) return;   // falling behind: skip and catch up
+  else cushion = Math.max(.05, cushion - .0002);
   const src = c.createBufferSource(); src.buffer = buf; src.connect(c.destination); src.start(playAt); playAt += buf.duration; got++;
 }
-// takes the microphone's sound in 40 ms pieces
+// takes the microphone's sound in 20 ms pieces
 async function capture(stream) {
   const c = sound();
   if (!c.voiceReady) {
     const code = `registerProcessor('tt-mic', class extends AudioWorkletProcessor {
-      constructor() { super(); this.out = new Int16Array(480); this.n = 0; this.sum = 0; this.count = 0; this.at = 0; }
+      constructor() { super(); this.out = new Int16Array(240); this.n = 0; this.sum = 0; this.count = 0; this.at = 0; }
       process([input]) {
         for (const x of input[0] || []) {
           this.sum += x; this.count++; this.at += ${RATE};
           if (this.at < sampleRate) continue;
           this.at -= sampleRate;
           this.out[this.n++] = Math.max(-1, Math.min(1, this.sum / this.count)) * 32767; this.sum = this.count = 0;
-          if (this.n === 480) { this.port.postMessage(this.out.slice()); this.n = 0; }
+          if (this.n === 240) { this.port.postMessage(this.out.slice()); this.n = 0; }
         }
         return true;
       }
@@ -86,7 +89,7 @@ async function capture(stream) {
   if (mic !== stream) return;
   const from = c.createMediaStreamSource(stream), node = new AudioWorkletNode(c, 'tt-mic');
   node.port.onmessage = e => {
-    if (performance.now() - heard > 3000 && vsock && vsock.readyState === 1 && vsock.bufferedAmount < 3000) vsock.send(pack(e.data));
+    if (performance.now() - heard > 3000 && vsock && vsock.readyState === 1 && vsock.bufferedAmount < 1500) vsock.send(pack(e.data));
   };
   from.connect(node).connect(c.destination);   // the node itself stays silent
   grab = () => { node.port.onmessage = null; from.disconnect(); node.disconnect(); grab = null; };
@@ -121,7 +124,9 @@ function peer() {
     try { making = true; await p.setLocalDescription(); out({ t: 'rtc', sdp: p.localDescription }); }
     catch (e) { console.warn(e); } finally { making = false; }
   };
-  p.ontrack = e => { const a = el('vcAudio'); a.srcObject = e.streams[0]; a.play().catch(() => addEventListener('pointerdown', () => a.play(), { once: true })); };
+  p.ontrack = e => {
+    try { if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0; else e.receiver.playoutDelayHint = 0; } catch {}
+    const a = el('vcAudio'); a.srcObject = e.streams[0]; a.play().catch(() => addEventListener('pointerdown', () => a.play(), { once: true })); };
   p.onconnectionstatechange = () => { if (p.connectionState === 'connected') pop('Voice connected'); if (p.connectionState === 'failed') p.restartIce(); };   // the server route carries the voice meanwhile
   if (mic) mic.getTracks().forEach(t => p.addTrack(t, mic));
   return p;
@@ -142,15 +147,26 @@ function add(who, text) {
   const line = document.createElement('p'); line.textContent = text; line.title = who; if (who === 'You') line.className = 'me';
   el('vcLog').append(line); el('vcLog').scrollTop = 1e6;
 }
-// quick messages are read aloud in the sender's voice: girl or boy
-function speak(text, i) {
-  const s = window.speechSynthesis;
-  if (!s || S.sound === false || ![...el('vcQuick').children].some(b => b.textContent === text)) return;
-  const girl = !!kids[i]?.girl, u = new SpeechSynthesisUtterance(text);
-  const voice = s.getVoices().find(v => v.lang.startsWith('en') && (girl ? /female/i : /\bmale/i).test(v.name));
-  if (voice) u.voice = voice;
-  u.lang = 'en-IN'; u.pitch = girl ? 1.6 : 0.6;
-  s.cancel(); s.speak(u);
+// quick messages are played in the sender's voice: girl or boy. The voices are recordings (voice-lines.js),
+// because the Android app has no text-to-speech. They are unpacked once, so each one then plays at once
+const lines = {};
+function clip(who, text) {
+  const data = window.VOICE_LINES?.[who]?.[text];
+  if (!data) return null;
+  return lines[who + text] ||= sound().decodeAudioData(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer)
+    .catch(e => { delete lines[who + text]; throw e; });
+}
+function ready() { for (const who in window.VOICE_LINES || {}) for (const text in VOICE_LINES[who]) clip(who, text).catch(() => {}); }
+let talking;
+async function speak(text, i) {
+  if (S.sound === false) return;
+  const found = clip(kids[i]?.girl ? 'girl' : 'boy', text);
+  if (!found) return;   // typed messages are not read aloud
+  try {
+    const buf = await found, c = sound(), src = c.createBufferSource();
+    if (talking) talking.stop();
+    src.buffer = buf; src.connect(c.destination); src.start(); talking = src;
+  } catch (e) { console.warn(e); }
 }
 
 function say(text) { text = text.trim(); if (!text) return; if (gone) return pop('Your friend is not connected'); out({ t: 'say', text }); add('You', text); speak(text, me); }
@@ -185,7 +201,7 @@ const open = show => {
   el('vcBox').hidden = !show;
   if (show) { el('vcPop').hidden = true; el('vcMsg').classList.remove('new'); el('vcLog').scrollTop = 1e6; }
 };
-el('vcMsg').onclick = () => open(el('vcBox').hidden);
+el('vcMsg').onclick = () => { ready(); open(el('vcBox').hidden); };
 el('vcPop').onclick = () => open(true);
 // a tap anywhere outside closes the message window
 addEventListener('pointerdown', e => { if (!e.defaultPrevented && !e.target.closest('#vc, #vcBox, #vcPop, #kb')) { open(false); el('vcText').blur(); } }, true);
@@ -205,6 +221,7 @@ setInterval(() => {
   if (!online && (mic || pc || el('vcLog').childElementCount)) hangUp();
   line(online);
   el('vc').hidden = !online || !playing;
+  if (online && !warmed && window.ac0) { warmed = true; ready(); }
   if (el('vc').hidden) el('vcText').blur();
   if (el('vc').hidden) el('vcBox').hidden = el('vcPop').hidden = true;
 }, 300);
