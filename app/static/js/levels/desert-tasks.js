@@ -15,7 +15,7 @@ const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
 const byKid=()=>me?[F,P]:[P,F];
 // no bumping into each other at the face of the stone: there is room to stand side by side
 window.TwinTrekBeside=nx=>mine()&&!!S&&!S.done&&F.y<.2&&F.x>S.bx-GAP-.35&&F.x<S.bx-GAP+.15&&nx>S.bx-GAP-.75;
-window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<GAP)||(y<H-.3&&x>LEDGE[0]-.55&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
+window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!(S.done&&R&&R.block.position.y<-1.9)&&y<2.2+(S.done&&R?R.block.position.y:0)&&Math.abs(x-S.bx)<GAP)||(y<H-.3&&x>LEDGE[0]-.55&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
 
 // ---------- painted stone and signs, made in code ----------
 const rnd2=i=>{const v=Math.sin(i*127.1)*43758.5453;return v-Math.floor(v)};
@@ -214,6 +214,7 @@ function solid(px,py,dt){
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
   // pulling yourself up from your friend's shoulders
   if(climb){climb.t+=dt/.8;const k=Math.min(1,climb.t);P.y=climb.y+(H-climb.y)*Math.min(1,k*1.4);P.x=climb.x+(LEDGE[0]+.25-climb.x)*Math.max(0,(k-.55)/.45);P.vx=P.vy=0;if(k===1)climb=null;return}
+  if(!lad&&S.rope&&P.buf>0&&py<.2&&Math.abs(px-FOOT)<.7){lad=true;auto=true;P.buf=0}
   // the ladder: hold → (or tap the hand) to climb up, ← to climb down
   if(lad&&Math.abs(px-FOOT)>.5)lad=false;
   if(!lad&&S.rope&&keys.r&&py<.2&&px>FOOT-.3&&px<FOOT+.1){lad=true;auto=false}
@@ -490,7 +491,7 @@ function ladder(h){const l=new THREE.Group(),m=new THREE.MeshPhongMaterial({colo
 function props(){item=new THREE.Group();item.position.set(SPOT,0,-.85);
   for(let i=0;i<4;i++){const f=ladder(1.1);f.rotation.z=Math.PI/2;f.position.set(.55,.12+i*.11,(i%2)*.06);f.scale.x=.55;item.add(f)}
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,8,32,5.2),new THREE.MeshBasicMaterial({color:'#ffd45a'}));ring.position.set(0,1.3,.12);item.add(ring);world.add(item);
-  lean=ladder(TOP+1.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.77,0,.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.09);lean.visible=false;world.add(lean)}
+  lean=ladder(TOP);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.77,0,.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.09);lean.visible=false;world.add(lean)}
 const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
 const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
 // only the player who picked something up sees it in the bag
@@ -559,6 +560,7 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
 
 // one player falls, both go back to the last checkpoint together (never back into Task 1)
 const oldDie=die;die=function(){if(mine()&&(P.x>112||solo&&F.x>112))cpi=Math.max(cpi,FIRST-1);oldDie()};
+window.TwinTrekClimbReset=()=>{up=-1};
 const oldRestart=restart;restart=function(show){small.forEach(p=>{p.k=0;p.had=[false,false]});up=-1;from=-1;swing=null;fly=0;skip=-1;oldRestart(show)};
 
 const oldNext=next;next=function(n){const done=mine();oldNext(n);if(!done)return;
@@ -647,7 +649,7 @@ window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root
 (()=>{
 const WX=251,TOP=4.6,BX=WX+10,SEA=.35,GO=28,IX=BX+GO+6,mine=()=>level===3,FREE=6.5,GATE=IX+20,GY=.9;
 const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
-let tm=0,tf=0,goal=0,sent=0,snowOn=0,eye=null,at=null,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,fly2=0,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
+let tm=0,tf=0,goal=0,sent=0,snowOn=0,eye=null,at=null,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,second=false,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
 const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
 function add(geo,c,x,y,z,p=g){const m=new THREE.Mesh(geo,typeof c==='string'?M(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
 const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Y=(a,b,h,n=8)=>new THREE.CylinderGeometry(a,b,h,n),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
@@ -674,7 +676,7 @@ function flag(x,y,z){add(Y(.45,.6,.3,12),'#7d8794',x,y+.1,z);add(new THREE.Spher
   const map=new THREE.CanvasTexture(c);map.anisotropy=4;add(new THREE.PlaneGeometry(2.7,1.5,36,14),new THREE.MeshPhongMaterial({map,side:THREE.DoubleSide,shininess:30,emissive:'#2a0508'}),x+1.42,y+3.8,z).name='flag'}
 function make(){
   scene.traverse(o=>{if(o.material&&!o.material.isShaderMaterial&&!kids.some(k=>k.getObjectById(o.id)))[].concat(o.material).forEach(m=>m.clippingPlanes=[cut])});
-  g=new THREE.Group();world.add(g);fly=fly2=off=v=land=0;done=false;
+  g=new THREE.Group();world.add(g);if(second){second=false;kids.reverse()}fly=off=v=land=0;done=false;
   water=add(new THREE.PlaneGeometry(140,90,110,70),new THREE.ShaderMaterial({uniforms:{t:{value:0},bx:{value:BX},sp:{value:0}},
     vertexShader:`uniform float t;varying vec3 w,n;
       void main(){vec4 p=modelMatrix*vec4(position,1.);float y=0.,dx=0.,dz=0.;
@@ -707,7 +709,6 @@ function make(){
   for(let i=0;i<10;i++){const x=IX-12+i*7.5,h=9+R(i+3)*9,w=6+R(i)*5,z=-30-R(i+5)*9;add(new THREE.ConeGeometry(w,h,9),'#66788f',x,h/2-.5,z);add(new THREE.ConeGeometry(w*.45,h*.45,9),snowM(),x,h*.775-.45,z+.05)}
   for(let i=0;i<22;i++){const x=IX-24+R(i+80)*19,z=i%2?3+R(i+81)*5:-6-R(i+82)*14;add(new THREE.CylinderGeometry(.3+R(i)*.8,.5+R(i)*.9,.16,7),snowM(),x,SEA+.09,z).rotation.y=R(i)*6}
   for(let i=0;i<24;i++){const s=add(new THREE.DodecahedronGeometry(.18+R(i)*.3),snowM(),IX-5.5+R(i+9)*13,.62,i%2?1.5+R(i)*.9:-4.6);s.scale.y=.6}
-  flag(IX+.9,.85,-1.8);
   // the little snow world you can walk in: a snowman, an igloo, and a lantern arch that leads on
   const white=snowM();
   for(const[r,y]of[[.6,1.4],[.43,2.25],[.3,2.9]])add(new THREE.SphereGeometry(r,16,12),white,IX+7,y,-2);
@@ -752,7 +753,7 @@ const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove()
   // nothing of the old ground lies under the sea; the snow land gets its own floor
   plats=plats.filter(q=>q.a<WX).map(q=>q.b>WX+3?Object.assign(q,{b:WX+3}):q);
   for(const[a,b,top]of[[WX+3,IX-3,SEA+.5],[IX-3,IX+24,GY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()})};   // boat floor, then snow
-const oldRestart=restart;restart=function(a){fly=fly2=off=v=land=tm=tf=goal=snowOn=hand=0;eye=null;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
+const oldRestart=restart;restart=function(a){if(second){second=false;kids.reverse()}fly=off=v=land=tm=tf=goal=snowOn=hand=0;eye=null;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
 const seat=i=>BX+(solo?(i?-1.3:.3):(i===me?me:1-me)?-1.3:.3);
 // snow starts as the boat nears the snow land and never stops
 function snowfall(dt,t){const m=BX+off+2;if(m>WX+14)snowOn=1;snow.visible=!!snowOn;if(!snowOn)return;snow.position.x=m;const s=snow.geometry.attributes.position;
@@ -761,19 +762,21 @@ const oldStep=step;step=function(dt,t){
   const rowing=mine()&&fly===1&&!land&&(solo||F.x>WX+5&&F.y<2),now=performance.now()/1000,jumped=P.buf>0;if(rowing)P.buf=0;
   oldStep(dt,t);if(!mine()||!g)return;
   const U=water.material.uniforms;U.t.value=t;U.bx.value=BX+off;U.sp.value=Math.min(1,v);
-  const fg=g.getObjectByName('flag').geometry,fl=fg.attributes.position,u=fg.attributes.uv;for(let i=0;i<fl.count;i++){const x=u.getX(i)*2.7,y=(u.getY(i)-.5)*1.5;fl.setXYZ(i,x-1.35-x*x*.012,y-x*x*.02+Math.sin(x*3.4-t*6)*.025*x,(Math.sin(x*3.1-t*5+y)*.11+Math.sin(x*6-t*8-y*2)*.035)*x)}fl.needsUpdate=true;fg.computeVertexNormals();
   snowfall(dt,t);
   boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
   // the friend's parachute shows only during the jump from the wall, never in the boat or on the snow
   if(!land&&F.x>WX&&F.x<BX-2.5&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
-  const deck=SEA+.5,mine2=solo?0:me,fx=seat(1-mine2),aboard=solo?fly2>=1:F.x>WX+5&&F.y<deck+.2;
+  const deck=SEA+.5,mine2=solo?0:me,fx=seat(1-mine2),aboard=solo?second&&fly>=1:F.x>WX+5&&F.y<deck+.2;
   const up2=F.y>TOP-.35&&Math.abs(F.x-WX)<2,flying=F.x>WX-.6&&F.y>1.3,gone=F.x>WX+5&&F.y<2;
+  if(solo&&second&&!land){F.x=F.tx=seat(1);F.y=deck;F.face=1;if(!fly&&P.y<.2)say('Second player: climb the ladder and jump')}
   if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5){if(!solo&&!up2&&!gone&&!flying)say('Wait on the wall for your friend');else if(!flying)say('Press jump: one by one to the boat');
     if(P.buf>0){P.buf=0;if(solo||(up2||gone)&&!flying){fly=.001;sfx('box')}}}
   if(!fly)return;
     if(fly<1){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
     Object.assign(P,{x:x0+(seat(mine2)+off-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
-    if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}return}
+    if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}
+      else if(solo&&!second){second=true;kids.reverse();window.TwinTrekClimbReset();fly=0;F.x=F.tx=seat(1);F.y=deck;Object.assign(P,{x:WX-1.6,y:0,vx:0,vy:0,buf:0})}
+      return}
   // the boat moves only while both players keep tapping the hand button
   if(rowing&&hand){hand=0;tm=now;stroke[0]=1;sfx('box');send({t:'row',level,p:1})}
   if(solo||!me){const go=rowing&&aboard&&now-tm<1.2&&(solo||now-tf<1.2);v+=((go?1.7:0)-v)*Math.min(1,dt*4);off=Math.min(GO,off+v*dt);if(!solo&&fly===1&&now-sent>.1){sent=now;send({t:'row',level,off})}}
@@ -787,12 +790,12 @@ const oldStep=step;step=function(dt,t){
     const here=p=>Math.abs(p.x-GATE)<1.5&&p.y<GY+.3;
     say(here(P)&&here(F)?'Tap ✋ to go through the arch':here(P)||here(F)?'Both of you stand under the lantern arch':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
     if(hand){hand=0;if(here(P)&&here(F)){if(solo||!me){if(!done){done=true;playing=false;finish(level+1)}}else send({t:'row',level,end:1})}}}
-  if(solo&&!land){fly2=Math.min(1,fly2+dt/3);const k=fly2,x0=WX-.75;F.x=F.tx=x0+(seat(1)+off-x0)*k;F.y=TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6;F.face=1}
+  if(solo&&second&&!land){F.x=F.tx=seat(1)+off;F.y=deck;F.face=1}
 };
 window.TwinTrekAshore=()=>fly===1;   // past the wall: the wall no longer holds anyone back
 // one camera for both players: it always holds the two of them, never just one
 window.TwinTrekSeaCam=c=>{if(!mine()||!g)return false;const two=gone?[P]:[P,F],xs=two.map(p=>p.x),ys=two.map(p=>p.y);
-  const lo=Math.min(...xs),hi=Math.max(...xs),low=Math.min(...ys),high=Math.max(...ys);if(hi<243){eye=null;return false}
+  const lo=Math.min(...xs),hi=Math.max(...xs),low=Math.min(...ys),high=Math.max(...ys);if(hi<(eye?241:245)){eye=null;return false}
   const m=(lo+hi)/2,my=(low+high)/2,d=Math.max(11,((hi-lo)/2+2.5)/(.466*c.aspect),((high-low)/2+3)/.466);
   if(!eye){eye=c.position.clone();at=new THREE.Vector3(camX,camY+1,0)}
   eye.lerp(new THREE.Vector3(m-.8,my+2.2+d*.14,d),.1);at.lerp(new THREE.Vector3(m,my+1.1,-.4),.1);c.position.copy(eye);c.lookAt(at);return true};
@@ -823,7 +826,7 @@ let X=null,pal=null,sent=0,wasOn=false,near=0,clock=0;
 
 // ---------- 1. the friend stays outside walls, stones and doors ----------
 function keepOut(p,px){const{S,R}=T();if(!S||!R)return;
-  for(const[x,half,top,open]of[[R.bx,1.15,2.2,S.done],[DOOR,.65,4.6,S.lock],[SEAL,.65,4.6,S.open]])
+  for(const[x,half,top,open]of[[R.bx,1.15,2.2+(S.done?R.block.position.y:0),S.done&&R.block.position.y<-1.9],[DOOR,.65,4.6,S.lock],[SEAL,.65,4.6,S.open]])
     if(!open&&p.y<top&&Math.abs(p.x-x)<half)p.x=x+(px<x?-half:half);
   if(p.x>FOOT&&p.x<LEDGE[1]+.3&&p.y<H-.3){
     if(px>=LEDGE[0]&&px<=LEDGE[1])p.y=H;else p.x=px<(LEDGE[0]+LEDGE[1])/2?FOOT:LEDGE[1]+.3}}
