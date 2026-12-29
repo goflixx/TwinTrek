@@ -253,6 +253,9 @@ def barred(a, b):
     return b["_id"] in a.get("blocked", []) or a["_id"] in b.get("blocked", [])
 
 
+BANNED = "Your account is banned from online play."
+
+
 def requests_for(u):   # players who added me, whom I have not added
     skip = u.get("friends", []) + u.get("blocked", [])
     return list(db().users.find({"friends": u["_id"], "_id": {"$nin": skip}}))
@@ -325,6 +328,8 @@ def messages(request: Request, friend: str = ""):
 @router.post("/message")
 def send_message(body: dict, request: Request):
     u = current(request)
+    if u.get("banned"):
+        raise HTTPException(403, BANNED)
     f = friend_of(u, str(body.get("id") or ""))
     text = str(body.get("text") or "").strip()
     if not 1 <= len(text) <= 200:
@@ -379,6 +384,8 @@ def search(request: Request, q: str = ""):
 @router.post("/friend")
 def add_friend(body: dict, request: Request):
     u, other = current(request), str(body.get("id") or "")
+    if u.get("banned"):
+        raise HTTPException(403, BANNED)
     f = ObjectId.is_valid(other) and other != str(u["_id"]) and db().users.find_one({"_id": ObjectId(other)})
     if not f or barred(u, f):
         raise HTTPException(404, "Player not found.")
@@ -430,6 +437,8 @@ def flag(body: dict, request: Request):
     db().reports.insert_one({"by": u["_id"], "by_name": u["name"], "about": f["_id"], "about_name": f["name"],
                              "reason": reason, "messages": said, "at": datetime.now(timezone.utc)})
     print(f"PLAYER REPORT: {f['name']!r} ({f['_id']}) reported by {u['name']!r}: {reason}", flush=True)
+    from .moderation import mail_report   # imported here: moderation itself uses this file
+    mail_report(u, f, reason, said)
     return {}
 
 
