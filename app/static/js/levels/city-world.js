@@ -614,12 +614,13 @@ const burning=i=>(shared()/1000+i*1.1)%3.2<1.3;
 const CORD=109.6,LEVER=108.6,PEDALS=[129.4,132.6];
 const on=(x,y)=>[P,F].some(p=>Math.abs(p.x-x)<.55&&Math.abs(p.y-y)<.3);
 let pulled=0,reachT=0;
-const leverDown=()=>shared()<pulled,hearthLit=()=>!leverDown();
+const leverDown=()=>shared()<pulled||(solo&&kept&&nearLever(F)),hearthLit=()=>!leverDown();
 const nearLever=p=>(Math.abs(p.x-LEVER)<.9&&Math.abs(p.y-DY)<.3)||(Math.abs(p.x-CORD)<.9&&Math.abs(p.y-F0)<.3);
-const hand=document.createElement('button');hand.textContent='✋';hand.setAttribute('aria-label','Pull lever');
-hand.style.cssText='position:fixed;right:24px;bottom:130px;width:74px;height:74px;border-radius:50%;border:3px solid #fff;background:#d9483bdd;font-size:36px;z-index:20;display:none;touch-action:none';document.body.appendChild(hand);
-function pull(){if(level!==2||!V||!playing||!nearLever(P))return;pulled=shared()+9000;reachT=performance.now()+600;sfx('box');send({t:'pull',level,until:pulled})}
-hand.onpointerdown=pull;addEventListener('keydown',e=>{if(e.key==='e'&&!e.repeat)pull()});
+// the lever stays down only while the ✋ control is held; let go and the fire comes back
+let mine2=false,kept=false,beat=0;
+function squeeze(){const at=nearLever(P);
+  if(at&&holding){mine2=kept=true;reachT=performance.now()+120;if(shared()-beat>300){if(!leverDown())sfx('box');beat=shared();pulled=beat+1000;send({t:'pull',level,until:pulled})}}
+  else{if(at)kept=false;if(mine2){mine2=false;pulled=beat=0;send({t:'pull',level,until:0})}}}
 window.leverPulled=m=>{if(m.level===level)pulled=m.until};
 const damped=i=>i===1&&PEDALS.some(x=>on(x,DY));
 const blazing=i=>i===1?!damped(i):burning(i);
@@ -782,7 +783,7 @@ function finish_houses(g){const HOUSE=148,M=(c,w,h,d,x,y,z)=>mesh(g,c,w,h,d,x,y,
   M('#8a9098',.14,T,.14,161.4,T/2,1.42);
   M('#e3c9a0',1.9,2.1,.8,160.4,T+1.05,-1.55);M('#b8664a',2.2,.18,1.1,160.4,T+2.18,-1.55);M('#6b4326',.8,1.5,.08,160.3,T+.75,-1.11);M('#d0a23c',.07,.07,.06,160.55,T+.75,-1.05)}
 
-const hBuild=build;build=function(n){hBuild(n);V=null;climb=caught=done=pulled=0;hand.style.display='none';if(n!==2)return;
+const hBuild=build;build=function(n){hBuild(n);V=null;climb=caught=done=pulled=0;kept=mine2=false;if(n!==2)return;
   V={};const duct={a:DA,b:OUT,top:DY,off:0,d:0,dy:0,t:'k',solid:false,m:new THREE.Group()};plats.push(duct);
   hall();furnish(V.g);finish_houses(V.g);houses(V.g);V.duct=duct};
 const L=LEVELS[2];L.checks.push({x:129.6,y:DY});
@@ -793,6 +794,7 @@ const hStep=step;step=function(dt,t){
   V.duct.solid=P.y>DY-.1||F.y>DY-.1;   // the only way in is up the flue
   const x0=P.x,m0=me,crawl=inDuct(P),atHearth=Math.abs(P.x-HX)<.8&&P.y<F0+.2;
   if(crawl)P.buf=0;
+  if(playing)squeeze();
   if(atHearth&&P.buf>0&&!climb){P.buf=0;if(!hearthLit()){climb=.001;sfx('box')}}
   if(climb)P.buf=0;
   hStep(dt,t);if(!playing||freeze>0||me!==m0)return;
@@ -822,7 +824,7 @@ const hMove=moveWorld;moveWorld=function(dt,t){hMove(dt,t);if(level!==2||!V)retu
     h.rotation.x+=(nod-h.rotation.x)*e;h.rotation.y+=(turn-h.rotation.y)*e;p.r.top.rotation.x+=((s===2&&!spy?-.22:0)-p.r.top.rotation.x)*e});
   V.rock.rotation.x=Math.sin(T*1.8)*.07;V.paper.position.y=F0+(look(2)?1.05:1.28);V.yarn.rotation.z=Math.sin(T*9)*.05;
   V.blocks[3].position.y=F0+.34+Math.max(0,Math.sin(T*2))*.25;V.dog.anim(0,0,T);
-  V.pend.rotation.z=Math.sin(T*3.1)*.3;V.lever.rotation.z+=((leverDown()?-.75:.5)-V.lever.rotation.z)*e;V.cord.rotation.z=V.lever.rotation.z;hand.style.display=playing&&nearLever(P)?'block':'none';
+  V.pend.rotation.z=Math.sin(T*3.1)*.3;V.lever.rotation.z+=((leverDown()?-.75:.5)-V.lever.rotation.z)*e;V.cord.rotation.z=V.lever.rotation.z;
   V.pedals.forEach((m,i)=>m.position.y=DY+(on(PEDALS[i],DY)?.02:.08));
   V.alarm.visible=!!spy;if(spy)V.alarm.position.set(spy.x,F0+1.9,.8);
   const lit=hearthLit();V.hearth.visible=lit;if(now-fireT>50){fireT=now;stoke()}burn(V.hearth,T,1.05);V.light.intensity=lit?1+Math.sin(T*11)*.2+Math.sin(T*23)*.1:0;
@@ -834,11 +836,12 @@ const hDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V)kids.forE
   if(Math.abs(p.x-HX)<.7&&p.y>F0+.12&&p.y<DY-.1){const q=p.y*9;k.rotation.y=Math.PI;k.position.z=-1.45;k.body.rotation.set(0,0,0);k.body.position.set(0,0,0);
     [[a,1],[b,-1]].forEach(([g,d])=>{g.rotation.set(-2.6+d*Math.sin(q)*.4,0,0);g.joint.rotation.x=-.4});[[l,-1],[r,1]].forEach(([g,d])=>{const u=Math.max(0,d*Math.sin(q));g.rotation.set(-u,0,0);g.joint.rotation.x=u*1.5});return}
   if(i===me&&performance.now()<reachT){a.rotation.set(-2,0,0);b.rotation.set(-2,0,0)}
-  if(!inDuct(p)){if(k.userData.crawl){k.head.rotation.x=k.head.rotation.y=0;k.userData.crawl=false}k.userData.low=0;return}
+  if(!inDuct(p)){if(k.userData.crawl){k.head.rotation.x=k.head.rotation.y=0;k.userData.crawl=false;[l,r].forEach((g,n)=>g.position.set(n?.12:-.12,.74,0))}k.userData.low=0;return}
   const u=k.userData.low=Math.min(1,(k.userData.low||0)+.07),q=p.x*6.5,w=Math.sin(q),up=v=>Math.max(0,v),breath=Math.sin(performance.now()/500)*.012;
-  k.body.rotation.set(1.38*u,w*.09*u,w*.08*u);k.body.position.set(w*.035*u,(.15+Math.abs(Math.cos(q))*.035+breath)*u,-.72*u);
+  k.body.rotation.set(1.38*u,w*.09*u,w*.08*u);k.body.position.set(w*.035*u,(.27+Math.abs(Math.cos(q))*.02+breath)*u,-.72*u);
   [[a,1],[b,-1]].forEach(([g,d])=>{const lift=up(d*Math.cos(q));g.rotation.set((-1.35+d*w*.5-lift*.25)*u,0,d*.12*u);g.joint.rotation.x=(-.12-lift)*u});
-  [[l,-1],[r,1]].forEach(([g,d])=>{const lift=up(d*Math.cos(q));g.rotation.set((-1.3+d*w*.42)*u,0,0);g.joint.rotation.x=(1.45+lift*.65)*u});
+  [[l,-1],[r,1]].forEach(([g,d])=>{const lift=up(d*Math.cos(q));g.position.set(d*.12,.74*Math.cos(1.38*u)+.27*u,.74*Math.sin(1.38*u)-.72*u);
+    g.rotation.set((d*w*.3-lift*.2)*u,0,0);g.joint.rotation.x=(1.6+lift*.45)*u;if(g.foot)g.foot.rotation.x=u});
   k.head.rotation.x=(-1.12+Math.abs(w)*.1)*u;k.head.rotation.y=-w*.1*u;k.userData.crawl=true});
   hDraw(sc,cam)};
 })();
