@@ -793,7 +793,7 @@ const oldStep=step;step=function(dt,t){
     const here=p=>Math.abs(p.x-GATE)<1.5&&p.y<GY+.3;
     say(here(P)&&here(F)?'Tap ✋ to go through the arch':here(P)||here(F)?'Both of you stand under the lantern arch':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
     if(hand){hand=0;if(here(P)&&here(F)){if(solo||!me){if(!done){done=true;playing=false;finish(level+1)}}else send({t:'row',level,end:1})}}}
-  if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me);F.y=F.ty=deck;F.vy=0;if(!fly&&P.x<WX)say('Now your other child: climb the ladder and jump')}
+  if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me)+off;F.y=F.ty=deck;F.vy=0;if(!fly&&P.x<WX)say('Now your other child: climb the ladder and jump')}
 };
 // the voyage: both phones show one boat, plus spray, gulls, icebergs, a real hop ashore and a livelier snow land
 let gv=0,gt=0,gl0=0,hop=null,was0=[0,0],spray,drop=[],next=0,gulls=[];
