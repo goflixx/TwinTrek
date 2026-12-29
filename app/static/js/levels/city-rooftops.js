@@ -2,15 +2,15 @@
 (()=>{
 const L=LEVELS[2],H=5.8,TALL=H+2.3,END_Y=7.6,BAL=H+2.2,TOPR=H+3.6,BA=201.4,BB=205.4,STOMP=198.2,SEAT=200.4,MID=199.4,PIV=H+.5,FALL=3;
 // [from, to, roof height, slope]; two sloped halves side by side make a gable
-const ROOFS=[[164.2,166.2,H,.8],[166.2,168.2,H+.8,-.8],[171.2,176.2,5.6,.9],[179.2,181.1,6,.7],[181.1,183,6.7,-.7],
-  [186,191,6.6,-.8],[193.7,212,H],[212,221.5,TALL],[224.5,226.75,7.2,.8],[226.75,229,8,-.8],[232.1,241,END_Y]];
+const ROOFS=[[164.2,166.2,H,.8],[166.2,168.2,H+.8,-.8],[171.2,176.2,6,0,1.3],[179.2,181.1,6,.7],[181.1,183,6.7,-.7],
+  [186,187.5,6.2],[187.5,189.5,7.2],[189.5,191,6.2],[193.7,212,H],[212,215,TALL],[216.4,219.2,TALL,0,1.2],[220.3,221.5,TALL],[224.5,226.75,7.2,.8],[226.75,229,8,-.8],[232.1,234.4,END_Y],[235.6,238.2,END_Y,0,1],[239.4,241,END_Y]];
 L.p[L.p.length-1].b=161.5;
-for(const[a,b,top,slant]of ROOFS)L.p.push({a,b,top,slant,t:'g'});   // the last one must stay last
+for(const[a,b,top,slant,wave]of ROOFS)L.p.push({a,b,top,slant,wave,t:'g'});   // the last one must stay last
 // each roof is a row of houses drawn by city-world like the ones behind
 L.roofs=ROOFS.flatMap(([a,b,top,s=0],r)=>{const n=Math.ceil((b-a)/4.2),w=(b-a)/n;return Array.from({length:n},(_,k)=>[a+w*(k+.5),w,r*3+k+1,Math.min(top,top+s)])});
-L.p.push({a:253,b:270,top:4,t:'g'});   // desert landing, must stay last
-L.end=270;L.door=264;L.doorY=4;
-L.checks.push({x:166.2,y:H+.8},{x:194,y:H},{x:214,y:TALL},{x:234,y:END_Y});
+L.p.push({a:327,b:356,top:4,t:'g'});   // desert landing, must stay last
+L.end=356;L.door=346;L.doorY=4;
+L.checks.push({x:166.2,y:H+.8},{x:194,y:H},{x:213.4,y:TALL},{x:233.4,y:END_Y});
 L.boxes.push({x:204,y:TOPR});
 let V=null,vy=0,falling=false,told=0,was=false,fell=0,tip=-1,cur=-1,win=0,sat=0,plank=null,hit=9,planks=[],power=13.6,cv=0,slip=0;
 const M=(c,w,h,d,x,y,z=0)=>{const m=new THREE.Mesh(box(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);world.add(m);return m};
@@ -21,7 +21,12 @@ const tiles=(()=>{const c=document.createElement('canvas');c.width=c.height=128;
 const tin=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');for(let x=0;x<64;x+=8){g.fillStyle='#7f909a';g.fillRect(x,0,8,64);g.fillStyle='#aebdc4';g.fillRect(x+2,0,3,64)}g.fillStyle='#9a5b34';g.fillRect(8,40,12,18);return c})();
 function tiled(w,h,d,x,y,z,map=tiles){const t=new THREE.CanvasTexture(map);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(w/1.4,Math.max(d,h)/1.4);
   const m=new THREE.Mesh(box(w,h,d),new THREE.MeshLambertMaterial({map:t}));m.position.set(x,y,z);world.add(m);return m}
-function block([a,b,top,s=0],i){const low=Math.min(top,top+s),len=Math.hypot(b-a,s),ang=Math.atan2(s,b-a),x=(a+b)/2,y=top+s/2;
+function block([a,b,top,s=0,wave],i){
+  if(wave){const sh=new THREE.Shape(),col=['#e8b04b','#3f8f8a','#c9604a'][i%3],at=k=>[a+(b-a)*k/24,top+wave*Math.sin(Math.PI*k/24)**2];
+    sh.moveTo(a,top-.1);sh.lineTo(b,top-.1);for(let k=24;k>=0;k--)sh.lineTo(...at(k));
+    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:2.4,bevelEnabled:false}),new THREE.MeshLambertMaterial({color:col}));m.position.z=-1.3;world.add(m);
+    for(let k=1;k<24;k++){const[x,y]=at(k);M('#f3e6cc',(b-a)/24+.04,.07,.08,x,y-.03,1.13)}
+    M('#f3e6cc',b-a+.2,.18,2.6,(a+b)/2,top-.09,-.1);M('#d8b13a',.08,.8,.08,(a+b)/2,top+wave+.35,-1);M('#d8b13a',.24,.24,.24,(a+b)/2,top+wave+.8,-1);return}const low=Math.min(top,top+s),len=Math.hypot(b-a,s),ang=Math.atan2(s,b-a),x=(a+b)/2,y=top+s/2;
   if(s){const sh=new THREE.Shape();sh.moveTo(a,low-.1);sh.lineTo(b,low-.1);sh.lineTo(b,top+s);sh.lineTo(a,top);sh.lineTo(a,low-.1);
     const m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:2.6,bevelEnabled:false}),new THREE.MeshLambertMaterial({color:'#e8c48a'}));m.position.z=-1.5;world.add(m);
     const sheet=a>170&&a<190?tin:tiles;tiled(len+.12,.14,3,x,y-.06,-.15,sheet).rotation.z=ang;tiled(len+.1,.55,.1,x,y-.32,1.38,sheet).rotation.set(-.45,0,ang)}
@@ -36,7 +41,8 @@ function below(){const col=['#c9775a','#e3c9a0','#8fa9b8','#9db08a','#d8a05a','#
       for(const dx of[.8,2.1])M('#294257',.55,.6,.04,x+dx,t-.6,z+d/2+.01)}})}
 const slab=(a,b,top)=>({a,b,top,off:0,d:0,dy:0,t:'k',solid:true,m:new THREE.Group()});
 const oldBuild=build;build=function(n){oldBuild(n);V=null;vy=fell=0;tip=1;falling=was=false;if(n!==2)return;
-  ROOFS.forEach(block);ROOFS.forEach(crown);below();desert();win=sat=0;tip=cur=-1;
+  const bb=new THREE.Box3();world.updateMatrixWorld(true);
+  world.children.forEach(o=>{bb.setFromObject(o);if(o.position.x>246||(bb.max.x>252&&bb.max.x-bb.min.x<30))o.visible=false});ROOFS.forEach(block);ROOFS.forEach((r,i)=>r[4]||crown(r,i));ROOFS.forEach(trim);below();desert();win=sat=0;tip=cur=-1;
   plats.push(slab(BA-.2,BB+.2,TOPR),...[[195.6,196.4,H+1.4],[196.4,197.4,H+2.8],[197.4,197.75,H+1.4]].map(q=>({...slab(...q),t:'g'})));
   M('#c9775a',.35,1.4,1.2,197.57,H+.7,-.1);M('#d9d2c4',.4,.1,1.3,197.57,H+1.36,-.1);
   plank=slab(197.8,201,PIV+.32);plank.slant=-.64;plank.t='g';plank.see=true;cv=0;plats.push(plank);
@@ -59,10 +65,9 @@ const oldBuild=build;build=function(n){oldBuild(n);V=null;vy=fell=0;tip=1;fallin
   for(const x of[-1.3,1.3]){const q=M('#4b5054',.1,.14,.94,x,0);V.add(q);planks.push(q)}
   const log=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,1.15,14),new THREE.MeshLambertMaterial({color:'#7a5230'}));log.rotation.x=Math.PI/2;log.position.set(MID,H+.22,0);world.add(log);
   for(const z of[-.62,.62]){M('#59616c',.16,.55,.1,MID,H+.27,z);M('#59616c',.5,.07,.2,MID,H+.04,z)}
-  // compound wall along the edge of the long tall roof
-  for(let x=212.5;x<221.5;x+=1.5)M('#d8d4ca',.2,.75,.2,x,TALL+.37,-1.35);M('#c9775a',9.4,.45,.16,216.75,TALL+.22,-1.38);M('#f3e6cc',9.5,.08,.24,216.75,TALL+.48,-1.38)};
-const WALLS=[[195.6,197.75,H+1.4],[212,221.5,TALL],[224.5,226.75,8],[232.1,241,END_Y]];
-const R0=240.6,R1=256,HAND=1.35,SAND=4,rope=x=>END_Y+HAND+(SAND+.25-END_Y)*(x-R0)/(R1-R0);
+  };
+const WALLS=[[195.6,197.75,H+1.4],[212,215,TALL],[224.5,226.75,8],[232.1,241,END_Y]];
+const R0=240.6,R1=330,HAND=1.35,SAND=4,rope=x=>END_Y+HAND+(SAND+.25-END_Y)*(x-R0)/(R1-R0);
 const onRope=p=>p.x>=R0&&p.x<R1&&Math.abs(p.y+HAND-rope(p.x))<.5;
 // extra character on every house: domes, temple towers, water tanks and arches, all set behind the path
 function crown([a,b,top,s=0],i){const x=(a+b)/2,y=Math.min(top,top+s),z=-2,S=(g,c,px,py)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(px,py,z);world.add(m)},
@@ -72,13 +77,43 @@ function crown([a,b,top,s=0],i){const x=(a+b)/2,y=Math.min(top,top+s),z=-2,S=(g,
   else if(i%4===1)for(let k=0;k<4;k++)cyl(.55-k*.11,.75-k*.12,.4,k%2?col:'#e9d3ab',y+1.3+k*.4,x,4);
   else if(i%4===2){cyl(.55,.55,.8,'#3a3f45',y+1.8);cyl(.1,.6,.3,'#565d66',y+2.35);for(const d of[-.4,.4])cyl(.05,.05,.5,'#6b4326',y+1.2,x+d)}
   else for(const d of[-.7,0,.7]){cyl(.22,.22,.45,'#f3e6cc',y+1.3,x+d);dome(d?.24:.36,y+1.52,x+d)}}
-function desert(){M('#d9a95c',28,SAND,7,262,SAND/2,-1.5);M('#efc77a',28,.1,7,262,SAND-.04,-1.5);
-  for(const[x,z,r]of[[252,-5,3],[262,-6,4],[273,-4,3.5]]){const m=new THREE.Mesh(new THREE.SphereGeometry(r,20,10,0,7,0,Math.PI/2),new THREE.MeshLambertMaterial({color:'#e3b566'}));m.scale.y=.45;m.position.set(x,SAND-.1,z);world.add(m)}
-  for(const x of[251,259.5,268]){M('#4f8a38',.3,1.8,.3,x,SAND+.9,-2);for(const d of[-1,1]){M('#4f8a38',.5,.2,.2,x+d*.35,SAND+.9+d*.2,-2);M('#4f8a38',.2,.6,.2,x+d*.55,SAND+1.2+d*.2,-2)}}
+// carved cornices, pillars, arched niches and brass pots on every house you jump across
+function trim([a,b,top,s=0,wave],i){const w=b-a,x=(a+b)/2,y=Math.min(top,top+s),stone=['#f3e6cc','#e9d3ab','#f1ece0'][i%3],accent=['#8f3d2b','#2f6b62','#7a4a32','#35507a'][i%4],
+  S=(g,c,px,py,pz)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(px,py,pz);world.add(m);return m};
+  M(stone,w+.06,.14,.14,x,y-.5,1.27);M(accent,w,.16,.08,x,y-.66,1.25);M(stone,w+.02,.07,.11,x,y-.79,1.26);
+  for(let px=a+.14;px<b-.08;px+=.24)M(stone,.1,.12,.1,px,y-.39,1.28);
+  for(let px=a+.3;px<b-.2;px+=.45)M('#e0b84a',.09,.09,.04,px,y-.66,1.31).rotation.z=.785;
+  for(const px of[a+.12,b-.12]){M(stone,.18,2.1,.12,px,y-1.9,1.27);M(accent,.3,.14,.18,px,y-.9,1.28);M(accent,.3,.18,.18,px,y-3,1.28)}
+  for(let px=a+.65;px<b-.45;px+=.8){S(new THREE.CircleGeometry(.23,16,0,Math.PI),accent,px,y-1.12,1.27);M('#2b4054',.46,.42,.03,px,y-1.33,1.27);
+    S(new THREE.TorusGeometry(.25,.035,6,16,Math.PI),stone,px,y-1.12,1.29);M(stone,.04,.62,.03,px,y-1.23,1.3);M(stone,.58,.07,.14,px,y-1.57,1.29)}
+  if(wave){S(new THREE.TorusGeometry(.3,.06,8,24),'#d8b13a',x,top+wave*.42,1.13);S(new THREE.CircleGeometry(.27,24),'#2b4054',x,top+wave*.42,1.12);
+    for(let k=0;k<4;k++)M('#d8b13a',.55,.025,.02,x,top+wave*.42,1.14).rotation.z=k*.785;
+    for(const d of[-.3,-.16,.16,.3])S(new THREE.SphereGeometry(.07,8,6),'#d8b13a',x+d*w,top+wave*Math.sin(Math.PI*(d+.5))**2*.45,1.15)}
+  else if(!s)for(const px of[a+.15,b-.15]){S(new THREE.SphereGeometry(.13,12,8),'#c8922e',px,top+.13,-1.2);S(new THREE.ConeGeometry(.07,.25,10),'#e0b84a',px,top+.36,-1.2)}}
+// map 4's own sand, colour, ripples and daylight
+let sky=null,lit=null;
+function desert(){const cv2=document.createElement('canvas');cv2.width=cv2.height=256;{const g=cv2.getContext('2d'),n=256;g.fillStyle='#f1ece0';g.fillRect(0,0,n,n);
+    for(let row=0;row<16;row++){g.strokeStyle=row%2?'rgba(120,80,30,.14)':'rgba(255,255,255,.55)';g.lineWidth=2.5;g.beginPath();for(let x=0;x<=n;x+=4)g.lineTo(x,row*16+Math.sin(x/n*6.283*2+row%4)*4+Math.sin(x/n*6.283*5)*1.5);g.stroke()}
+    for(let i=0;i<2400;i++){g.fillStyle=i%3?'rgba(110,75,35,.2)':'rgba(255,255,255,.6)';g.fillRect(hash(i+2)*n,hash(i+901)*n,1.6,1.6)}}
+  const t=new THREE.CanvasTexture(cv2);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  const m=new THREE.MeshLambertMaterial({map:t,vertexColors:true}),base=new THREE.Color('#d9a558'),X0=260,W=170,Z0=-120,D=150;
+  const geo=new THREE.PlaneGeometry(W,D,170,75);geo.rotateX(-Math.PI/2);geo.translate(X0+W/2,0,Z0+D/2);const p=geo.attributes.position,uv=geo.attributes.uv,col=[];
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),back=Math.max(0,-z-7);
+    p.setY(i,SAND-Math.max(0,264-x)*.9+Math.min(1,back/8)*(Math.sin(x*.19+z*.07)*.9+Math.sin(x*.07-z*.13)*1.4+1.2));uv.setXY(i,x/5,z/5);
+    const k=.96+Math.sin(x*2.3+z)*Math.sin(z*1.9)*.05+(z>-2.2&&z<2.2?.06:0);col.push(base.r*k,base.g*k,base.b*k)}
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();world.add(new THREE.Mesh(geo,m));
+  M('#a9773f',W,SAND+.5,.2,X0+4+W/2,(SAND-.5)/2,Z0+D-.2);
+  const lump=(geo,c,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:c}));o.position.set(x,y,z);o.scale.set(sx,sy,sz);world.add(o)},ball=new THREE.SphereGeometry(1,28,14,0,7,0,1.571),rock=new THREE.DodecahedronGeometry(1);
+  for(const[x,z,sx,sy]of[[288,-24,13,4.5],[312,-32,17,7],[337,-23,11,4],[360,-33,15,6.5],[385,-25,13,5],[412,-34,18,7]])lump(ball,'#e6b05c',x,SAND-.4,z,sx,sy,sx*.45);
+  for(let x=268,i=0;x<400;x+=2.9,i++){const s=.12+(i*7%5)*.05;lump(rock,'#c99a62',x,SAND+s*.4,-2.8-(i*5%7),s,s*.7,s*.85);if(i%3===0)lump(rock,'#c99a62',x+1,SAND+.04,3+(i%4)*.6,s*.55,s*.35,s*.5)}
+  const c=document.createElement('canvas');c.width=4;c.height=256;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,128);gr.addColorStop(0,'#3d8fd6');gr.addColorStop(1,'#f6dfb4');g.fillStyle=gr;g.fillRect(0,0,4,256);
+  sky=new THREE.Mesh(new THREE.SphereGeometry(185,32,24),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.BackSide,fog:false,depthWrite:false,depthTest:false,transparent:false}));sky.renderOrder=-9;sky.visible=false;world.add(sky);lit=null;
   // posts and rope
   M('#6b4326',.16,2,.16,R0-.3,END_Y+1,-.7);M('#6b4326',.16,2.4,.16,R1+.3,SAND+1.2,-.7);
   M('#c9a26b',Math.hypot(R1-R0,rope(R0)-rope(R1)),.06,.06,(R0+R1)/2,(rope(R0)+rope(R1))/2,0).rotation.z=Math.atan2(rope(R1)-rope(R0),R1-R0)}
-const ropeDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V)kids.forEach((k,i)=>{if(onRope(i===me?P:F))for(const a of k.limbs.slice(2)){a.rotation.set(-3,0,0);a.joint.rotation.x=0}});ropeDraw(sc,cam)};
+const ropeDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V&&sky){const far=cam.position.x>262;sky.visible=far;sky.position.copy(cam.position);
+    if(!lit)lit={c:sun.color.clone(),i:sun.intensity};sun.color.set(far?'#fff0c8':lit.c);sun.intensity=far?.88:lit.i}
+  if(sc===scene&&level===2&&V)kids.forEach((k,i)=>{if(onRope(i===me?P:F))for(const a of k.limbs.slice(2)){a.rotation.set(-3,0,0);a.joint.rotation.x=0}});ropeDraw(sc,cam)};
 const onDeck=(p,x)=>Math.abs(p.x-x)<.55&&p.y>H-.1&&p.y<H+1.05;
 const boost=()=>{P.vy=power;P.on=null;P.coy=P.buf=0;win=sat=0;sfx('box')};
 // a rider who jumped just before the friend landed still flies; otherwise there is a moment left to press jump
@@ -110,10 +145,11 @@ const oldStep=step;step=function(dt,t){
   for(const q of planks){const u=q.position.x/1.6;q.position.y=-bend*u*u}
   plank.top=PIV-cur*.32-bend*.6;plank.slant=cur*.64||.001;V.rotation.z=Math.atan(cur*.2);
   // tiles are slippery: the slide builds up unless you keep stepping uphill
-  const q=P.on;if(q&&q.slant&&!q.see){const up=Math.sign(q.slant);slip=dir===up?0:Math.min(2.6,slip+3.2*dt);P.x-=up*slip*dt}else slip=0;
+  const q=P.on,lean=!q||q.see?0:q.wave?Math.sin(2*Math.PI*(P.x-q.a)/(q.b-q.a)):q.slant||0;
+  if(Math.abs(lean)>.25){const up=Math.sign(lean);slip=dir===up?0:Math.min(2.6,slip+3.2*dt);P.x-=up*slip*dt}else slip=0;
   // a box never rests inside a wall
   for(const b of crates)if(b.by<0)for(const[a,z,top]of WALLS)if(b.y<top-.1&&b.x>a-.4&&b.x<z+.4){b.x=b.x<(a+z)/2?a-.4:z+.4;break}
   // zip line down to the desert (solo: a friend left hanging keeps sliding too)
-  for(const p of solo?[P,F]:[P])if(onRope(p)){p.x=Math.min(R1,p.x+6*h);p.y=rope(p.x)-HAND;p.vy=p.vx=0;p.on=null;if(p===F)F.tx=F.x,F.ty=F.y}
+  for(const p of solo?[P,F]:[P])if(onRope(p)){p.x=Math.min(R1,p.x+9*h);p.y=rope(p.x)-HAND;p.vy=p.vx=0;p.on=null;if(p===F)F.tx=F.x,F.ty=F.y}
 };
 })();
