@@ -20,7 +20,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`);
 document.body.insertAdjacentHTML('beforeend', `<div id="vc" hidden><button id="vcMic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Talk</span></button><button id="vcMsg"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><span>Message</span></button></div>
 <div id="vcBox" hidden><div id="vcLog" role="log"></div><div class="row" id="vcQuick"><button>Wait!</button><button>Jump now</button><button>Come here</button><button>Nice!</button><button>Jump</button><button>Go left</button><button>Go right</button><button>Follow me</button><button>Help me</button><button>I am ready</button><button>Well done</button><button>Sorry</button></div>
-<div class="row"><input id="vcText" maxlength="120" placeholder="Type a message" aria-label="Message"><button id="vcSend">Send</button></div></div>
+<div class="row"><textarea id="vcText" maxlength="120" placeholder="Type a message" aria-label="Message" rows="1"></textarea><button id="vcSend">Send</button></div></div>
 <div id="vcPop" role="status" hidden></div><audio id="vcAudio" autoplay></audio>`);
 const el = id => document.getElementById(id);
 let sock, pc, mic, making = false, ignore = false, timer, busy = false, queue = Promise.resolve();
@@ -192,7 +192,7 @@ addEventListener('pointerdown', e => { if (!e.target.closest('#vc, #vcBox, #vcPo
 el('vcSend').onclick = () => { say(el('vcText').value); el('vcText').value = ''; };
 el('vcQuick').onclick = e => { if (e.target.tagName === 'BUTTON') { say(e.target.textContent); e.target.blur(); } };
 // keep typing from moving the character
-el('vcText').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') el('vcSend').click(); };
+el('vcText').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); el('vcSend').click(); } };
 el('vcText').onfocus = () => { keys.l = keys.r = 0; };
 // phones type here with the game's own keyboard too
 useKb(el('vcText'), el('vcSend'));
