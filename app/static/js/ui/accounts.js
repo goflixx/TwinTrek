@@ -166,14 +166,7 @@ const clickSound=()=>{grit(.022,.9,'bandpass',3200,1.4);grit(.035,.5,'lowpass',9
 addEventListener('click',e=>{const b=e.target.closest?.('button,[role=button]');
   if(!b||b.classList.contains('pad')||S.sound===false||!ac)return;
   if(ac.state==='running')clickSound();else ac.resume().then(clickSound).catch(()=>{})},true);
-$('ctext').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();$('ctext').blur()}};
-// Aa: switch between capital and small letters; only the Send button sends
-let caps=false;
-$('caps').onpointerdown=e=>e.preventDefault(); // keeps the phone keyboard open
-$('caps').onclick=()=>{const t=$('ctext');caps=!caps;$('caps').setAttribute('aria-pressed',caps);
-  t.autocapitalize=caps?'characters':'none';t.value=caps?t.value.toUpperCase():t.value.toLowerCase()};
-$('ctext').oninput=e=>{const t=e.target,a=t.selectionStart,b=t.selectionEnd;if(caps&&!e.isComposing){t.value=t.value.toUpperCase();t.setSelectionRange(a,b)}};
-$('ctext').addEventListener('compositionend',e=>$('ctext').oninput(e)); // Android keyboards type in chunks
+$('ctext').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')$('csend').click()};
 setInterval(()=>{if(document.hidden||(playing&&!$('prof').open))return;if($('prof').open&&chat)return;if($('prof').open&&user&&$('prof').classList.contains('msgs'))loadChats().catch(oops);else inbox()},4000);
 const face=()=>{const girl=S.look.g==='girl';$('pface').src=picture(S.look,false,girl);
   for(const b of $('pg').children)b.setAttribute('aria-pressed',(b.dataset.g==='girl')===girl)};
