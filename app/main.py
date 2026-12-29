@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from .routes import accounts, adventure
+from .routes import accounts, adventure, moderation
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -21,6 +21,7 @@ TEMPLATES_DIR = APP_DIR / "templates"
 app = FastAPI()
 app.include_router(accounts.router)
 app.include_router(adventure.router)
+app.include_router(moderation.router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # changes only when the game's files change
