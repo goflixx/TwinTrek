@@ -288,7 +288,7 @@ let vents=[],lava=null,fxLava=()=>{},beam=null,pits=[];
 const flat=(a,b)=>({a,b,top:0,t:'g'}),END=276;
 L.p.splice(0,L.p.length,...L.p.filter(q=>q.a<112).map(q=>Object.assign(q,{b:Math.min(q.b,112)})),flat(112,A),...span,flat(Z,END),
   ...L.p.filter(q=>q.b>END).map(q=>Object.assign(q,{a:Math.max(q.a,END)})));
-L.checks=L.checks.filter(c=>c.x<112).concat([RUN,START,173,186.5,204.7,222].map(x=>({x,y:0})));
+L.checks=L.checks.filter(c=>c.x<112).slice(0,1).concat([RUN,START,204.7].map(x=>({x,y:0})));
 const FIRST=L.checks.findIndex(c=>c.x===START);
 // the run: the temple wakes up. Spikes, flame jets, a swinging log, falling rocks
 const trap=(t,x,o)=>Object.assign({t,x,y:0},o);
@@ -490,7 +490,7 @@ function ladder(h){const l=new THREE.Group(),m=new THREE.MeshPhongMaterial({colo
 function props(){item=new THREE.Group();item.position.set(SPOT,0,-.85);
   for(let i=0;i<4;i++){const f=ladder(1.1);f.rotation.z=Math.PI/2;f.position.set(.55,.12+i*.11,(i%2)*.06);f.scale.x=.55;item.add(f)}
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,8,32,5.2),new THREE.MeshBasicMaterial({color:'#ffd45a'}));ring.position.set(0,1.3,.12);item.add(ring);world.add(item);
-  lean=ladder(TOP+.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.77,0,.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.09);lean.visible=false;world.add(lean)}
+  lean=ladder(TOP+1.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.77,0,.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.09);lean.visible=false;world.add(lean)}
 const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
 const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
 // only the player who picked something up sees it in the bag
@@ -647,7 +647,7 @@ window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root
 (()=>{
 const WX=251,TOP=4.6,BX=WX+10,SEA=.35,GO=28,IX=BX+GO+6,mine=()=>level===3,FREE=6.5,GATE=IX+20,GY=.9;
 const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
-let tm=0,tf=0,goal=0,sent=0,snowOn=0,eye=null,at=null,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
+let tm=0,tf=0,goal=0,sent=0,snowOn=0,eye=null,at=null,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,fly2=0,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
 const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
 function add(geo,c,x,y,z,p=g){const m=new THREE.Mesh(geo,typeof c==='string'?M(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
 const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Y=(a,b,h,n=8)=>new THREE.CylinderGeometry(a,b,h,n),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
@@ -674,7 +674,7 @@ function flag(x,y,z){add(Y(.45,.6,.3,12),'#7d8794',x,y+.1,z);add(new THREE.Spher
   const map=new THREE.CanvasTexture(c);map.anisotropy=4;add(new THREE.PlaneGeometry(2.7,1.5,36,14),new THREE.MeshPhongMaterial({map,side:THREE.DoubleSide,shininess:30,emissive:'#2a0508'}),x+1.42,y+3.8,z).name='flag'}
 function make(){
   scene.traverse(o=>{if(o.material&&!o.material.isShaderMaterial&&!kids.some(k=>k.getObjectById(o.id)))[].concat(o.material).forEach(m=>m.clippingPlanes=[cut])});
-  g=new THREE.Group();world.add(g);fly=off=v=land=0;done=false;
+  g=new THREE.Group();world.add(g);fly=fly2=off=v=land=0;done=false;
   water=add(new THREE.PlaneGeometry(140,90,110,70),new THREE.ShaderMaterial({uniforms:{t:{value:0},bx:{value:BX},sp:{value:0}},
     vertexShader:`uniform float t;varying vec3 w,n;
       void main(){vec4 p=modelMatrix*vec4(position,1.);float y=0.,dx=0.,dz=0.;
@@ -745,28 +745,28 @@ function make(){
   mate=chute.clone();mate.visible=false;world.add(mate)}
 function say(text){if(said===text)return;said=text;box2?.remove();box2=document.createElement('div');box2.textContent=text;
   box2.style.cssText='position:fixed;top:17%;left:0;right:0;z-index:99;text-align:center;pointer-events:none;font:800 clamp(18px,4vw,30px) system-ui;color:#fff;text-shadow:0 2px 10px #000';document.body.append(box2);const d=box2;setTimeout(()=>d.remove(),3500)}
-const oldAct=act;act=function(){if(mine()&&fly===1&&!land){hand=1;return}oldAct()};
-const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t!=='row'||m.level!==level)return;
+const oldAct=act;act=function(){if(mine()&&fly===1&&(!land||Math.abs(P.x-GATE)<1.5)){hand=1;return}oldAct()};
+const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t!=='row'||m.level!==level)return;if(m.end){if(!me&&!done&&Math.abs(P.x-GATE)<1.5&&Math.abs(F.x-GATE)<1.5){done=true;playing=false;finish(level+1)}return}
   if(m.p){tf=performance.now()/1000;stroke[1]=1}else goal=m.off})};
 const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(!mine())return;make();
   // nothing of the old ground lies under the sea; the snow land gets its own floor
   plats=plats.filter(q=>q.a<WX).map(q=>q.b>WX+3?Object.assign(q,{b:WX+3}):q);
   for(const[a,b,top]of[[WX+3,IX-3,SEA+.5],[IX-3,IX+24,GY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()})};   // boat floor, then snow
-const oldRestart=restart;restart=function(a){fly=off=v=land=tm=tf=goal=snowOn=hand=0;eye=null;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
+const oldRestart=restart;restart=function(a){fly=fly2=off=v=land=tm=tf=goal=snowOn=hand=0;eye=null;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
 const seat=i=>BX+(solo?(i?-1.3:.3):(i===me?me:1-me)?-1.3:.3);
 // snow starts as the boat nears the snow land and never stops
 function snowfall(dt,t){const m=BX+off+2;if(m>WX+14)snowOn=1;snow.visible=!!snowOn;if(!snowOn)return;snow.position.x=m;const s=snow.geometry.attributes.position;
   for(let i=0;i<s.count;i++){let y=s.getY(i)-dt*(.55+i%7*.13);if(y<0)y+=11;let x=s.getX(i)+dt*(.25+Math.sin(t*1.3+i)*.45);if(x>18)x-=36;s.setXY(i,x,y)}s.needsUpdate=true}
 const oldStep=step;step=function(dt,t){
-  const rowing=mine()&&fly===1&&!land&&(solo||F.x>WX+5&&F.y<2),now=performance.now()/1000;if(rowing||land&&land<FREE)P.buf=0;
+  const rowing=mine()&&fly===1&&!land&&(solo||F.x>WX+5&&F.y<2),now=performance.now()/1000,jumped=P.buf>0;if(rowing)P.buf=0;
   oldStep(dt,t);if(!mine()||!g)return;
   const U=water.material.uniforms;U.t.value=t;U.bx.value=BX+off;U.sp.value=Math.min(1,v);
   const fg=g.getObjectByName('flag').geometry,fl=fg.attributes.position,u=fg.attributes.uv;for(let i=0;i<fl.count;i++){const x=u.getX(i)*2.7,y=(u.getY(i)-.5)*1.5;fl.setXYZ(i,x-1.35-x*x*.012,y-x*x*.02+Math.sin(x*3.4-t*6)*.025*x,(Math.sin(x*3.1-t*5+y)*.11+Math.sin(x*6-t*8-y*2)*.035)*x)}fl.needsUpdate=true;fg.computeVertexNormals();
   snowfall(dt,t);
   boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
   // the friend's parachute shows only during the jump from the wall, never in the boat or on the snow
-  if(!solo&&!land&&F.x>WX&&F.x<BX-2.5&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
-  const deck=SEA+.5,mine2=solo?0:me,fx=seat(1-mine2),aboard=solo||F.x>WX+5&&F.y<2;
+  if(!land&&F.x>WX&&F.x<BX-2.5&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
+  const deck=SEA+.5,mine2=solo?0:me,fx=seat(1-mine2),aboard=solo?fly2>=1:F.x>WX+5&&F.y<deck+.2;
   const up2=F.y>TOP-.35&&Math.abs(F.x-WX)<2,flying=F.x>WX-.6&&F.y>1.3,gone=F.x>WX+5&&F.y<2;
   if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5){if(!solo&&!up2&&!gone&&!flying)say('Wait on the wall for your friend');else if(!flying)say('Press jump: one by one to the boat');
     if(P.buf>0){P.buf=0;if(solo||(up2||gone)&&!flying){fly=.001;sfx('box')}}}
@@ -780,16 +780,14 @@ const oldStep=step;step=function(dt,t){
   else{const was=off;off+=(goal-off)*Math.min(1,dt*8);if(goal>=GO&&GO-off<.1)off=GO;v=(off-was)/Math.max(dt,.001)}
   if(rowing&&off<GO)say(!aboard?'Wait for your friend in the boat':now-tm>1.2?'Tap ✋ again and again to row':!solo&&now-tf>1.2?'Your friend must tap ✋ too':'Rowing together!');
   boat.position.x=BX+off;
-  if(off>=GO&&aboard)land+=dt;
-  if(!land){Object.assign(P,{x:seat(mine2)+off,y:deck,vx:0,vy:0,on:null,coy:0,face:1})}
-  else if(land<FREE){const u=Math.min(1,land/4.5),k=u*u*(3-2*u),to=IX+(mine2?-1.75:-1.15);Object.assign(P,{x:seat(mine2)+off+(to-seat(mine2)-off)*k,y:deck+(GY-deck)*k+Math.sin(k*Math.PI)*.7,vx:0,vy:0,on:null,coy:0,face:mine2?1:-1});
-    if(solo){F.x=F.tx=IX-1.75;F.y=P.y;F.face=1}}
+  if(!land){Object.assign(P,{x:seat(mine2)+off,y:deck,vx:0,vy:0,on:null,coy:0,face:1});
+    if(off>=GO&&aboard){say('Press jump to get off the boat');if(jumped){land=FREE;Object.assign(P,{x:IX+(mine2?-1.75:-1.15),y:GY+.4});if(solo){F.x=F.tx=IX-2.4;F.y=GY+.4}sfx('box')}}}
   else{   // on the snow: both walk and jump freely
     P.x=Math.max(IX-2.8,Math.min(IX+23.5,P.x));
     const here=p=>Math.abs(p.x-GATE)<1.5&&p.y<GY+.3;
-    say(here(P)||here(F)?'Both of you stand under the lantern arch':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
-    if(!done&&(solo||!me)&&here(P)&&here(F)){done=true;playing=false;finish(level+1)}}
-  if(solo&&!land){F.x=F.tx=seat(1)+off;F.y=P.y}
+    say(here(P)&&here(F)?'Tap ✋ to go through the arch':here(P)||here(F)?'Both of you stand under the lantern arch':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
+    if(hand){hand=0;if(here(P)&&here(F)){if(solo||!me){if(!done){done=true;playing=false;finish(level+1)}}else send({t:'row',level,end:1})}}}
+  if(solo&&!land){fly2=Math.min(1,fly2+dt/3);const k=fly2,x0=WX-.75;F.x=F.tx=x0+(seat(1)+off-x0)*k;F.y=TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6;F.face=1}
 };
 window.TwinTrekAshore=()=>fly===1;   // past the wall: the wall no longer holds anyone back
 // one camera for both players: it always holds the two of them, never just one
@@ -830,6 +828,10 @@ function keepOut(p,px){const{S,R}=T();if(!S||!R)return;
   if(p.x>FOOT&&p.x<LEDGE[1]+.3&&p.y<H-.3){
     if(px>=LEDGE[0]&&px<=LEDGE[1])p.y=H;else p.x=px<(LEDGE[0]+LEDGE[1])/2?FOOT:LEDGE[1]+.3}}
 const oldFollow=follow;follow=function(dt){const px=F.x;oldFollow(dt);if(mine())keepOut(F,px)};
+
+const stoneStep=step;step=function(dt,t){stoneStep(dt,t);if(!mine()||!playing)return;const{S}=T();if(!S||S.done)return;
+  const face=S.bx-1.6,back=p=>{if(p.y<2.2&&p.x>face+.1&&p.x<LEDGE[0]-.55)p.x=face-.05};
+  back(P);if(solo){back(F);if(keys.r&&P.y<.2&&P.x>face-.6&&F.x<face-.35&&F.x>face-6){F.x=F.tx=face-.2;F.y=0}}};
 
 // ---------- 3. roof hatch and lowering ladder ----------
 function make(){const g=new THREE.Group();world.add(g);
