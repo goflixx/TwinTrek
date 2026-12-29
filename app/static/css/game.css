@@ -117,7 +117,7 @@ html{background:#12372a}
 html #kb button{flex:1;min-width:0;height:min(30px,7dvh);margin:0;padding:0;border-radius:8px;border:1px solid #ffffff2a;background:#1b313e;color:#fff;box-shadow:none;text-shadow:none;font:600 14px Outfit,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 html #kb button[data-k=Space]{flex:3}
 html #kb button[data-k="✕"]{background:#8f2d35}
-html #kb button[data-k=Send]{background:#f2a93b;color:#241602}
+html #kb button[data-k=Aa]{flex:1.6}html #kb button[aria-pressed=true]{background:#f2a93b;color:#241602}
 html #kb button:active{background:#f2a93b;color:#241602}
 #update{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:30;display:flex;gap:10px;align-items:center;white-space:nowrap;padding:8px 8px 8px 16px;border-radius:10px;background:#1c1f24;color:#f2f2f2;border:1px solid #ffffff1f;box-shadow:0 6px 20px #0006;font:500 14px Outfit,sans-serif}
 #update[hidden]{display:none!important}
