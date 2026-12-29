@@ -142,6 +142,18 @@ def profile(body: dict, request: Request):
     return {}
 
 
+@router.post("/daily")
+def daily(request: Request):
+    name = user_name(request.cookies.get("sid"))
+    if not name:
+        raise HTTPException(401, "Sign in first.")
+    today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date().isoformat()   # India time
+    # one atomic update, so tapping twice or using two devices can't claim twice
+    r = db().users.update_one({"name": name, "progress.daily": {"$ne": today}},
+                              {"$set": {"progress.daily": today}, "$inc": {"progress.coins": 50}})
+    return {"ok": r.modified_count == 1}
+
+
 @router.post("/sync")
 def sync(body: dict, request: Request):
     name = user_name(request.cookies.get("sid"))
