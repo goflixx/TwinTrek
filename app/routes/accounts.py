@@ -28,6 +28,7 @@ def db():
         d.sessions.create_index("expires", expireAfterSeconds=0)
         d.messages.create_index([("to", 1), ("read", 1)])
         d.messages.create_index("at", expireAfterSeconds=30 * 86400)   # kept for 30 days
+        d.reports.create_index("at", expireAfterSeconds=180 * 86400)
         _db = d
     return _db
 
@@ -88,6 +89,8 @@ def signup(body: dict, request: Request, response: Response):
     name, email = name.strip(), email.strip().lower()
     if not re.fullmatch(r"[\w ]{3,12}", name):
         raise HTTPException(400, "Player name: 3 to 12 letters or numbers.")
+    if clean(name) != name:
+        raise HTTPException(400, "Choose a different player name.")
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(400, "Enter a valid email.")
     if not 8 <= len(pw) <= 128:
@@ -179,7 +182,7 @@ def delete_account(body: dict, request: Request, response: Response):
     if not u or not hmac.compare_digest(digest(str(body.get("password") or "")[:128], u["salt"]), u["hash"]):
         raise HTTPException(403, "Wrong password.")
     db().sessions.delete_many({"name": name})
-    db().users.update_many({}, {"$pull": {"friends": u["_id"], "recent": {"id": u["_id"]}}})
+    db().users.update_many({}, {"$pull": {"friends": u["_id"], "blocked": u["_id"], "recent": {"id": u["_id"]}}})
     db().messages.delete_many({"$or": [{"from": u["_id"]}, {"to": u["_id"]}]})
     db().users.delete_one({"_id": u["_id"]})   # email, password, progress and outfits
     for key in (name.lower(), u["email"], "delete:" + name, "forgot:" + u["email"], "reset:" + u["email"]):
@@ -233,8 +236,14 @@ def friend_of(u, other_id):
     return f
 
 
+def barred(a, b):
+    """True when either player blocked the other."""
+    return b["_id"] in a.get("blocked", []) or a["_id"] in b.get("blocked", [])
+
+
 def requests_for(u):   # players who added me, whom I have not added
-    return list(db().users.find({"friends": u["_id"], "_id": {"$nin": u.get("friends", [])}}))
+    skip = u.get("friends", []) + u.get("blocked", [])
+    return list(db().users.find({"friends": u["_id"], "_id": {"$nin": skip}}))
 
 
 @router.get("/card")
@@ -282,7 +291,9 @@ def social(request: Request):
             "sent": [person(f) for f in db().users.find({"_id": {"$in": u.get("friends", [])}})
                      if link(u, f) == "sent"],
             "recent": [{**person(found[r["id"]]), "state": link(u, found[r["id"]]), "at": utc(r["at"]).isoformat()}
-                       for r in recent if r["id"] in found]}
+                       for r in recent if r["id"] in found and not barred(u, found[r["id"]])],
+            "blocked": [{"id": str(f["_id"]), "name": f["name"]}
+                        for f in db().users.find({"_id": {"$in": u.get("blocked", [])}})]}
 
 
 @router.get("/messages")
@@ -331,6 +342,8 @@ def edit_card(body: dict, request: Request):
     name, age = str(body.get("name") or "").strip(), str(body.get("age") or "")
     if not re.fullmatch(r"[\w ]{3,12}", name):
         raise HTTPException(400, "Player name: 3 to 12 letters or numbers.")
+    if name != u["name"] and clean(name) != name:
+        raise HTTPException(400, "Choose a different player name.")
     if age and not (re.fullmatch(r"\d{1,3}", age) and 5 <= int(age) <= 120):
         raise HTTPException(400, "Age must be from 5 to 120.")
     try:
@@ -348,18 +361,64 @@ def search(request: Request, q: str = ""):
     if len(q) < 3:
         raise HTTPException(400, "Type at least 3 characters.")
     match = {"$or": [{"tag": q.upper()}, {"name_key": {"$regex": "^" + re.escape(q.lower())}}]}
-    return [{**person(f), "state": link(u, f)} for f in db().users.find(match).limit(6) if f["_id"] != u["_id"]]
+    return [{**person(f), "state": link(u, f)} for f in db().users.find(match).limit(6) if f["_id"] != u["_id"] and not barred(u, f)]
 
 
 @router.post("/friend")
 def add_friend(body: dict, request: Request):
     u, other = current(request), str(body.get("id") or "")
     f = ObjectId.is_valid(other) and other != str(u["_id"]) and db().users.find_one({"_id": ObjectId(other)})
-    if not f:
+    if not f or barred(u, f):
         raise HTTPException(404, "Player not found.")
     # $addToSet: asking twice never makes a second request. Asking someone who asked you accepts it
     db().users.update_one({"_id": u["_id"]}, {"$addToSet": {"friends": f["_id"]}})
     return {"state": "friends" if u["_id"] in f.get("friends", []) else "sent"}
+
+
+REASONS = ("Bad words", "Bullying", "Cheating", "Bad name", "Something else")
+
+
+def other_player(u, body):
+    other = str(body.get("id") or "")
+    f = ObjectId.is_valid(other) and other != str(u["_id"]) and db().users.find_one({"_id": ObjectId(other)})
+    if not f:
+        raise HTTPException(404, "Player not found.")
+    return f
+
+
+@router.post("/block")
+def block(body: dict, request: Request):
+    u = current(request)
+    f = other_player(u, body)
+    db().users.update_one({"_id": u["_id"]}, {"$addToSet": {"blocked": f["_id"]},
+                                              "$pull": {"friends": f["_id"], "recent": {"id": f["_id"]}}})
+    db().users.update_one({"_id": f["_id"]}, {"$pull": {"friends": u["_id"], "recent": {"id": u["_id"]}}})
+    return {}
+
+
+@router.post("/unblock")
+def unblock(body: dict, request: Request):
+    u = current(request)
+    f = other_player(u, body)
+    db().users.update_one({"_id": u["_id"]}, {"$pull": {"blocked": f["_id"]}})
+    return {}
+
+
+@router.post("/flag")
+def flag(body: dict, request: Request):
+    """A player reports another one. Saved in the "reports" collection and printed in the server log."""
+    u = current(request)
+    f = other_player(u, body)
+    reason = body.get("reason")
+    if reason not in REASONS:
+        raise HTTPException(400, "Choose a reason.")
+    limit("flag:" + str(u["_id"]))
+    # what they wrote to the reporter, so it can be checked even after blocking
+    said = [m["text"] for m in db().messages.find({"from": f["_id"], "to": u["_id"]}).sort("at", -1).limit(10)]
+    db().reports.insert_one({"by": u["_id"], "by_name": u["name"], "about": f["_id"], "about_name": f["name"],
+                             "reason": reason, "messages": said, "at": datetime.now(timezone.utc)})
+    print(f"PLAYER REPORT: {f['name']!r} ({f['_id']}) reported by {u['name']!r}: {reason}", flush=True)
+    return {}
 
 
 @router.post("/logout")
