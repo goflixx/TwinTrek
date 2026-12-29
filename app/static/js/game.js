@@ -4,26 +4,26 @@ document.addEventListener('visibilitychange',refit);addEventListener('focus',ref
 let useKb=()=>{};
 if(matchMedia('(pointer:coarse)').matches){
   const kb=el('div');kb.id='kb';kb.hidden=true;document.body.append(kb);
-  let t=null,send=null;
+  let t=null,caps=false;
   const fit=()=>{if(!kb.hidden)document.documentElement.style.setProperty('--kb',kb.offsetHeight+'px')};
   const toLast=()=>{if(t){t.scrollLeft=t.scrollWidth;$('clog').scrollTop=$('clog').scrollHeight;$('vcLog')&&($('vcLog').scrollTop=1e6)}};
-  const open=(box,button)=>{t=box;send=button;
+  const open=box=>{t=box;
     (box.closest('dialog')||($('prof').open?$('prof'):document.body)).append(kb);   // an open dialog only lets its own contents be tapped
     kb.hidden=false;$('prof').classList.add('kb');document.body.classList.add('typing');fit();setTimeout(toLast,60)};
   const shut=()=>{kb.hidden=true;t=null;$('prof').classList.remove('kb');document.body.classList.remove('typing')};
   const press=k=>{if(!t)return;
     if(k==='⌫')t.value=Array.from(t.value).slice(0,-1).join('');
-    else if(k==='Send')return send.click();
+    else if(k==='Aa'){caps=!caps;kb.querySelectorAll('button').forEach(b=>{if(/^[a-z]$/.test(b.dataset.k))b.textContent=caps?b.dataset.k.toUpperCase():b.dataset.k;if(b.dataset.k==='Aa')b.setAttribute('aria-pressed',caps)});return}
     else if(k==='✕')return t.blur();
-    else if(t.value.length<t.maxLength)t.value+=k==='Space'?' ':k;
+    else if(t.value.length<t.maxLength)t.value+=k==='Space'?' ':caps?k.toUpperCase():k;
     t.scrollLeft=t.scrollWidth};
-  for(const keys of[[...'1234567890','✕'],...'qwertyuiop asdfghjkl zxcvbnm,.?-'.split(' ').map(s=>[...s]),['⌫','Space','Send']]){
+  for(const keys of[[...'1234567890'],[...'qwertyuiop'],[...'asdfghjkl'],['Aa',...'zxcvbnm,.?-'],['⌫','Space','✕']]){
     const row=el('div');
     for(const k of keys){const b=el('button',k);b.type='button';b.dataset.k=k;b.onpointerdown=e=>{e.preventDefault();press(k)};row.append(b)}
     kb.append(row)}
-  useKb=(box,button)=>{box.inputMode='none';
-    box.addEventListener('focus',()=>open(box,button));box.addEventListener('blur',shut);
-    box.addEventListener('click',()=>{if(!t)open(box,button)})};
+  useKb=box=>{box.inputMode='none';
+    box.addEventListener('focus',()=>open(box));box.addEventListener('blur',shut);
+    box.addEventListener('click',()=>{if(!t)open(box)})};
   useKb($('ctext'),$('csend'));
   // tapping these must not close the keyboard
   for(const e of[$('csend'),$('emob'),$('emo')])e.addEventListener('pointerdown',v=>v.preventDefault());
