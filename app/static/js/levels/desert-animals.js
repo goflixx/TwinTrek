@@ -146,32 +146,53 @@ const make={
       const dv=a.dive||0,puff=Math.max(Math.sin(dv*3.1416),Math.max(0,hit)*.8);sand.visible=puff>.05||dv>.5;sand.position.set(dv>.01?-.2:.6,0,0);sand.scale.set(.6+puff*.9,.35+puff*2.2,.6+puff*.9);sand.rotation.y=t*(puff>.05?5:.4);
       tongue.visible=(a.dive||0)<.2&&hit<.2&&Math.sin(t*7+a.phase)>-.2;tongue.rotation.z=Math.sin(t*23)*.25;
       return m}},
-  eagle(g){const dark='#4a2e1c',mid='#6b4528';
-    blob(dark,g,0,0,0,.36,.14,.14);blob('#f1e9d8',g,.37,.07,0,.12,.1,.1);cone('#f2b52a',g,.045,.16,.52,.045,0,-1.9);eyes(g,.43,.1,.08,.02);
-    const tail=part(new THREE.ConeGeometry(.17,.34,4),'#f1e9d8',g,-.45,0,0);tail.rotation.z=-1.57;tail.scale.z=1.6;tail.scale.x=.25;
-    const shape=pts=>{const s=new THREE.Shape();s.moveTo(pts[0][0],pts[0][1]);pts.slice(1).forEach(p=>s.lineTo(p[0],p[1]));return new THREE.ShapeGeometry(s).rotateX(Math.PI/2)};
-    const inner=shape([[.18,0],[.14,.6],[-.24,.6],[-.2,0]]),outer=shape([[.14,0],[.02,.62],[-.06,.5],[-.12,.66],[-.16,.46],[-.25,.56],[-.24,0]]);
-    const wings=[-1,1].map(d=>{const sh=joint(g,0,.04,d*.08),half=(geo,c,p)=>{const m=part(geo,c,p);m.material.side=THREE.DoubleSide;m.scale.z=d;return m};
-      half(inner,mid,sh);const el=joint(sh,0,0,d*.6);half(outer,dark,el);return{sh,el,d}});
-    blob(mid,g,.12,-.04,0,.24,.13,.13);blob('#f1e9d8',g,.27,.04,0,.14,.12,.11);
-    cone('#c98a12',g,.022,.07,.57,.005,0,3.1416);
-    for(const d of[-1,1])blob(dark,g,.42,.135,d*.075,.06,.014,.02);
-    const feather=(p,c,x,y,z,len,w,ry)=>{const m=blob(c,p,x,y,z,len,.008,w);m.rotation.y=ry};
-    for(const{sh,el,d}of wings){for(let i=0;i<5;i++){feather(sh,'#8a6038',-.14,.012,d*(.08+i*.115),.13,.05,d*.12);feather(sh,'#a57a48',-.02,.022,d*(.08+i*.115),.09,.05,d*.1)}
-      for(let i=0;i<5;i++)feather(el,i%2?'#2e1a0e':dark,.07-i*.075,.006,d*(.64-i*.012),.035,.17,d*(.15-i*.17))}
-    for(let i=-3;i<=3;i++)feather(g,i%2?'#f1e9d8':'#d8cdb6',-.55+Math.abs(i)*.012,0,i*.04,.16,.032,i*.15);
-    const feet=joint(g,0,-.1,0);for(const d of[-.07,.07])for(const k of[-1,0,1])cone('#2a1a0c',feet,.009,.06,.11,-.19,d+k*.028,-1.9);for(const d of[-.07,.07]){bar('#f2b52a',feet,.02,.02,.17,0,0,d);blob('#f2b52a',feet,.05,-.17,d,.08,.02,.04)}
+  eagle(g){const dark='#3b2416',mid='#5e3d24',tan='#8a6238',gold='#b98a4a',white='#f4efe2',yellow='#f2b52a';
+    // one real-shaped feather lying flat, pointing backwards (-x)
+    const quill=new THREE.Shape();quill.moveTo(0,.5);quill.quadraticCurveTo(-.65,.62,-1,0);quill.quadraticCurveTo(-.65,-.42,0,-.5);
+    const flat=new THREE.ShapeGeometry(quill,6).rotateX(Math.PI/2);
+    const feather=(p,c,x,y,z,len,w,ry=0)=>{const m=part(flat.clone(),c,p,x,y,z);m.material.side=THREE.DoubleSide;m.scale.set(len,1,w);m.rotation.y=ry;return m};
+    // body, breast and white head with brow, golden eye and hooked beak
+    blob(dark,g,0,0,0,.34,.15,.15);blob(mid,g,.14,-.035,0,.21,.135,.14);
+    for(let r=0;r<3;r++)for(let i=-2;i<=2;i++)feather(g,r%2?tan:mid,.2-r*.13,.13-Math.abs(i)*.025,i*.045,.15,.06,i*.06);
+    const head=joint(g,.3,.07,0);blob(white,head,.06,.015,0,.12,.1,.095);blob(white,head,0,-.02,0,.13,.11,.11);
+    for(let i=0;i<9;i++)feather(head,white,-.01,-.05+Math.cos(i*.7)*.09,Math.sin(i*.7)*.09,.13,.045,Math.sin(i*.7)*.25);
+    for(const d of[-1,1]){blob('#f6c21c',head,.11,.04,d*.082,.022,.022,.012);blob('#140c06',head,.118,.04,d*.092,.011,.011,.007);blob(white,head,.105,.068,d*.08,.05,.015,.022)}
+    blob(yellow,head,.19,.01,0,.065,.042,.04);cone('#d99314',head,.03,.085,.245,-.022,0,3.3);blob(yellow,head,.17,-.038,0,.055,.014,.026);
+    // fan of tail feathers
+    const tail=joint(g,-.27,0,0);for(let i=-3;i<=3;i++)feather(tail,white,0,-Math.abs(i)*.004,i*.028,.36-Math.abs(i)*.018,.085,i*.13);
+    // spread wings: arm, three rows of feathers, and separate fingered primaries at the tip
+    const wings=[-1,1].map(d=>{const sh=joint(g,.04,.06,d*.1),el=joint(sh,0,0,d*.52);
+      bar(mid,sh,.055,.038,.52,.1,0,0).rotation.x=-d*1.5708;bar(mid,el,.038,.018,.36,.1,0,0).rotation.x=-d*1.5708;
+      for(let i=0;i<8;i++){const z=d*(.03+i*.067);feather(sh,i%2?dark:'#33200f',.04,-.008,z,.36,.1,d*i*.012);feather(sh,mid,.09,.008,z,.23,.09);feather(sh,gold,.13,.022,z,.12,.085)}
+      for(let i=0;i<5;i++){const z=d*(.02+i*.065);feather(el,dark,.04,-.008,z,.36,.095,d*(.1+i*.05));feather(el,tan,.1,.01,z,.18,.085,d*.08)}
+      for(let i=0;i<6;i++)feather(el,i%2?'#20130a':'#2c1a0d',.11-i*.045,.002*i,d*(.34+i*.006),.46-Math.abs(i-2)*.035,.065,d*(1.75-i*.21));
+      return{sh,el,d}});
+    // folded wings, shown only when perched: layered along the flanks, tips crossing over the tail
+    const rest=joint(g,0,0,0);
+    for(const d of[-1,1]){blob(mid,rest,.04,.035,d*.135,.23,.11,.045);
+      for(let r=0;r<4;r++)for(let i=0;i<4;i++){const m=feather(rest,[gold,tan,mid,dark][r],.2-r*.14-i*.012,.1-i*.05,d*(.185-r*.006-i*.002),.2+r*.045,.06,-d*.06);m.rotation.x=d*1.35}
+      for(let i=0;i<3;i++){const m=feather(rest,'#20130a',-.24,.03-i*.028,d*(.12-i*.03),.44-i*.05,.05,-d*.12);m.rotation.x=d*1.2}}
+    // legs with feathered thighs, toes and curved claws
+    const legs=joint(g,-.02,-.08,0);for(const z of[-.075,.075]){blob(tan,legs,0,0,z,.065,.09,.055);bar(yellow,legs,.022,.019,.13,.01,-.05,z);
+      for(const[a,len]of[[-.5,.1],[0,.11],[.5,.1],[3.14,.07]]){const t=joint(legs,.01,-.175,z);t.rotation.y=a;blob(yellow,t,len/2,0,0,len/2,.016,.016);cone('#1c140c',t,.011,.055,len+.012,-.014,0,-2.3)}}
     return(a,t)=>{const T=34,k=(t+a.phase*T)%T;
       // circle, glide down to the perch, sit, take off again
       const sit=smooth((k-20)/4)*(1-smooth((k-29)/3)),u=t*a.speed+a.phase*6.28;
       const cx=a.x0+Math.cos(u)*a.radius,cy=a.y+Math.sin(u*2.3)*.4,cz=a.z+Math.sin(u)*a.radius*.45;
-      const p=a.perch||[a.x0,a.y,a.z];
-      g.position.set(cx+(p[0]-cx)*sit,cy+(p[1]+.27-cy)*sit,cz+(p[2]-cz)*sit);
+      const p=a.perch||[a.x0,a.y,a.z],perched=sit>.96;
+      g.position.set(cx+(p[0]-cx)*sit,cy+(p[1]+.3-cy)*sit,cz+(p[2]-cz)*sit);
       const heading=Math.atan2(-Math.cos(u)*.45,-Math.sin(u));
-      g.rotation.set(0,sit>.98?-1.1:heading,sit>.02&&sit<.98?.3:0);
-      const flying=sit<.98,flap=flying?(Math.sin(t*.7+a.phase*9)>.1||sit>.05?Math.sin(t*7+a.phase)*.62:.09):0;
-      for(const w of wings){w.sh.rotation.x=-w.d*(flying?flap:-1.3);w.sh.rotation.y=flying?0:w.d*1.15;w.el.rotation.x=-w.d*(flying?flap*.7+Math.sin(t*3+a.phase)*.07+.1:-.2)}
-      feet.visible=sit>.3;return null}}
+      // upright on the rock; banked and level in the air, rearing back just before landing
+      const rear=perched?.8:Math.sin(sit*3.1416)*.5;
+      g.rotation.set(perched?0:(1-sit)*.22,perched?-1.1:heading,rear);
+      head.rotation.set(0,perched?Math.sin(t*.9+a.phase)*.8:0,perched?-.75+Math.sin(t*2.1)*.04:-rear);
+      legs.rotation.z=perched?-rear:-1.25*(1-sit);legs.position.set(perched?-.06:-.02,perched?-.1:-.08,0);
+      tail.rotation.z=perched?-.15:Math.sin(t*1.4+a.phase)*.07;
+      rest.visible=perched;
+      const beat=sit>.3||Math.sin(t*.7+a.phase*9)>.25,w=t*(sit>.3?10:6)+a.phase;
+      for(const{sh,el,d}of wings){sh.visible=!perched;
+        sh.rotation.x=-d*(beat?Math.sin(w)*.6+.06:.17+Math.sin(t*2+a.phase)*.03);el.rotation.x=-d*(beat?Math.sin(w-.9)*.45:.07)}
+      return null}}
 };
 
 // add(type, world, options): x0..x1 is the stretch it patrols, y its ground height, z its depth
@@ -179,7 +200,7 @@ function add(type,world,o){const root=new THREE.Group();root.userData.color=o.co
   const a=Object.assign({id:type+':'+list.length,type,root,held:false,x0:0,x1:0,y:0,z:-3,speed:.6,rest:5,phase:list.length*1.73%1*11,scale:1},o);
   a.pose=make[type](root);TwinTrekCharacter.weld(root);root.scale.setScalar(a.scale);list.push(a);return a}
 function update(t,camX){for(const a of list){
-  const near=Math.abs((a.x0+a.x1)/2-camX)<Math.abs(a.x1-a.x0)/2+(a.type==='eagle'?55:36);a.root.visible=near;
+  const near=Math.abs((a.x0+a.x1)/2-camX)<Math.abs(a.x1-a.x0)/2+(a.type==='eagle'?55:36);a.root.visible=near||!!a.called;
   if(!near||a.held)continue;const s=a.pose(a,t);
   if(s){const y=a.heightAt?a.heightAt(s.x,s.z):a.y;a.root.position.set(s.x,y,s.z??a.z);a.root.rotation.y=s.ry}}}
 return{list,add,update,clear(){list.length=0}};
