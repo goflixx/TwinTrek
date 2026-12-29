@@ -130,8 +130,3 @@ html body:not(.playing):has(#playScr:not([hidden])) #snd{width:44px;height:44px;
 #regionDlg button{font:600 14px Outfit,sans-serif;min-height:44px;color:#f4f7f5;background:#132a36;border:1px solid #ffffff30;border-radius:10px;box-shadow:none;padding:8px;cursor:pointer}
 #regionDlg button[aria-pressed=true]{background:#f2a93b;border-color:#f2a93b;color:#241602;font-weight:800}
 #regionClose{display:block;width:100%;margin-top:14px}
-/* chat bar: Aa on the left, emoji next to Send */
-#prof #caps,#prof #emob{flex:none;width:44px;height:44px;margin:0;padding:0;display:grid;place-items:center;border:1px solid #ffffff26;border-radius:50%;background:#21384a;color:#fff;font:700 16px 'Baloo 2',sans-serif}
-#prof #emob{font-size:22px}
-#prof #caps[aria-pressed=true]{background:#f2a93b;color:#241602}
-#prof #ctext{flex:1;min-width:0}
