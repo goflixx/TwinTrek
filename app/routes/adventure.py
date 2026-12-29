@@ -1,6 +1,6 @@
 """TwinTrek rooms: two fixed seats that survive dropped connections."""
-import asyncio, os, secrets, time
-from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+import asyncio, hashlib, hmac, os, secrets, time
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from . import accounts as auth
 
 router, rooms = APIRouter(), {}
@@ -15,6 +15,39 @@ ICE = [{"urls": "stun:stun.l.google.com:19302"}]
 if os.getenv("TURN_URL"):
     ICE.append({"urls": os.getenv("TURN_URL").split(","), "username": os.getenv("TURN_USER", ""),
                 "credential": os.getenv("TURN_PASS", "")})
+
+
+# Developer mode: the ID is set in Koyeb as DEV_ID and never sent to phones
+DEV_ID = os.getenv("DEV_ID", "").strip()
+DEV_TOKEN = hmac.new(DEV_ID.encode(), b"twintrek-developer", hashlib.sha256).hexdigest() if DEV_ID else ""
+
+
+def developer(key):
+    return bool(DEV_TOKEN) and hmac.compare_digest(str(key or "").encode(), DEV_TOKEN.encode())
+
+
+@router.get("/api/dev")
+def dev_state(request: Request):
+    return {"ok": developer(request.headers.get("x-dev-key"))}
+
+
+@router.post("/api/dev")
+def dev_unlock(body: dict, request: Request):
+    if not DEV_ID:
+        raise HTTPException(503, "Developer mode is not set up.")
+    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or str(request.client and request.client.host)
+    auth.limit("dev:" + ip)
+    if not hmac.compare_digest(str(body.get("id") or "").strip().encode(), DEV_ID.encode()):
+        raise HTTPException(403, "Wrong developer ID.")
+    return {"key": DEV_TOKEN}   # proof for this phone; changes when DEV_ID changes
+
+
+def barred_pair(sid_a, sid_b):
+    """True when one of these two signed-in players blocked the other."""
+    if not auth.URI:
+        return False
+    a, b = (auth.db().users.find_one({"name": auth.user_name(x)}) for x in (sid_a, sid_b))
+    return bool(a and b and auth.barred(a, b))
 
 
 async def send(ws, m):
@@ -102,6 +135,11 @@ async def adv(ws: WebSocket):
             return await send(ws, {"t": "error", "msg": "This room is closed. You can't join.", "closed": True})
         if me not in (0, 1) or (old and not (back and rooms[code]["who"][me] == sid)):
             return await send(ws, {"t": "error", "msg": "This room is full."})
+        other_sid = rooms[code]["who"][1 - me]
+        if other_sid and await asyncio.to_thread(barred_pair, sid, other_sid):
+            return await send(ws, {"t": "error", "msg": "You can't join this room."})
+        if code not in rooms or (rooms[code]["seats"][me] is not old):   # changed while we looked
+            return await send(ws, {"t": "error", "msg": "Could not join. Try again."})
         room = rooms[code]
         ws.state.link = Link(ws)
         room["seats"][me], room["who"][me] = ws, sid
@@ -132,6 +170,8 @@ async def adv(ws: WebSocket):
                     print(f"slow link: room {code}, player {me + 1}, {m['ms']} ms to server", flush=True)
                 continue
             other = room["seats"][1 - me]
+            if m.get("t") == "dev" and not developer(m.pop("key", None)):
+                continue   # only a phone that entered the developer ID may move both players
             if m.get("t") == "exit":
                 rooms.pop(code, None)
                 post(other, {"t": "left"})
@@ -219,9 +259,13 @@ def pal(mine, theirs):   # the other player, for the friend request
 waiting = {}   # public waiting room: id -> player
 
 
+def barred(a, b):
+    return a.get("uid") in b.get("blocked", ()) or b.get("uid") in a.get("blocked", ())
+
+
 def together(a, b):
     """Same map, and the same match region unless one of them chose Auto."""
-    return a["map"] == b["map"] and (not a["region"] or not b["region"] or a["region"] == b["region"])
+    return not barred(a, b) and a["map"] == b["map"] and (not a["region"] or not b["region"] or a["region"] == b["region"])
 
 
 async def roster():
@@ -231,7 +275,7 @@ async def roster():
                              "list": [{"id": i, "name": q["name"]} for i, q in others if together(p, q)],
                              # waiting players who cannot be paired yet, so the phone can say why
                              "others": [{"name": q["name"], "map": q["map"], "region": q["region"]}
-                                        for i, q in list(waiting.items()) if i != k and not together(p, q)][:4]})
+                                        for i, q in list(waiting.items()) if i != k and not together(p, q) and not barred(p, q)][:4]})
 
 
 @router.websocket("/lobby")
@@ -241,7 +285,8 @@ async def lobby(ws: WebSocket):
     name = await asyncio.to_thread(auth.user_name, sid) if auth.URI else "Player " + key[:4]
     if not name:
         return await send(ws, {"t": "error", "msg": "Sign in to play online."})
-    me = waiting[key] = {"ws": ws, "name": name, "asked": set(), "map": mapno(ws.query_params.get("map")),
+    u = await asyncio.to_thread(lambda: auth.db().users.find_one({"name": name})) if auth.URI else None
+    me = waiting[key] = {"ws": ws, "name": name, "uid": u and u["_id"], "blocked": set((u or {}).get("blocked", ())), "asked": set(), "map": mapno(ws.query_params.get("map")),
                          "region": ws.query_params.get("region", "")[:3]}
     print(f"lobby: joined, map {me['map'] + 1}, region {me['region'] if me['region'].isalpha() else 'auto'}, "
           f"{len(waiting)} waiting", flush=True)
