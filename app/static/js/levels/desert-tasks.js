@@ -5,6 +5,8 @@
 const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
 const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,GAP=1.6,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
+let upKey=0;for(const[ev,v]of[['keydown',1],['keyup',0]])addEventListener(ev,e=>{if(e.key===' '||e.key==='ArrowUp'||e.key==='w')upKey=v});
+window.TwinTrekUp=()=>upKey||$('j').classList.contains('held');
 let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,lad=false,auto=false;
 const FOOT=LEDGE[0]-.55;                      // stand here to climb: close to the ladder, not inside the wall
 
@@ -214,11 +216,11 @@ function solid(px,py,dt){
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
   // pulling yourself up from your friend's shoulders
   if(climb){climb.t+=dt/.8;const k=Math.min(1,climb.t);P.y=climb.y+(H-climb.y)*Math.min(1,k*1.4);P.x=climb.x+(LEDGE[0]+.25-climb.x)*Math.max(0,(k-.55)/.45);P.vx=P.vy=0;if(k===1)climb=null;return}
-  if(!lad&&S.rope&&P.buf>0&&py<.2&&Math.abs(px-FOOT)<.7){lad=true;auto=true;P.buf=0}
+  if(!lad&&S.rope&&P.buf>0&&py<.2&&Math.abs(px-FOOT)<.7){lad=true;auto=false;P.buf=0}
   // the ladder: hold → (or tap the hand) to climb up, ← to climb down
   if(lad&&Math.abs(px-FOOT)>.5)lad=false;
-  if(!lad&&S.rope&&keys.r&&py<.2&&px>FOOT-.3&&px<FOOT+.1){lad=true;auto=false}
-  if(lad){const dir=keys.l?-1:keys.r||auto?1:0;P.x=FOOT;P.y=Math.max(0,py+dir*1.3*dt);P.vx=P.vy=0;P.on=null;P.buf=0;
+  if(!lad&&S.rope&&(keys.r||window.TwinTrekUp())&&py<.2&&px>FOOT-.3&&px<FOOT+.1){lad=true;auto=false}
+  if(lad){const dir=keys.l?-1:keys.r||window.TwinTrekUp()?1:0;P.x=FOOT;P.y=Math.max(0,py+dir*1.3*dt);P.vx=P.vy=0;P.on=null;P.buf=0;
     if(P.y>=H){P.y=H;P.x=LEDGE[0]+.15;lad=false}else if(dir<0&&P.y===0)lad=false;return}
   const inside=P.x>LEDGE[0]-.55&&P.x<LEDGE[1]+.3;
   if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?FOOT:LEDGE[1]+.3;P.vx=0}}
@@ -228,7 +230,7 @@ window.TwinTrekTask1={get S(){return S},get R(){return R}};
 const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;lad=false;fade=1;R=make()};
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
   if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:Math.min(P.x,FOOT+.1),y:P.y};sfx('box');return}   // hands reach the edge
-  if(S.rope&&P.y<H-.3&&Math.abs(P.x-FOOT)<.6){lad=true;auto=true;P.x=FOOT;sfx('box');return}
+  if(S.rope&&P.y<H-.3&&Math.abs(P.x-FOOT)<.6){lad=true;auto=false;P.x=FOOT;sfx('box');return}
   if(host())press[me]=1;else send({t:'dtuse',level})};
 const oldStep=step;step=function(dt,t){if(!mine()||!R)return oldStep(dt,t);
   const n=performance.now();
@@ -548,8 +550,8 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   lamps.forEach((l,i)=>{l.position.set(near[i].position.x,3.3,-3.8);l.intensity=camX>150&&camX<226?1.5+Math.sin(t*13+i*2)*.15:0});
   if(!playing||freeze>0)return;
   const foot=WX-.75;
-  if(up<0&&bag.placed&&P.buf>0&&Math.abs(P.x-foot)<.7){up=P.y;P.buf=0}
-  if(up>=0){up=Math.min(TOP,up+1.9*dt);Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});
+  if(up<0&&bag.placed&&(P.buf>0||keys.r||window.TwinTrekUp())&&P.y<TOP-.3&&Math.abs(P.x-foot)<.7&&!window.TwinTrekAshore?.()){up=P.y;P.buf=0}
+  if(up>=0){const d=keys.l?-1:keys.r||window.TwinTrekUp()?1:0;up=Math.max(0,Math.min(TOP,up+d*1.9*dt));Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});if(up<TOP)P.buf=0;if(d<0&&up===0)up=-1;
     }
   else if(P.x>WX-.7&&!window.TwinTrekAshore?.()){P.x=WX-.7;P.vx=0}
   if(swing){const s=swing,dir=keys.r-keys.l;// press → as it goes forward and ← as it comes back to build the swing
@@ -649,7 +651,7 @@ window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root
 (()=>{
 const WX=251,TOP=4.6,BX=WX+10,SEA=.35,GO=28,IX=BX+GO+6,mine=()=>level===3,FREE=6.5,GATE=IX+20,GY=.9;
 const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
-let tm=0,tf=0,goal=0,sent=0,snowOn=0,eye=null,at=null,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,second=false,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
+let tm=0,tf=0,goal=0,sent=0,snowOn=0,eye=null,at=null,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,boarded=[false,false],off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
 const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
 function add(geo,c,x,y,z,p=g){const m=new THREE.Mesh(geo,typeof c==='string'?M(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
 const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Y=(a,b,h,n=8)=>new THREE.CylinderGeometry(a,b,h,n),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
@@ -676,7 +678,7 @@ function flag(x,y,z){add(Y(.45,.6,.3,12),'#7d8794',x,y+.1,z);add(new THREE.Spher
   const map=new THREE.CanvasTexture(c);map.anisotropy=4;add(new THREE.PlaneGeometry(2.7,1.5,36,14),new THREE.MeshPhongMaterial({map,side:THREE.DoubleSide,shininess:30,emissive:'#2a0508'}),x+1.42,y+3.8,z).name='flag'}
 function make(){
   scene.traverse(o=>{if(o.material&&!o.material.isShaderMaterial&&!kids.some(k=>k.getObjectById(o.id)))[].concat(o.material).forEach(m=>m.clippingPlanes=[cut])});
-  g=new THREE.Group();world.add(g);if(second){second=false;kids.reverse()}fly=off=v=land=0;done=false;
+  g=new THREE.Group();world.add(g);boarded=[false,false];fly=off=v=land=0;done=false;
   water=add(new THREE.PlaneGeometry(140,90,110,70),new THREE.ShaderMaterial({uniforms:{t:{value:0},bx:{value:BX},sp:{value:0}},
     vertexShader:`uniform float t;varying vec3 w,n;
       void main(){vec4 p=modelMatrix*vec4(position,1.);float y=0.,dx=0.,dz=0.;
@@ -753,7 +755,7 @@ const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove()
   // nothing of the old ground lies under the sea; the snow land gets its own floor
   plats=plats.filter(q=>q.a<WX).map(q=>q.b>WX+3?Object.assign(q,{b:WX+3}):q);
   for(const[a,b,top]of[[WX+3,IX-3,SEA+.5],[IX-3,IX+24,GY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()})};   // boat floor, then snow
-const oldRestart=restart;restart=function(a){if(second){second=false;kids.reverse()}fly=off=v=land=tm=tf=goal=snowOn=hand=0;eye=null;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
+const oldRestart=restart;restart=function(a){boarded=[false,false];fly=off=v=land=tm=tf=goal=snowOn=hand=0;eye=null;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
 const seat=i=>BX+(solo?(i?-1.3:.3):(i===me?me:1-me)?-1.3:.3);
 // snow starts as the boat nears the snow land and never stops
 function snowfall(dt,t){const m=BX+off+2;if(m>WX+14)snowOn=1;snow.visible=!!snowOn;if(!snowOn)return;snow.position.x=m;const s=snow.geometry.attributes.position;
@@ -766,16 +768,17 @@ const oldStep=step;step=function(dt,t){
   boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
   // the friend's parachute shows only during the jump from the wall, never in the boat or on the snow
   if(!land&&F.x>WX&&F.x<BX-2.5&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
-  const deck=SEA+.5,mine2=solo?0:me,fx=seat(1-mine2),aboard=solo?second&&fly>=1:F.x>WX+5&&F.y<deck+.2;
+  const deck=SEA+.5,mine2=me,fx=seat(1-mine2),aboard=solo?boarded[0]&&boarded[1]:F.x>WX+5&&F.y<deck+.2;
   const up2=F.y>TOP-.35&&Math.abs(F.x-WX)<2,flying=F.x>WX-.6&&F.y>1.3,gone=F.x>WX+5&&F.y<2;
-  if(solo&&second&&!land){F.x=F.tx=seat(1);F.y=deck;F.face=1;if(!fly&&P.y<.2)say('Second player: climb the ladder and jump')}
+  if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me)+off;F.y=F.ty=deck;F.vy=0;F.face=1}
+  if(solo&&fly)wantSwap=0;
   if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5){if(!solo&&!up2&&!gone&&!flying)say('Wait on the wall for your friend');else if(!flying)say('Press jump: one by one to the boat');
-    if(P.buf>0){P.buf=0;if(solo||(up2||gone)&&!flying){fly=.001;sfx('box')}}}
+    if(P.buf>0){P.buf=0;if(solo||(up2||gone)&&!flying){fly=.001;window.TwinTrekClimbReset();sfx('box')}}}
   if(!fly)return;
     if(fly<1){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
     Object.assign(P,{x:x0+(seat(mine2)+off-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
     if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}
-      else if(solo&&!second){second=true;kids.reverse();window.TwinTrekClimbReset();fly=0;F.x=F.tx=seat(1);F.y=deck;Object.assign(P,{x:WX-1.6,y:0,vx:0,vy:0,buf:0})}
+      else if(solo){boarded[me]=true;if(!boarded[1-me]){const x=P.x,y=P.y;Object.assign(P,{x:F.x,y:F.y,vx:0,vy:0,on:null,buf:0});Object.assign(F,{x,y,tx:x,ty:y,vy:0,face:1});Object.assign(lastF,{x,y});reach.reverse();me=1-me;fly=0}}
       return}
   // the boat moves only while both players keep tapping the hand button
   if(rowing&&hand){hand=0;tm=now;stroke[0]=1;sfx('box');send({t:'row',level,p:1})}
@@ -784,13 +787,13 @@ const oldStep=step;step=function(dt,t){
   if(rowing&&off<GO)say(!aboard?'Wait for your friend in the boat':now-tm>1.2?'Tap ✋ again and again to row':!solo&&now-tf>1.2?'Your friend must tap ✋ too':'Rowing together!');
   boat.position.x=BX+off;
   if(!land){Object.assign(P,{x:seat(mine2)+off,y:deck,vx:0,vy:0,on:null,coy:0,face:1});
-    if(off>=GO&&aboard){say('Press jump to get off the boat');if(jumped){land=FREE;Object.assign(P,{x:IX+(mine2?-1.75:-1.15),y:GY+.4});if(solo){F.x=F.tx=IX-2.4;F.y=GY+.4}sfx('box')}}}
+    if(off>=GO&&aboard){say('Press jump to get off the boat');if(jumped){land=FREE;Object.assign(P,{x:IX+(mine2?-1.75:-1.15),y:GY+.4});if(solo){F.x=F.tx=IX+(mine2?-1.15:-1.75);F.y=F.ty=GY+.4;F.vy=0}sfx('box')}}}
   else{   // on the snow: both walk and jump freely
     P.x=Math.max(IX-2.8,Math.min(IX+23.5,P.x));
     const here=p=>Math.abs(p.x-GATE)<1.5&&p.y<GY+.3;
     say(here(P)&&here(F)?'Tap ✋ to go through the arch':here(P)||here(F)?'Both of you stand under the lantern arch':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
     if(hand){hand=0;if(here(P)&&here(F)){if(solo||!me){if(!done){done=true;playing=false;finish(level+1)}}else send({t:'row',level,end:1})}}}
-  if(solo&&second&&!land){F.x=F.tx=seat(1)+off;F.y=deck;F.face=1}
+  if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me);F.y=F.ty=deck;F.vy=0;if(!fly&&P.x<WX)say('Now your other child: climb the ladder and jump')}
 };
 window.TwinTrekAshore=()=>fly===1;   // past the wall: the wall no longer holds anyone back
 // one camera for both players: it always holds the two of them, never just one
