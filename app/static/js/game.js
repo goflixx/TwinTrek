@@ -15,17 +15,28 @@ if(matchMedia('(pointer:coarse)').matches){
   const repeat=ms=>{hold=setTimeout(()=>{press('⌫');repeat(70)},ms)};
   for(const e of['pointerup','pointercancel','blur'])addEventListener(e,stop);
   const shut=()=>{stop();kb.hidden=true;t=null;$('prof').classList.remove('kb');document.body.classList.remove('typing')};
-  const press=k=>{if(!t)return;
-    if(k==='⌫')t.value=Array.from(t.value).slice(0,-1).join('');
+  // one whole character, so an emoji made of two parts goes in one tap
+  const lastChar=s=>{const all=window.Intl&&Intl.Segmenter?[...new Intl.Segmenter().segment(s)].map(x=>x.segment):Array.from(s);return (all.pop()||'').length};
+  // change the text where the cursor is (or replace what is selected)
+  const put=(text,from,to)=>{t.value=t.value.slice(0,from)+text+t.value.slice(to);t.setSelectionRange(from+text.length,from+text.length)};
+  const press=k=>{if(!t)return;const from=t.selectionStart,to=t.selectionEnd,end=to===t.value.length;
+    if(k==='⌫')put('',from===to?from-lastChar(t.value.slice(0,from)):from,to);
     else if(k==='Aa'){caps=!caps;kb.querySelectorAll('button').forEach(b=>{if(/^[a-z]$/.test(b.dataset.k))b.textContent=caps?b.dataset.k.toUpperCase():b.dataset.k;if(b.dataset.k==='Aa')b.setAttribute('aria-pressed',caps)});return}
     else if(k==='✕')return t.blur();
-    else{const c=k==='↵'?'\n':k==='Space'?' ':caps&&/^[a-z]$/.test(k)?k.toUpperCase():k;if(t.value.length+c.length<=t.maxLength)t.value+=c}
-    t.scrollLeft=t.scrollWidth;t.scrollTop=t.scrollHeight};
+    else{const c=k==='↵'?'\n':k==='Space'?' ':caps&&/^[a-z]$/.test(k)?k.toUpperCase():k;if(t.value.length-(to-from)+c.length<=t.maxLength)put(c,from,to)}
+    if(end){t.scrollLeft=t.scrollWidth;t.scrollTop=t.scrollHeight}};
   for(const keys of[[...'1234567890','✕'],[...'qwertyuiop'],[...'asdfghjkl'],['Aa',...'zxcvbnm,.?-'],['↵','Space','⌫']]){
     const row=el('div');
     for(const k of keys){const b=el('button',k);b.type='button';b.dataset.k=k;b.onpointerdown=e=>{e.preventDefault();stop();press(k);if(k==='⌫')repeat(400)};
       if(k==='⌫')b.onpointerleave=stop;b.oncontextmenu=e=>e.preventDefault();row.append(b)}
     kb.append(row)}
+  // a finger that lands just beside a key (often ⌫, in the corner) must not close the keyboard
+  const EDGE=32;
+  addEventListener('pointerdown',e=>{if(!t||e.target===t||e.target.closest('button,input,textarea,a,label,#kb'))return;
+    const r=kb.getBoundingClientRect();
+    if(e.clientX>r.left-EDGE&&e.clientX<r.right+EDGE&&e.clientY>r.top-EDGE&&e.clientY<r.bottom+EDGE)e.preventDefault()},true);
+  // nor may the gaps between the keys
+  kb.addEventListener('pointerdown',e=>e.preventDefault());
   useKb=box=>{box.inputMode='none';
     box.addEventListener('focus',()=>open(box));box.addEventListener('blur',shut);
     box.addEventListener('click',()=>{if(!t)open(box)})};
