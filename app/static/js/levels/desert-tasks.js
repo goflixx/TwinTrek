@@ -550,7 +550,7 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   if(up<0&&bag.placed&&P.buf>0&&Math.abs(P.x-foot)<.7){up=P.y;P.buf=0}
   if(up>=0){up=Math.min(TOP,up+1.9*dt);Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});
     }
-  else if(P.x>WX-.7){P.x=WX-.7;P.vx=0}
+  else if(P.x>WX-.7&&!window.TwinTrekAshore?.()){P.x=WX-.7;P.vx=0}
   if(swing){const s=swing,dir=keys.r-keys.l;// press → as it goes forward and ← as it comes back to build the swing
     s.w+=(-22/LEN*Math.sin(s.a)+dir*1.15*Math.cos(s.a)-s.w*.22)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
     P.x=ropes[s.i].ax+Math.sin(s.a)*LEN;P.y=AY-Math.cos(s.a)*LEN-HAND;P.vx=P.vy=0;P.on=null;P.coy=0}
@@ -585,7 +585,9 @@ function stall(){const g=new THREE.Group();g.position.set(SHOP,window.TwinTrekDe
   for(let i=0;i<8;i++)box(.3,.08,1.3,i%2?'#f4ead6':'#c8372f',-1.05+i*.3,2.5,-.15);
   for(let i=0;i<14;i++){const a=fruit(.13);a.position.set(-.85+(i%7)*.28+(i>6?.1:0),1.1+(i>6?.17:0),i>6?-.05:.15);g.add(a)}
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.5),new THREE.MeshBasicMaterial({map:tex(256,76,q=>{q.fillStyle='#5a3418';q.fillRect(0,0,256,76);q.fillStyle='#ffe9b0';q.font='700 38px sans-serif';q.textAlign='center';q.fillText('🍎 = 🪙 '+COST,128,52)})}));
-  sign.position.set(0,2.05,.35);g.add(sign)}
+  sign.position.set(0,2.05,.35);g.add(sign);
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.85),new THREE.MeshBasicMaterial({map:tex(512,168,q=>{q.fillStyle='#8a5f34';q.fillRect(0,0,512,168);q.strokeStyle='#ffe9b0';q.lineWidth=8;q.strokeRect(10,10,492,148);q.fillStyle='#fff3cf';q.textAlign='center';q.font='700 42px sans-serif';q.fillText('Take an apple 🍎',256,70,460);q.fillText('Feed the camel, it is hungry!',256,128,460)})}));
+  board.position.set(0,3.15,-.1);g.add(board)}
 const count=()=>S.apples||0;
 Bag.add(()=>mine()&&count()?['🍎 Apple ×'+count()]:[]);
 Bag.use(item=>{if(!mine()||!item.startsWith('🍎'))return;held=!held;tell(held?'🍎 Apple in your hand. Go to a camel':'Apple put back');return true});
@@ -599,6 +601,13 @@ const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
 const oldBuild=build;build=function(n){held=false;pal=null;near=0;window.TwinTrekCalm=false;oldBuild(n);if(!mine())return;stall();
   apple=fruit(.14);apple.visible=false;world.add(apple);
   hearts=Array.from({length:8},()=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:heart,transparent:true,depthWrite:false}));h.visible=false;world.add(h);return h})};
+// right arm held out with the apple on the palm; when eaten it travels to the camel's mouth
+window.TwinTrekHold=(i,apple,holding,q)=>{apple.visible=holding||!!q&&q.mode==='eat';if(!apple.visible)return;
+  const arm=kids[i].limbs[2];arm.rotation.set(-1.15,0,0);arm.joint.rotation.x=-.45;arm.updateWorldMatrix(true,true);
+  arm.fingers.getWorldPosition(apple.position);apple.position.y+=.13;apple.scale.setScalar(1);
+  if(q&&q.mode==='eat'){const k=Math.min(1,q.t/.7);apple.position.lerp({x:q.x-q.side*1.85*q.scale,y:q.y+.8*q.scale,z:q.z},k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,q.t-.8)/1.1));apple.visible=q.t<1.9}};
+const draw=gl.render.bind(gl);gl.render=(s,c)=>{if(s===scene&&mine()&&apple){const q=pal&&{mode:pal.mode,t:pal.t,side:pal.side,scale:pal.a.scale,x:pal.a.root.position.x,y:pal.a.root.position.y,z:pal.a.root.position.z};
+    window.TwinTrekHold(me,apple,held,q)}draw(s,c)};
 window.TwinTrekFeed={get pal(){return pal},get held(){return held},get apple(){return apple}};
 // pose the camel: walking, standing, or head down to eat
 function animate(dt,walking,dip){const a=pal.a;clock+=dt;
@@ -606,24 +615,25 @@ function animate(dt,walking,dip){const a=pal.a;clock+=dt;
 function walk(dt,x,z){const r=pal.a.root,dx=x-r.position.x,dz=z-r.position.z,d=Math.hypot(dx,dz),v=Math.min(d,3*dt);
   if(d<.05)return true;r.position.x+=dx/d*v;r.position.z+=dz/d*v;r.position.y=window.TwinTrekDesert.groundAt(r.position.x,r.position.z);r.rotation.y=Math.atan2(-dz,dx);return false}
 function camel(dt){
-  if(!pal&&held){const a=window.TwinTrekDesert.animals.find(a=>a.type==='camel'&&!a.fed&&Math.abs(a.root.position.x-P.x)<8);
-    if(a){a.held=true;a.root.visible=true;pal={a,mode:'come',t:0,side:a.root.position.x<P.x?-1:1,home:a.root.position.clone()}}}
+  // every apple calls a camel, fed before or not; a far one starts just off the screen and walks in
+  if(!pal&&held&&(P.x<58||P.x>228&&P.x<245)){const A=window.TwinTrekDesert,theirs=window.TwinTrekFriendCamel?.();
+    const a=A.animals.filter((a,i)=>a.type==='camel'&&i!==theirs).sort((a,b)=>Math.abs(a.root.position.x-P.x)-Math.abs(b.root.position.x-P.x))[0];
+    if(a){const home=a.root.position.clone(),side=home.x<P.x?-1:1;a.held=a.called=true;a.root.visible=true;
+      if(Math.abs(home.x-P.x)>10){const x=P.x+side*10;a.root.position.set(x,A.groundAt(x,-2),-2)}
+      pal={a,mode:'come',t:0,side,home}}}
   if(!pal)return;const{a}=pal,r=a.root;pal.t+=dt;
   const reach=1.85*a.scale+.45,x=P.x+pal.side*reach;
+  if(held&&(pal.mode==='go'||pal.mode==='thank')){pal.mode='come';pal.t=0}   // another apple: it turns back
   if((pal.mode==='come'||pal.mode==='love')&&(!held||Math.abs(P.x-r.position.x)>9)){pal.mode='go';pal.t=0}
   if(pal.mode==='come'){const there=walk(dt,x,-.15);animate(dt,!there,0);if(there){pal.mode='love';pal.t=0}}
   else if(pal.mode==='love'){if(Math.abs(r.position.x-x)>1){pal.mode='come';return}r.rotation.y=pal.side>0?Math.PI:0;animate(dt,false,pal.t*.12>.08?.08:pal.t*.12)}
   else if(pal.mode==='eat'){r.rotation.y=pal.side>0?Math.PI:0;animate(dt,false,pal.t*.8);if(pal.t>2){pal.mode='thank';pal.t=0;held=count()>0&&false;a.fed=true;sfx('win')}}
   else if(pal.mode==='thank'){animate(dt,false,0);if(pal.t>2.2){pal.mode='go';pal.t=0}}
-  else{const there=walk(dt,pal.home.x,pal.home.z);animate(dt,!there,0);if(there){a.rest=1;pal=null;held=false}}}
+  else{const there=walk(dt,pal.home.x,pal.home.z);animate(dt,!there,0);
+    if(there||Math.abs(r.position.x-P.x)>16){r.position.copy(pal.home);a.held=a.called=false;pal=null}}}
 const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!apple)return;camel(dt);
   const m=pal?.mode,feeding=m==='love'||m==='eat'||m==='thank';window.TwinTrekCalm=feeding;
   if(m==='love'&&!P.vx)P.face=pal.side;
-  // the apple sits in the right hand, then goes to the camel's mouth and is eaten bite by bite
-  apple.visible=held||m==='eat';
-  if(apple.visible){const hand=kids[me].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(apple.position);apple.position.y+=.05;apple.position.z+=.08;apple.scale.setScalar(1);
-    if(m==='eat'){const k=Math.min(1,pal.t/.7),mouth={x:pal.a.root.position.x-pal.side*1.85*pal.a.scale,y:pal.a.root.position.y+.8*pal.a.scale,z:pal.a.root.position.z};
-      apple.position.lerp(mouth,k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,pal.t-.8)/1.1));apple.visible=pal.t<1.9}}
   hearts.forEach((h,i)=>{h.visible=feeding;if(!feeding)return;const k=(t*(m==='love'?.45:.9)+i/8)%1;
     h.position.set(pal.a.root.position.x-pal.side*1.2+Math.sin(i*2.4+t)*.45,pal.a.root.position.y+1.6+k*1.7,pal.a.root.position.z+.3);h.scale.setScalar((m==='love'?.26:.4)*Math.sin(k*3.14)+.01)});
   near+=((held||feeding?1:0)-near)*(1-Math.exp(-dt*3))};
@@ -635,7 +645,7 @@ window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root
 
 // Map 4 ending: climb, parachute to the boat, row to Bytecraft island, hug under the flag
 (()=>{
-const WX=251,TOP=4.6,BX=WX+10,SEA=.35,GO=28,IX=BX+GO+6,mine=()=>level===3;
+const WX=251,TOP=4.6,BX=WX+10,SEA=.35,GO=28,IX=BX+GO+6,mine=()=>level===3,FREE=6.5,GATE=IX+20,GY=.9;
 const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
 let tm=0,tf=0,goal=0,sent=0,snowOn=0,eye=null,at=null,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
 const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
@@ -698,6 +708,18 @@ function make(){
   for(let i=0;i<22;i++){const x=IX-24+R(i+80)*19,z=i%2?3+R(i+81)*5:-6-R(i+82)*14;add(new THREE.CylinderGeometry(.3+R(i)*.8,.5+R(i)*.9,.16,7),snowM(),x,SEA+.09,z).rotation.y=R(i)*6}
   for(let i=0;i<24;i++){const s=add(new THREE.DodecahedronGeometry(.18+R(i)*.3),snowM(),IX-5.5+R(i+9)*13,.62,i%2?1.5+R(i)*.9:-4.6);s.scale.y=.6}
   flag(IX+.9,.85,-1.8);
+  // the little snow world you can walk in: a snowman, an igloo, and a lantern arch that leads on
+  const white=snowM();
+  for(const[r,y]of[[.6,1.4],[.43,2.25],[.3,2.9]])add(new THREE.SphereGeometry(r,16,12),white,IX+7,y,-2);
+  add(new THREE.ConeGeometry(.08,.4,8),'#f08a24',IX+7,2.92,-1.55).rotation.x=Math.PI/2;
+  for(const d of[-.11,.11])add(new THREE.SphereGeometry(.045,8,6),'#1c1c1c',IX+7+d,3.02,-1.72);
+  add(Y(.22,.22,.34,14),'#22262e',IX+7,3.3,-2);add(new THREE.TorusGeometry(.32,.08,8,20),'#c8242c',IX+7,2.62,-2).rotation.x=Math.PI/2;
+  for(const d of[-1,1])rod(g,[IX+7+d*.38,2.3,-2],[IX+7+d*1.05,2.75,-2],.035,'#5a3b26');
+  add(new THREE.SphereGeometry(1.7,18,10,0,6.29,0,1.571),new THREE.MeshPhongMaterial({color:'#dcebfa',flatShading:true}),IX+13,GY,-3.2);
+  add(new THREE.CircleGeometry(.62,16,0,Math.PI),'#24344a',IX+13,GY,-1.48);
+  for(const z of[-1.2,1.2])add(Y(.11,.14,3.2,10),'#6e4a28',GATE,GY+1.6,z);
+  add(B(.24,.24,2.8),'#6e4a28',GATE,GY+3.2,0);
+  for(const z of[-.6,0,.6])add(new THREE.SphereGeometry(.17,10,8),new THREE.MeshBasicMaterial({color:'#ffd978'}),GATE,GY+2.85,z);
   // the boat: hull, mast, sail, ropes, rudder and two oars
   boat=new THREE.Group();boat.position.set(BX,SEA,0);g.add(boat);hull();
   rod(boat,[.4,.2,-.8],[.4,4.2,-.8],.09,'#5c361c');rod(boat,[.3,4,-.8],[2.4,3.8,-.8],.05,'#5c361c');
@@ -726,19 +748,24 @@ function say(text){if(said===text)return;said=text;box2?.remove();box2=document.
 const oldAct=act;act=function(){if(mine()&&fly===1&&!land){hand=1;return}oldAct()};
 const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t!=='row'||m.level!==level)return;
   if(m.p){tf=performance.now()/1000;stroke[1]=1}else goal=m.off})};
-const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(mine())make()};
+const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(!mine())return;make();
+  // nothing of the old ground lies under the sea; the snow land gets its own floor
+  plats=plats.filter(q=>q.a<WX).map(q=>q.b>WX+3?Object.assign(q,{b:WX+3}):q);
+  for(const[a,b,top]of[[WX+3,IX-3,SEA+.5],[IX-3,IX+24,GY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()})};   // boat floor, then snow
 const oldRestart=restart;restart=function(a){fly=off=v=land=tm=tf=goal=snowOn=hand=0;eye=null;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
 const seat=i=>BX+(solo?(i?-1.3:.3):(i===me?me:1-me)?-1.3:.3);
 // snow starts as the boat nears the snow land and never stops
 function snowfall(dt,t){const m=BX+off+2;if(m>WX+14)snowOn=1;snow.visible=!!snowOn;if(!snowOn)return;snow.position.x=m;const s=snow.geometry.attributes.position;
   for(let i=0;i<s.count;i++){let y=s.getY(i)-dt*(.55+i%7*.13);if(y<0)y+=11;let x=s.getX(i)+dt*(.25+Math.sin(t*1.3+i)*.45);if(x>18)x-=36;s.setXY(i,x,y)}s.needsUpdate=true}
 const oldStep=step;step=function(dt,t){
-  const rowing=mine()&&fly===1&&!land&&(solo||F.x>WX+5&&F.y<2),now=performance.now()/1000;if(rowing)P.buf=0;
+  const rowing=mine()&&fly===1&&!land&&(solo||F.x>WX+5&&F.y<2),now=performance.now()/1000;if(rowing||land&&land<FREE)P.buf=0;
   oldStep(dt,t);if(!mine()||!g)return;
   const U=water.material.uniforms;U.t.value=t;U.bx.value=BX+off;U.sp.value=Math.min(1,v);
   const fg=g.getObjectByName('flag').geometry,fl=fg.attributes.position,u=fg.attributes.uv;for(let i=0;i<fl.count;i++){const x=u.getX(i)*2.7,y=(u.getY(i)-.5)*1.5;fl.setXYZ(i,x-1.35-x*x*.012,y-x*x*.02+Math.sin(x*3.4-t*6)*.025*x,(Math.sin(x*3.1-t*5+y)*.11+Math.sin(x*6-t*8-y*2)*.035)*x)}fl.needsUpdate=true;fg.computeVertexNormals();
   snowfall(dt,t);
   boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
+  // the friend's parachute shows only during the jump from the wall, never in the boat or on the snow
+  if(!solo&&!land&&F.x>WX&&F.x<BX-2.5&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
   const deck=SEA+.5,mine2=solo?0:me,fx=seat(1-mine2),aboard=solo||F.x>WX+5&&F.y<2;
   const up2=F.y>TOP-.35&&Math.abs(F.x-WX)<2,flying=F.x>WX-.6&&F.y>1.3,gone=F.x>WX+5&&F.y<2;
   if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5){if(!solo&&!up2&&!gone&&!flying)say('Wait on the wall for your friend');else if(!flying)say('Press jump: one by one to the boat');
@@ -747,7 +774,6 @@ const oldStep=step;step=function(dt,t){
     if(fly<1){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
     Object.assign(P,{x:x0+(seat(mine2)+off-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
     if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}return}
-  if(!solo&&F.x>WX&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
   // the boat moves only while both players keep tapping the hand button
   if(rowing&&hand){hand=0;tm=now;stroke[0]=1;sfx('box');send({t:'row',level,p:1})}
   if(solo||!me){const go=rowing&&aboard&&now-tm<1.2&&(solo||now-tf<1.2);v+=((go?1.7:0)-v)*Math.min(1,dt*4);off=Math.min(GO,off+v*dt);if(!solo&&fly===1&&now-sent>.1){sent=now;send({t:'row',level,off})}}
@@ -756,20 +782,26 @@ const oldStep=step;step=function(dt,t){
   boat.position.x=BX+off;
   if(off>=GO&&aboard)land+=dt;
   if(!land){Object.assign(P,{x:seat(mine2)+off,y:deck,vx:0,vy:0,on:null,coy:0,face:1})}
-  else{const u=Math.min(1,land/4.5),k=u*u*(3-2*u),to=IX+(mine2?-1.75:-1.15);Object.assign(P,{x:seat(mine2)+off+(to-seat(mine2)-off)*k,y:deck+(.95-deck)*k+Math.sin(k*Math.PI)*.7,vx:0,vy:0,on:null,coy:0,face:mine2?1:-1})}
-  if(solo){F.x=F.tx=land?IX-1.75:seat(1)+off;F.y=P.y;F.face=land?1:F.face}
-  if(land>4.8)say('❄ Snow land ❄');
-  if(land>10&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}
+  else if(land<FREE){const u=Math.min(1,land/4.5),k=u*u*(3-2*u),to=IX+(mine2?-1.75:-1.15);Object.assign(P,{x:seat(mine2)+off+(to-seat(mine2)-off)*k,y:deck+(GY-deck)*k+Math.sin(k*Math.PI)*.7,vx:0,vy:0,on:null,coy:0,face:mine2?1:-1});
+    if(solo){F.x=F.tx=IX-1.75;F.y=P.y;F.face=1}}
+  else{   // on the snow: both walk and jump freely
+    P.x=Math.max(IX-2.8,Math.min(IX+23.5,P.x));
+    const here=p=>Math.abs(p.x-GATE)<1.5&&p.y<GY+.3;
+    say(here(P)||here(F)?'Both of you stand under the lantern arch':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
+    if(!done&&(solo||!me)&&here(P)&&here(F)){done=true;playing=false;finish(level+1)}}
+  if(solo&&!land){F.x=F.tx=seat(1)+off;F.y=P.y}
 };
-// one camera for both players: it frames the two of them, never just one
-window.TwinTrekSeaCam=c=>{if(!mine()||!g)return false;const lo=Math.min(P.x,F.x),hi=Math.max(P.x,F.x);if(hi<243){eye=null;return false}
-  let e,l;if(hi<=WX-.55){e=[245,5.6,11.5];l=[250.2,3,0]}else{const m=(lo+hi)/2,s=hi-lo,far=Math.max(0,s-7);e=[m+.4,4.6+s*.15,10.5+far*.9];l=[m,1.8,-.8]}
+window.TwinTrekAshore=()=>fly===1;   // past the wall: the wall no longer holds anyone back
+// one camera for both players: it always holds the two of them, never just one
+window.TwinTrekSeaCam=c=>{if(!mine()||!g)return false;const two=gone?[P]:[P,F],xs=two.map(p=>p.x),ys=two.map(p=>p.y);
+  const lo=Math.min(...xs),hi=Math.max(...xs),low=Math.min(...ys),high=Math.max(...ys);if(hi<243){eye=null;return false}
+  const m=(lo+hi)/2,my=(low+high)/2,d=Math.max(11,((hi-lo)/2+2.5)/(.466*c.aspect),((high-low)/2+3)/.466);
   if(!eye){eye=c.position.clone();at=new THREE.Vector3(camX,camY+1,0)}
-  eye.lerp(new THREE.Vector3(...e),.06);at.lerp(new THREE.Vector3(...l),.06);c.position.copy(eye);c.lookAt(at);return true};
+  eye.lerp(new THREE.Vector3(m-.8,my+2.2+d*.14,d),.1);at.lerp(new THREE.Vector3(m,my+1.1,-.4),.1);c.position.copy(eye);c.lookAt(at);return true};
 // standing, rowing and hugging poses, set after the normal walk pose
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&g){const now=performance.now()/1000;
-    [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],climbing=p.y>.06&&p.y<TOP-.05&&Math.abs(p.x-(WX-.75))<.12,sit=p.x>WX+5&&p.x<IX-3&&p.y<1.2,hug=p.x>IX-2.2&&p.y<1.2;
+    [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],climbing=p.y>.06&&p.y<TOP-.05&&Math.abs(p.x-(WX-.75))<.12,sit=!land&&p.x>WX+5&&p.x<IX-3&&p.y<1.2,hug=land>4.2&&land<FREE&&p.y<1.2;
       const onTop=p.y>=TOP-.05&&Math.abs(p.x-(WX-.75))<.12;
       if(onTop){const s=i?.75:-.75;k.position.set(WX+.582*s,4.95,-.35+.813*s);k.rotation.y=1.3}
       if(climbing){const w=Math.sin(p.y*7.5),d=1.17-.09*p.y;k.position.x=WX-.813*d;k.position.z=-.35+.582*d;k.rotation.y=Math.PI-.95;k.body.rotation.set(.08,0,0);
@@ -837,15 +869,14 @@ function tellFriend(){const now=performance.now(),f=Feed(),q=f.pal,on=!!(q||f.he
   if(q){const r=q.a.root;Object.assign(m,{i:window.TwinTrekDesert.animals.indexOf(q.a),mode:q.mode,mt:q.t,side:q.side,x:r.position.x,y:r.position.y,z:r.position.z,ry:r.rotation.y})}
   send(m)}
 function mirror(dt,t){const m=pal,apple=X.apple;apple.visible=false;X.hearts.forEach(h=>h.visible=false);
+  const list=window.TwinTrekDesert.animals,now=m&&!gone?list[m.i]:null;
+  if(X.lent&&X.lent!==now&&X.lent!==Feed().pal?.a){X.lent.held=X.lent.called=false}X.lent=now;
   if(!m||gone)return;
-  const a=window.TwinTrekDesert.animals[m.i];
-  if(a){a.held=true;const r=a.root;r.visible=true;r.position.set(m.x,m.y,m.z);r.rotation.y=m.ry;clock+=dt;
+  const a=now;
+  if(a){a.held=a.called=true;const r=a.root;r.visible=true;r.position.set(m.x,m.y,m.z);r.rotation.y=m.ry;clock+=dt;
     const walking=m.mode==='come'||m.mode==='go',dip=m.mode==='love'?Math.min(.08,m.mt*.12):m.mode==='eat'?m.mt*.8:0;m.mt+=dt;
     a.pose(walking?{x0:0,x1:1e4,speed:1.6,rest:1,phase:0}:{x0:0,x1:0,speed:1,rest:4,phase:((1+Math.min(.5,dip)*4-clock)%10+10)%10,graze:dip>0},clock);
     if(m.mode==='thank')a.fed=true}
-  apple.visible=m.held||m.mode==='eat';
-  if(apple.visible){const hand=kids[1-me].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(apple.position);apple.position.y+=.05;apple.position.z+=.08;apple.scale.setScalar(1);
-    if(a&&m.mode==='eat'){const k=Math.min(1,m.mt/.7);apple.position.lerp({x:m.x-m.side*1.85*a.scale,y:m.y+.8*a.scale,z:m.z},k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,m.mt-.8)/1.1));apple.visible=m.mt<1.9}}
   if(['love','eat','thank'].includes(m.mode)){window.TwinTrekCalm=true;
     X.hearts.forEach((h,i)=>{const k=(t*.6+i/6)%1;h.visible=true;h.position.set(m.x-m.side*1.2+Math.sin(i*2.4+t)*.45,m.y+1.6+k*1.7,m.z+.3);h.scale.setScalar(.35*Math.sin(k*3.14)+.01)})}}
 // one close-up for both phones: it frames both players and the camel
@@ -858,6 +889,9 @@ window.TwinTrekClose=c=>{if(!mine())return;const f=Feed(),q=f.pal,xs=[];
   c.position.x+=(X.fx-c.position.x)*near;c.position.y+=(X.fy+2.6-c.position.y)*near;c.position.z+=(X.fz-c.position.z)*near;
   c.lookAt(camX+(X.fx-camX)*near,camY+1+(X.fy+1.2-camY-1)*near,0)};
 
+window.TwinTrekFriendCamel=()=>pal&&pal.mode?pal.i:-1;
+const draw=gl.render.bind(gl);gl.render=(s,c)=>{if(s===scene&&mine()&&X){const a=pal&&!gone&&window.TwinTrekDesert.animals[pal.i];
+    window.TwinTrekHold(1-me,X.apple,!!(pal&&!gone&&pal.held),a&&{mode:pal.mode,t:pal.mt,side:pal.side,scale:a.scale,x:pal.x,y:pal.y,z:pal.z})}draw(s,c)};
 const oldBuild=build;build=function(n){pal=null;X=null;near=0;wasOn=false;oldBuild(n);if(!mine())return;make();
   X.apple=Feed().apple.clone();world.add(X.apple);
   const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');q.fillStyle='#ff3d6e';q.font='56px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('♥',32,34);
