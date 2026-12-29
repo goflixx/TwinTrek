@@ -751,11 +751,7 @@ function say(text){if(said===text)return;said=text;box2?.remove();box2=document.
 const oldAct=act;act=function(){if(mine()&&fly===1&&(!land||Math.abs(P.x-GATE)<1.5)){hand=1;return}oldAct()};
 const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t!=='row'||m.level!==level)return;if(m.end){if(!me&&!done&&Math.abs(P.x-GATE)<1.5&&Math.abs(F.x-GATE)<1.5){done=true;playing=false;finish(level+1)}return}
   if(m.p){tf=performance.now()/1000;stroke[1]=1}else goal=m.off})};
-let intro=-1,last=0;   // -1: none, 0: waiting to start
-window.TwinTrekIntro=x=>{if(intro<0||!mine()||!playing)return x;const now=performance.now();intro+=Math.min(.1,(now-(last||now))/1000)/7;last=now;const k=intro;   // counts shown frames, so loading does not eat it
-  if(k>=1){intro=-1;return x}return GATE+(P.x-GATE)*k*k*(3-2*k)};
-for(const e of['pointerdown','keydown'])addEventListener(e,()=>{if(intro>0)intro=-1},true);   // any touch skips it
-const oldBuild=build;build=function(n){intro=n===3?0:-1;last=0;oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(!mine())return;make();
+const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(!mine())return;make();
   // nothing of the old ground lies under the sea; the snow land gets its own floor
   plats=plats.filter(q=>q.a<WX).map(q=>q.b>WX+3?Object.assign(q,{b:WX+3}):q);
   for(const[a,b,top]of[[WX+3,IX-3,SEA+.5],[IX-3,IX+24,GY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()})};   // boat floor, then snow
