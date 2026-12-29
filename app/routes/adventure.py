@@ -34,7 +34,7 @@ class Link:
 
     def put(self, m):
         self.n += 1
-        key = m["t"] if m.get("t") in ("pos", "st") else self.n
+        key = m["t"] if m.get("t") in ("pos", "st", "camel") else self.n
         self.box.pop(key, None)   # an old position is useless once there is a newer one
         self.box[key] = m
         self.more.set()

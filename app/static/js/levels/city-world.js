@@ -14,7 +14,7 @@ const B=(c,w,h,d,x,y,z,tex,glow,o={})=>put(geo('unit',()=>box(1,1,1)),mat(c,tex,
 const C=(c,r,h,x,y,z,glow)=>put(geo('cyl',()=>tube(1,1,1)),mat(c,null,glow),x,y,z,{sx:r,sy:h,sz:r});
 const M=(g,c,x,y,z,p=world)=>mesh(g,c,x,y,z,p);
 function sign(text,w,x,y,z,bg,fg='#fff'){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,256,64);g.fillStyle=fg;g.font='bold 36px sans-serif';g.textAlign='center';g.fillText(text,128,45,240);
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));m.position.set(x,y,z);world.add(m)}
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.position.set(x,y,z+.03);world.add(m)}
 
 // ---------- shops and homes: real doors, framed windows, sills, awnings, balconies ----------
 const ITALY=['#d9a05b','#c96f4a','#efe0bd','#9aae8c','#d98f78','#8ea6b8','#e8c48a','#b9603f','#e6b7b2','#7f9f9a','#f2d27a','#b7a6c4','#f4efe6'];
@@ -241,7 +241,7 @@ function scooter(color){const a=parts(),{P,W}=a,D='#17191d';
 // every lane owns a mixed garage, so a different vehicle arrives each time
 function garage(j){const pick=a=>a[Math.random()*a.length|0],C=['#d9483b','#2f6fd0','#eef0f2','#1f9a7b','#8e44ad','#5b636e','#111418'];
   return[[car(pick(C)),1.8],[car(pick(C)),1.8],[auto(),1.4],[truck(pick(['#c4621f','#2f6fd0','#1f7a46'])),2.3],[scooter(pick(C)),.9],[j%2?car('#f2c230'):bus(j?'#2f6b52':'#b3161f'),j%2?1.8:2.4]].map(([m,hl])=>({m,hl}))}
-function arrive(c){const others=c.all.filter(v=>v!==c.now);if(c.now)c.now.m.visible=false;c.now=others[Math.random()*others.length|0];c.now.m.rotation.y=c.dir>0?0:Math.PI;c.top=7+Math.random()*2}
+function arrive(c){const others=c.all.filter(v=>v!==c.now);if(c.now)c.now.m.visible=false;c.now=others[Math.random()*others.length|0];c.now.m.rotation.y=c.dir>0?0:Math.PI;c.top=12+Math.random()*3;c.gap=15+Math.random()*8}
 function plate(text,w,bg='#e9eef2',fg='#10151c'){const c=document.createElement('canvas');c.width=256;c.height=64;const q=c.getContext('2d');q.fillStyle=bg;q.fillRect(0,0,256,64);q.fillStyle=fg;q.font='bold 40px sans-serif';q.textAlign='center';q.fillText(text,128,46,240);return new THREE.Mesh(new THREE.PlaneGeometry(w,w/4),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}))}
 
 // ---------- Udupi hotel and Bytecraft Studios ----------
@@ -268,7 +268,7 @@ function studio(x){const z=-8.6,f=z+1.5,steel='#dfe6ea',navy='#101b30';
 
 // ---------- city landmarks ----------
 const LAND=[9,11,36,38];
-function landmarks(){udupiHotel(10);studio(37);sign('NAMMA NAGARA',7,55,4.6,-9,'#f3e6cc','#6b3424');for(const d of[-3.6,3.6])B('#dfe6ea',.18,4.6,.18,55+d,2.3,-9.1);
+function landmarks(){udupiHotel(10);studio(37);sign('NAMMA BENGALURU',7,55,4.6,-9,'#f3e6cc','#6b3424');for(const d of[-3.6,3.6])B('#dfe6ea',.18,4.6,.18,55+d,2.3,-9.1);
   // warrior statue and rocket monument in the park
   C('#8d877c',.8,.9,50,.45,-7);sign('STATUE OF PROGRESS',1.5,50,.5,-6.15,'#3a352c','#ffd98a');const br='#a8773a';for(const d of[-.18,.18])C(br,.11,.8,50+d,1.3,-7);B(br,.62,.8,.34,50,2.05,-7);C(br,.2,.34,50,2.65,-7);B(br,.12,1.1,.12,50.5,2.4,-7,null,null,{rz:-.5});C('#d8c48a',.04,1.9,50.8,2.6,-7);
   C('#8d877c',.7,.5,61,.25,-7);C('#eef0f2',.28,2.8,61,1.9,-7);C('#d9771a',.29,.3,61,2.4,-7);C('#d9483b',.15,.5,61,3.5,-7);for(const d of[-.36,.36])C('#d8d4ca',.13,1.6,61+d,1.3,-7)}
@@ -279,7 +279,7 @@ let cops=[],dogs=[];const oldBuild=build;build=function(n){TwinTrekExtras.clear(
   dome=new THREE.Mesh(new THREE.SphereGeometry(190,48,32),new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false,depthWrite:false,depthTest:false}));dome.renderOrder=-10;world.add(dome);disc.material.color.set('#fff2c8');
   const COL=['#d9483b','#f2c230','#2f6fd0','#eef0f2','#1f9a7b','#8e44ad'];
   ROADS.forEach((r,j)=>[-1,1].forEach((dir,d)=>{const all=garage(j*2+d);all.forEach(v=>v.m.visible=false);
-    [0,1,2].forEach(k=>{const c={r,dir,all,v:0,u:STOP-first(dir)-3-Math.random()*12,wait:k?3+Math.random()*6:0};
+    [0,1,2,3].forEach(k=>{const c={r,dir,all,v:0,u:STOP-first(dir)-3-Math.random()*12,wait:k?.5+Math.random()*3:0};
       // the second slot gets its own garage so two vehicles never share a model
       if(k){c.all=garage(j*2+d+k);c.all.forEach(v=>v.m.visible=false);c.u=0}arrive(c);cars.push(c)})}));
   walk=[];lamps.forEach(l=>l.at.forEach(x=>x.m.visible=false));
@@ -308,11 +308,11 @@ const phase=r=>(shared()/1000+(r===ROADS[0]?0:7))%14;   // 0-6 cars go, 6-8 ambe
 // each vehicle keeps its own position and only moves forward; it loops from the far end, out of view
 const LANE=128,STOP=-7.5,SPEED=8,first=dir=>dir>0?-90:-38;
 function drive(c,dt){const p=phase(c.r);let room=Infinity;
-  if(c.wait>0){c.wait-=dt;if(c.wait>0||cars.some(o=>o!==c&&o.r===c.r&&o.dir===c.dir&&o.wait<=0&&o.u<9))return false;c.u=0;c.v=c.top}
+  if(c.wait>0){c.wait-=dt;if(c.wait>0||cars.some(o=>o!==c&&o.r===c.r&&o.dir===c.dir&&o.wait<=0&&o.u<c.gap))return false;c.u=0;c.v=c.top}
   const run=first(c.dir)+c.u;
   for(const o of cars)if(o!==c&&o.r===c.r&&o.dir===c.dir&&o.wait<=0&&o.u>c.u)room=Math.min(room,o.u-c.u-c.now.hl-o.now.hl-1.6);
-  c.v=Math.min(c.top,c.v+6*dt);const step=Math.max(0,Math.min(c.v*dt,room));if(!step)c.v=0;c.u+=step;
-  if(c.u>=LANE){c.u=0;c.wait=2+Math.random()*2;arrive(c)}return step>.001}
+  c.v=Math.min(c.top,c.v+14*dt);const step=Math.max(0,Math.min(c.v*dt,room));if(!step)c.v=0;c.u+=step;
+  if(c.u>=LANE){c.u=0;c.wait=.3+Math.random()*.8;arrive(c)}return step>.001}
 const oldMove=moveWorld;moveWorld=function(dt,t){oldMove(dt,t);if(!mine()||!train)return;
   const now=performance.now();let hit=false;
   for(const c of cars){const moving=drive(c,Math.min(dt,.05)),x=c.r-c.dir*2,z=c.dir*(first(c.dir)+c.u),m=c.now.m;m.position.set(x,0,z);m.visible=c.wait<=0;
@@ -322,6 +322,7 @@ const oldMove=moveWorld;moveWorld=function(dt,t){oldMove(dt,t);if(!mine()||!trai
   for(const{owner,dog}of dogs)dog.dir=owner.dir;TwinTrekExtras.update(dt);
   for(const{owner,dog,lead}of dogs){const x=owner.root.position.x;dog.root.position.x=x+owner.dir*1.1;lead.position.set(x+owner.dir*.66,.66,owner.root.position.z+.25);lead.scale.x=1.38;lead.rotation.z=-owner.dir*.33}};
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
+  if(s===scene){const near=mine()?1:.1;if(c.near!==near){c.near=near;c.updateProjectionMatrix()}}
   if(s===scene&&mine()&&train){const t=shared()/1000%100000;flies.forEach(f=>f.visible=false);clouds.forEach(x=>x.visible=false);disc.visible=false;dome.position.copy(c.position);leaves.forEach(l=>l.visible=false);
     for(const w of walk){const c=phase(w.r)>=8?'#2ee06a':'#ff3b30';w.lamp.material.color.set(c);w.lamp.material.emissive.set(c)}
     flyers.forEach((m,i)=>m.position.set((i%2?-1:1)*((t*(5+i)+i*47)%170-85)+60,10.5+i*1.1+Math.sin(t+i)*.2,-14-i*2));
@@ -611,8 +612,8 @@ const burning=i=>(shared()/1000+i*1.1)%3.2<1.3;
 const CORD=109.6,LEVER=108.6,PEDALS=[129.4,132.6];
 const on=(x,y)=>[P,F].some(p=>Math.abs(p.x-x)<.55&&Math.abs(p.y-y)<.3);
 let pulled=0,reachT=0;
-const leverDown=()=>shared()<pulled,hearthLit=()=>!(on(CORD,F0)||leverDown());
-const nearLever=p=>Math.abs(p.x-LEVER)<.9&&Math.abs(p.y-DY)<.3;
+const leverDown=()=>shared()<pulled,hearthLit=()=>!leverDown();
+const nearLever=p=>(Math.abs(p.x-LEVER)<.9&&Math.abs(p.y-DY)<.3)||(Math.abs(p.x-CORD)<.9&&Math.abs(p.y-F0)<.3);
 const hand=document.createElement('button');hand.textContent='✋';hand.setAttribute('aria-label','Pull lever');
 hand.style.cssText='position:fixed;right:24px;bottom:130px;width:74px;height:74px;border-radius:50%;border:3px solid #fff;background:#d9483bdd;font-size:36px;z-index:20;display:none;touch-action:none';document.body.appendChild(hand);
 function pull(){if(level!==2||!V||!playing||!nearLever(P))return;pulled=shared()+9000;reachT=performance.now()+600;sfx('box');send({t:'pull',level,until:pulled})}
@@ -672,9 +673,7 @@ function hall(){const g=new THREE.Group();world.add(g);V={g,fire:[],fam:[],front
   // the chimney: sooty stone floor and back, a brick cap, broken openings in front
   const n=OUT-DA,c=(DA+OUT)/2;mesh(g,'#b9a795',n,.16,1.6,c,DY-.08,-.1);brickAt(g,n,1.45,.1,c,DY+.72,-.9,0,'#ffe6d6');brickAt(g,n,.3,1.8,c,DY+1.55,-.1);
   for(let x=DA;x<OUT;x+=.5)mesh(g,hash(x)>.5?'#8d8379':'#7a7068',.47,.12,.18,x+.25,DY-.06,.78);
-  let from=DA;for(const[a,b]of[...OPEN,[DB,DB]]){if(a>from)brickAt(g,a-from,1.4,.14,(from+a)/2,DY+.7,.75,.26);
-    if(a>from){const w=a-from,m=(from+a)/2;for(const h of[.04,1.38])mesh(g,'#e6d5bd',w,.09,.2,m,DY+h,.77);
-      for(let x=from+.25;x<a;x+=1.3){mesh(g,'#4b5054',.08,1.4,.05,x,DY+.7,.85);for(const h of[.2,.7,1.2])mesh(g,'#c9ced2',.05,.05,.04,x,DY+h,.89)}}
+  let from=DA;for(const[a,b]of[...OPEN,[DB,DB]]){if(a>from)brickAt(g,a-from,1.4,.14,(from+a)/2,DY+.7,.75,.5);
     if(b>a){for(const[x,d]of[[a,1],[b,-1]])for(let i=0;i<6;i++){const w=.12+hash(x+i)*.3;brickAt(g,w,.2,.18,x+d*w/2,DY+.12+i*.23,.76)}
       for(let x=a+.6;x<b-.3;x+=.7)for(const h of[.12,1.25])mesh(g,'#5b6166',.05,.22+hash(x)*.14,.05,x,DY+h,.8)}from=b}
   for(const x of FIRE){mesh(g,'#15171b',.9,.05,1,x,DY+.01,0);for(let i=0;i<6;i++)mesh(g,'#ff6a1a',.08,.05,.08,x+(hash(x+i)-.5)*.7,DY+.05,hash(x*3+i)-.3);logs(g,x,DY,0);const q=fireAt(g,x,DY+.05,.95);q.position.z=.3;V.fire.push(q)}
@@ -735,8 +734,8 @@ function furnish(g){const B=(c,w,h,d,x,y,z)=>mesh(g,c,w,h,d,x,y+F0,z);
   B('#5b3a20',.75,1.4,.2,123.9,2.6,-2.2);B('#f3e6cc',.55,.55,.04,123.9,2.95,-2.08);B('#222222',.04,.22,.02,123.9,3.04,-2.05);
   V.pend=new THREE.Group();V.pend.position.set(123.9,F0+2.6,-2.07);g.add(V.pend);mesh(V.pend,'#c89a3c',.04,.55,.03,0,-.27,0);mesh(V.pend,'#c89a3c',.2,.2,.05,0,-.55,0);
   // the pull cord, its pipe to the fireplace, the lever and the two iron pedals in the chimney
-  V.cord=new THREE.Group();V.cord.position.set(CORD,F0,-.9);g.add(V.cord);mesh(V.cord,'#c2a066',.06,1.1,.06,0,1.85,0);mesh(V.cord,'#d0a23c',.26,.2,.2,0,1.25,0);
-  B('#3a342e',CORD-HX,.08,.08,(CORD+HX)/2,2.4,-1.75);B('#3a342e',.08,.9,.08,CORD,2.8,-1.4);
+  V.cord=new THREE.Group();V.cord.position.set(CORD,F0,-.9);g.add(V.cord);mesh(V.cord,'#8a9098',.1,1,.1,0,.5,0);mesh(V.cord,'#d9483b',.26,.26,.26,0,1.05,0);mesh(g,'#3a342e',.5,.14,.4,CORD,F0+.07,-.9);
+  B('#3a342e',CORD-HX,.08,.08,(CORD+HX)/2,2.4,-1.75);B('#3a342e',.08,2.1,.08,CORD,1.35,-1.4);
   V.lever=new THREE.Group();V.lever.position.set(LEVER,DY,-.6);g.add(V.lever);mesh(V.lever,'#8a9098',.09,.8,.09,0,.4,0);mesh(V.lever,'#d9483b',.22,.22,.22,0,.85,0);
   V.pedals=PEDALS.map(x=>mesh(g,'#b08438',.75,.14,.9,x,DY+.07,0));
   for(const x of PEDALS)mesh(g,'#3a342e',.07,.07,.07,x,DY+.2,-.8),mesh(g,'#b08438',Math.abs(131.5-x),.07,.07,(x+131.5)/2,DY+.3,-.82)}
@@ -793,7 +792,7 @@ const hStep=step;step=function(dt,t){
   // walking the floor in front of the family: they see you
   if(P.x>SEEN&&P.x<DB&&P.y<DY-.6){caught+=dt;if(caught>.9){caught=0;return die()}}else caught=0;
   // both children standing on the terrace finishes the map
-  const there=p=>Math.abs(p.x-L.door)<3.5&&Math.abs(p.y-TY)<.3;
+  const there=p=>Math.abs(p.x-L.door)<3.5&&Math.abs(p.y-(L.doorY??TY))<.3;
   if((solo||!me)&&P.on&&there(P)&&there(F)){done+=dt;if(done>2){playing=false;finish(level+1)}}else done=0};
 
 const hMove=moveWorld;moveWorld=function(dt,t){hMove(dt,t);if(level!==2||!V)return;
@@ -812,7 +811,7 @@ const hMove=moveWorld;moveWorld=function(dt,t){hMove(dt,t);if(level!==2||!V)retu
     h.rotation.x+=(nod-h.rotation.x)*e;h.rotation.y+=(turn-h.rotation.y)*e;p.r.top.rotation.x+=((s===2&&!spy?-.22:0)-p.r.top.rotation.x)*e});
   V.rock.rotation.x=Math.sin(T*1.8)*.07;V.paper.position.y=F0+(look(2)?1.05:1.28);V.yarn.rotation.z=Math.sin(T*9)*.05;
   V.blocks[3].position.y=F0+.34+Math.max(0,Math.sin(T*2))*.25;V.dog.anim(0,0,T);
-  V.pend.rotation.z=Math.sin(T*3.1)*.3;V.cord.position.y=F0-(on(CORD,F0)?.3:0);V.lever.rotation.z+=((leverDown()?-.75:.5)-V.lever.rotation.z)*e;hand.style.display=playing&&nearLever(P)?'block':'none';
+  V.pend.rotation.z=Math.sin(T*3.1)*.3;V.lever.rotation.z+=((leverDown()?-.75:.5)-V.lever.rotation.z)*e;V.cord.rotation.z=V.lever.rotation.z;hand.style.display=playing&&nearLever(P)?'block':'none';
   V.pedals.forEach((m,i)=>m.position.y=DY+(on(PEDALS[i],DY)?.02:.08));
   V.alarm.visible=!!spy;if(spy)V.alarm.position.set(spy.x,F0+1.9,.8);
   const lit=hearthLit();V.hearth.visible=lit;if(now-fireT>50){fireT=now;stoke()}burn(V.hearth,T,1.05);V.light.intensity=lit?1+Math.sin(T*11)*.2+Math.sin(T*23)*.1:0;
@@ -824,10 +823,12 @@ const hDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V)kids.forE
   if(Math.abs(p.x-HX)<.7&&p.y>F0+.12&&p.y<DY-.1){const q=p.y*9;k.rotation.y=Math.PI;k.position.z=-1.45;k.body.rotation.set(0,0,0);k.body.position.set(0,0,0);
     [[a,1],[b,-1]].forEach(([g,d])=>{g.rotation.set(-2.6+d*Math.sin(q)*.4,0,0);g.joint.rotation.x=-.4});[[l,-1],[r,1]].forEach(([g,d])=>{const u=Math.max(0,d*Math.sin(q));g.rotation.set(-u,0,0);g.joint.rotation.x=u*1.5});return}
   if(i===me&&performance.now()<reachT){a.rotation.set(-2,0,0);b.rotation.set(-2,0,0)}
-  if(!inDuct(p)){if(k.userData.crawl){k.head.rotation.x=0;k.userData.crawl=false}return}
-  const q=p.x*7;k.body.rotation.set(1.3,0,Math.sin(q)*.07);k.body.position.set(0,.18+Math.abs(Math.cos(q))*.04,-.72);
-  [[a,1],[b,-1]].forEach(([g,d])=>{g.rotation.set(-1.3+d*Math.sin(q)*.45,0,0);g.joint.rotation.x=-.1-Math.max(0,d*Math.cos(q))*.7});
-  [[l,-1],[r,1]].forEach(([g,d])=>{g.rotation.set(-1.3+d*Math.sin(q)*.4,0,0);g.joint.rotation.x=1.45+Math.max(0,d*Math.cos(q))*.5});k.head.rotation.x=-1.05;k.userData.crawl=true});
+  if(!inDuct(p)){if(k.userData.crawl){k.head.rotation.x=k.head.rotation.y=0;k.userData.crawl=false}k.userData.low=0;return}
+  const u=k.userData.low=Math.min(1,(k.userData.low||0)+.07),q=p.x*6.5,w=Math.sin(q),up=v=>Math.max(0,v),breath=Math.sin(performance.now()/500)*.012;
+  k.body.rotation.set(1.38*u,w*.09*u,w*.08*u);k.body.position.set(w*.035*u,(.15+Math.abs(Math.cos(q))*.035+breath)*u,-.72*u);
+  [[a,1],[b,-1]].forEach(([g,d])=>{const lift=up(d*Math.cos(q));g.rotation.set((-1.35+d*w*.5-lift*.25)*u,0,d*.12*u);g.joint.rotation.x=(-.12-lift)*u});
+  [[l,-1],[r,1]].forEach(([g,d])=>{const lift=up(d*Math.cos(q));g.rotation.set((-1.3+d*w*.42)*u,0,0);g.joint.rotation.x=(1.45+lift*.65)*u});
+  k.head.rotation.x=(-1.12+Math.abs(w)*.1)*u;k.head.rotation.y=-w*.1*u;k.userData.crawl=true});
   hDraw(sc,cam)};
 })();
 

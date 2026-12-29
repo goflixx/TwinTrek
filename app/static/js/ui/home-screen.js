@@ -278,9 +278,9 @@ function firPic(v){
 }
 const fir=(x,y,v)=>`<image href="${firPic(v)}" x="${x-40}" y="${y-92}" width="80" height="108"/>`;
 const AVATAR=`<i class="av"><img id="aFace" alt=""></i><svg class="crn" viewBox="0 0 48 36"><defs><linearGradient id="crg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".5" stop-color="#ffc62e"/><stop offset="1" stop-color="#e08a0c"/></linearGradient></defs><g stroke="#6b3410" stroke-width="2" stroke-linejoin="round"><path d="M8 27L5 11l11 8 8-13 8 13 11-8-3 16z" fill="url(#crg)"/><rect x="7" y="26" width="34" height="8" rx="3" fill="url(#crg)"/><g fill="url(#crg)"><circle cx="5" cy="10" r="3.500"/><circle cx="24" cy="5" r="4"/><circle cx="43" cy="10" r="3.500"/></g></g><circle cx="24" cy="30" r="2.600" fill="#e5394b"/><circle cx="15" cy="30" r="2" fill="#2f7de1"/><circle cx="33" cy="30" r="2" fill="#2f7de1"/><path d="M12 22l1.500 3M24 12l-3 6" stroke="#fff" stroke-width="1.800" stroke-linecap="round" opacity=".75"/></svg>`;
-const FACE={aMsg:`<svg class="mi" viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h16a2 2 0 012 2v11a2 2 0 01-2 2H10l-6 4v-4a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg><b id="aMsgNew" hidden></b>`,aStore:`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 8V7a5 5 0 0110 0v1h3l1 14H3L4 8zm2.5 0h5V7a2.500 2.500 0 00-5 0z"/></svg>Shop`,aProf:`<i class="plate wd"></i>${AVATAR}<b id="aNew" hidden></b><i class="bar"></i><i class="st">${STAR}</i>`,
+const FACE={aMsg:`<svg class="mi" viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h16a2 2 0 012 2v11a2 2 0 01-2 2H10l-6 4v-4a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg><b id="aMsgNew" hidden></b>`,aProf:`<i class="plate wd"></i>${AVATAR}<b id="aNew" hidden></b><i class="bar"></i><i class="st">${STAR}</i>`,
 aShop:'<i class="coin">★</i><i class="slot"></i>',aPlus:'+',
-aShare:ico('M18 2a3 3 0 11-2.400 4.800l-7 3.700v3l7 3.700a3 3 0 11-.9 1.800l-7-3.700a3 3 0 110-6.600l7-3.700A3 3 0 0118 2z'),aGear:GEAR,
+aShare:ico('M7 7V6a5 5 0 0110 0v1h3l1 15H3L4 7zM9 7h6V6a3 3 0 00-6 0z'),aGear:GEAR,
 aPlay:leaves('l')+ico('M5 3l16 9-16 9z')+'Play'+leaves('r'),aSet:GEAR+'Settings',
 aAbout:ico('M12 1a11 11 0 100 22 11 11 0 000-22zM10.500 10h3v8h-3zM10.500 5.500h3v3h-3z')+'About',aRate:STAR+'Rate it'};
 const word=(dy,a)=>`<text x="370" y="${215+dy}" font-size="142" stroke-linejoin="round" paint-order="stroke" ${a}>Twin${a.includes('url(')?'<tspan fill="url(#gTrek)">Trek</tspan>':'Trek'}</text>`;
@@ -351,15 +351,15 @@ for (let i = 0; i < 16; i++) fx += `<i class="spark" style="left:${(i * 37) % 96
 
 menu.insertAdjacentHTML('beforeend', `<div id="art"><div id="scene">${fx}<i id="sh1" class="shade" style="${pos(60, 645, 140, 36)}"></i><i id="sh2" class="shade" style="${pos(280, 655, 140, 36)}"></i><canvas id="aKids" aria-label="Drag a character to turn it, tap to jump" style="${pos(20, 270, 440, 420)}"></canvas>
 ${TITLE}<span id="aVer" class="ver wd" style="${pos(34,828,250,82)};font-size:1.45cqw">🏆 Version 1.0.7</span>
-${btn('aProf', 'My profile', 32, 28, 380, 140)}${btn('aMsg', 'Messages', 412, 52, 92, 92)}${btn('aShop', 'Dress shop', 1192, 40, 180, 62)}${btn('aPlus', 'Free coins', 1374, 40, 62, 62)}
-${btn('aShare', 'Share', 1462, 32, 78, 78)}${btn('aGear', 'Settings', 1560, 32, 80, 78)}${btn('aPlay', 'Play', 524, 537, 624, 170, 6)}
-${btn('aStore', 'Shop', 524, 726, 196, 94)}${btn('aSet', 'Settings', 738, 726, 196, 94)}${btn('aAbout', 'About', 952, 726, 196, 94)}${btn('aRate', 'Rate it', 1383, 822, 254, 94)}
+${btn('aProf', 'My profile', 32, 28, 380, 140)}${btn('aMsg', 'Messages', 412, 52, 92, 92)}${btn('aShop', 'Coins', 1192, 40, 180, 62)}${btn('aPlus', 'Free coins', 1374, 40, 62, 62)}
+${btn('aShare', 'Shop', 1462, 32, 78, 78)}${btn('aGear', 'Settings', 1560, 32, 80, 78)}${btn('aPlay', 'Play', 524, 537, 624, 170, 6)}
+${btn('aSet', 'Settings', 524, 726, 300, 94)}${btn('aAbout', 'About', 848, 726, 300, 94)}${btn('aRate', 'Rate it', 1383, 822, 254, 94)}
 ${txt('aName', 172, 55, 216, 44, 1.95, 'color:#3d1c06;text-shadow:none')}${txt('aLv', 228, 109, 118, 30, 1.3)}${txt('aCoin', 1262, 48, 108, 48, 2.1)}
 </div></div>`);
 const sky=document.createElement('canvas'),flow=document.createElement('canvas');sky.id='sky';flow.id='flow';$('art').prepend(sky,flow);
 let view2={};
 // upright phone: [parts, centre x, centre y, width in the wide layout] then screen x, y, width
-const GROUPS=[['aProf aName aLv aMsg',268,98,472,.29,.065,.54],['aShop aPlus aCoin',1314,71,244,.77,.04,.4],['aShare aGear',1551,71,178,.83,.115,.26],['aTitle',836,317,740,.5,.235,.96],['aKids sh1 sh2',240,480,440,.4,.53,.64],['aPlay',836,622,624,.5,.705,.72],['aStore aSet aAbout',836,773,624,.5,.795,.82],['aVer',159,869,250,.26,.92,.4],['aRate',1510,869,254,.74,.92,.4]];
+const GROUPS=[['aProf aName aLv aMsg',268,98,472,.29,.065,.54],['aShop aPlus aCoin',1314,71,244,.77,.04,.4],['aShare aGear',1551,71,178,.83,.115,.26],['aTitle',836,317,740,.5,.235,.96],['aKids sh1 sh2',240,480,440,.4,.53,.64],['aPlay',836,622,624,.5,.705,.72],['aSet aAbout',836,773,624,.5,.795,.82],['aVer',159,869,250,.26,.92,.4],['aRate',1510,869,254,.74,.92,.4]];
 function repaint(paint=true){const d=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight,tall=h>w,f=Math.min(1,h/w/2.1),wide=Math.min(w/W,h/H),k=tall?w/900:wide;
   const ox=tall?0:(w-W*k)/2,oy=tall?h*.5+w*.262*f+h*.03-668*k:(h-H*k)/2,q=tall?-731:0;
   if(paint){sky.width=flow.width=w*d;sky.height=flow.height=h*d;paintHome(sky,k*d,ox*d,oy*d,q);view2={k:k*d,ox:ox*d,oy:oy*d,q}}
@@ -441,7 +441,6 @@ const tell = text => { $('info').querySelector('p').textContent = text; $('info'
 const RATE_URL = ''; // put your store or feedback link here
 $('aProf').onclick = openProfile;
 $('aMsg').onclick = openMessages;
-$('aShop').onclick = $('aStore').onclick = openShop;
 // tapping the dark area around Settings or About closes it
 for (const d of [$('set'), $('info')]) d.addEventListener('click', e => {
   const r = d.getBoundingClientRect();
@@ -548,12 +547,7 @@ requestAnimationFrame(live);
 addEventListener('appinstalled', () => tell('Installed. Close Chrome and open TwinTrek from your home screen.'));
 $('aAbout').onclick = () => tell('TwinTrek: two friends, one forest. Reach the gate together. All rights reserved by ByteCraftStudios.');
 $('aRate').onclick = () => RATE_URL ? open(RATE_URL) : tell('Rating is coming soon.');
-$('aShare').onclick = async () => {
-  try {
-    if (navigator.share) await navigator.share({ title: 'TwinTrek', url: location.origin });
-    else { await navigator.clipboard.writeText(location.origin); tell('Game link copied.'); }
-  } catch {}
-};
+$('aShare').onclick = openShop;
 const fill = () => {
   const girl = S.look.g === 'girl';
   const pic = portrait(S.look, girl); if ($('aFace').src !== pic) $('aFace').src = pic; badge(fresh);

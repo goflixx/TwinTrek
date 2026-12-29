@@ -3,7 +3,7 @@
 // The host owns progress (S) and sends it in 'st'. The old desert tasks are in git history.
 (()=>{
 const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
-const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
+const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,GAP=1.6,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
 let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,lad=false,auto=false;
 const FOOT=LEDGE[0]-.55;                      // stand here to climb: close to the ladder, not inside the wall
@@ -14,8 +14,8 @@ const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
 // the two characters by their own number, which stays the same when a solo player switches
 const byKid=()=>me?[F,P]:[P,F];
 // no bumping into each other at the face of the stone: there is room to stand side by side
-window.TwinTrekBeside=nx=>mine()&&!!S&&!S.done&&F.y<.2&&F.x>S.bx-1.5&&F.x<S.bx-1&&nx>S.bx-1.9;
-window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<1.15)||(y<H-.3&&x>LEDGE[0]-.55&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
+window.TwinTrekBeside=nx=>mine()&&!!S&&!S.done&&F.y<.2&&F.x>S.bx-GAP-.35&&F.x<S.bx-GAP+.15&&nx>S.bx-GAP-.75;
+window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<GAP)||(y<H-.3&&x>LEDGE[0]-.55&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
 
 // ---------- painted stone and signs, made in code ----------
 const rnd2=i=>{const v=Math.sin(i*127.1)*43758.5453;return v-Math.floor(v)};
@@ -65,6 +65,7 @@ function make(){
   slab([[MOUTH,0],[MOUTH,TOP],[OUT+4,TOP],[OUT+4,0]],'#b49a78',-2.45,true);
   slab([[MOUTH,0],[MOUTH,CEIL],[DEEP,CEIL],[DEEP+.6,0]],'#4c3a2c',-2.4,true);       // the shaded tunnel wall
   B(W+4,.12,3.6,mid+2,.02,-.6,'#8f7a60');
+  B(OUT+4-DEEP,.3,4.2,(DEEP+OUT+4)/2,TOP+.15,-.4,'#6a5236');                  // the ceiling: no sky above the walls
   B(W+4,.7,16,mid+2,-.24,9.2,'#4a3b2c');
   for(let x=IN+8.2;x<OUT;x+=5.2)B(.8,.7,2.2,x,7.5,-1.9,'#7a6248');              // ceiling beams
   const carving=art2(1024,128,g=>{g.fillStyle='#4a2f18';g.fillRect(0,0,1024,128);g.fillStyle='#a88654';g.fillRect(0,8,1024,112);g.strokeStyle='#3a2010';for(let i=0;i<14;i++)sign(g,(i*3+1)%4,40+i*73,64,30)});
@@ -131,7 +132,7 @@ function make(){
 function run(dt){const who=byKid();
   // 1: shoulder to shoulder. The stone moves only while both lean on its face
   S.moving=false;
-  if(!S.done){const face=S.bx-1.15,both=solo?keys.r:keys.r&&want;
+  if(!S.done){const face=S.bx-GAP,both=solo?keys.r:keys.r&&want;
     if(both&&who.every(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1)){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.done=true;sfx('win')}}}
   who.forEach((p,i)=>{if(!press[i])return;const other=who[1-i];
     // 2: the one on top lets the ladder down
@@ -208,7 +209,7 @@ function hunt(dt,t){const A=window.TwinTrekDesert;if(!A)return;
 // walls and doors stop this phone's own player
 function solid(px,py,dt){
   const wall=(x,half,top,open)=>{if(!open&&P.y<top&&Math.abs(P.x-x)<half){const left=px<x;P.x=x+(left?-half:half);P.vx=0;return left}};
-  if(wall(S.bx,1.15,2.2,S.done)&&keys.r)P.pushing=true;
+  if(wall(S.bx,GAP,2.2,S.done)&&keys.r)P.pushing=true;
   wall(DOOR,.65,4.6,S.lock);wall(SEAL,.65,4.6,S.open);
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
   // pulling yourself up from your friend's shoulders
@@ -222,6 +223,7 @@ function solid(px,py,dt){
   if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?FOOT:LEDGE[1]+.3;P.vx=0}}
 
 window.TwinTrekStone={masonry,fire,sign,art2};
+window.TwinTrekTask1={get S(){return S},get R(){return R}};
 const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;lad=false;fade=1;R=make()};
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
   if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:Math.min(P.x,FOOT+.1),y:P.y};sfx('box');return}   // hands reach the edge
@@ -243,9 +245,11 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     sun.intensity*=1-.92*k;hemi.intensity*=1-.68*k;
     if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
     // look down a little while both shoulder the stone, so both are seen side by side
-    const face=S.bx-1.15,near=[P,F].map(p=>!S.done&&p.y<.2&&p.x>face-.9&&p.x<face+.5);
-    R.peek+=((near[0]&&near[1]?1:0)-R.peek)*.08;c.position.y+=2.2*R.peek;c.position.x-=6.5*R.peek;c.lookAt(camX,camY+1+.7*k-.4*R.peek,0);
+    const face=S.bx-GAP,near=[P,F].map(p=>!S.done&&p.y<.2&&p.x>face-.9&&p.x<face+.5);
+    R.peek+=((near[0]&&near[1]?1:0)-R.peek)*.08;c.position.y+=1.8*R.peek;c.position.x-=1.8*R.peek;c.lookAt(camX,camY+1+.7*k-.4*R.peek,0);
     [0,1].forEach(i=>{R.side[i]+=((near[i===me?0:1]?1:0)-R.side[i])*.15;kids[i].position.z+=((i?.62:-.62)-kids[i].position.z)*R.side[i]});
+    // a friend's position is guessed ahead over the network: never draw anyone inside the stone
+    if(!S.done)kids.forEach(k=>{const q=k.position;if(q.y<2.2&&q.x<R.bx)q.x=Math.min(q.x,R.bx-GAP)});
     // climbing: hand over hand on the rungs, knees stepping up
     [0,1].forEach(i=>{const p=i===me?P:F,pull=i===me&&climb;
       if(!pull&&!(S.rope&&p.y>.06&&p.y<H-.03&&p.x>FOOT-.35&&p.x<LEDGE[0]+.05))return;
@@ -483,9 +487,10 @@ let bag={by:-1,placed:false},up=-1,item,lean;   // by: which player picked up th
 function ladder(h){const l=new THREE.Group(),m=new THREE.MeshPhongMaterial({color:'#9a6a34',map:TEX.wood||null});
   const part=(w,ht,d,x,y)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,ht,d),m);o.position.set(x,y,0);o.castShadow=true;l.add(o)};
   for(const x of[-.3,.3])part(.09,h,.09,x,h/2);for(let y=.3;y<h;y+=.38)part(.6,.07,.07,0,y);return l}
-function props(){item=ladder(2.6);item.position.set(SPOT,0,-.85);item.rotation.z=-.22;
+function props(){item=new THREE.Group();item.position.set(SPOT,0,-.85);
+  for(let i=0;i<4;i++){const f=ladder(1.1);f.rotation.z=Math.PI/2;f.position.set(.55,.12+i*.11,(i%2)*.06);f.scale.x=.55;item.add(f)}
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,8,32,5.2),new THREE.MeshBasicMaterial({color:'#ffd45a'}));ring.position.set(0,1.3,.12);item.add(ring);world.add(item);
-  lean=ladder(5);lean.position.set(WX-.5,0,-.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.1);lean.visible=false;world.add(lean)}
+  lean=ladder(TOP+.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.5,0,-.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.1);lean.visible=false;world.add(lean)}
 const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
 const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
 // only the player who picked something up sees it in the bag
@@ -544,7 +549,7 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   const foot=WX-.75;
   if(up<0&&bag.placed&&P.buf>0&&Math.abs(P.x-foot)<.7){up=P.y;P.buf=0}
   if(up>=0){up=Math.min(TOP,up+1.9*dt);Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});
-    if(up>=TOP&&(solo||!me&&F.y>TOP-.35&&Math.abs(F.x-WX)<2)){playing=false;finish(level+1)}}
+    }
   else if(P.x>WX-.7){P.x=WX-.7;P.vx=0}
   if(swing){const s=swing,dir=keys.r-keys.l;// press → as it goes forward and ← as it comes back to build the swing
     s.w+=(-22/LEN*Math.sin(s.a)+dir*1.15*Math.cos(s.a)-s.w*.22)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
@@ -594,6 +599,7 @@ const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
 const oldBuild=build;build=function(n){held=false;pal=null;near=0;window.TwinTrekCalm=false;oldBuild(n);if(!mine())return;stall();
   apple=fruit(.14);apple.visible=false;world.add(apple);
   hearts=Array.from({length:8},()=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:heart,transparent:true,depthWrite:false}));h.visible=false;world.add(h);return h})};
+window.TwinTrekFeed={get pal(){return pal},get held(){return held},get apple(){return apple}};
 // pose the camel: walking, standing, or head down to eat
 function animate(dt,walking,dip){const a=pal.a;clock+=dt;
   a.pose(walking?{x0:0,x1:1e4,speed:1.6,rest:1,phase:0}:{x0:0,x1:0,speed:1,rest:4,phase:((1+Math.min(.5,dip)*4-clock)%10+10)%10,graze:dip>0},clock)}
@@ -625,4 +631,142 @@ const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!apple)return;c
 window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root.position.x)/2:P.x,y=P.y;
   c.position.x+=(x-c.position.x)*near;c.position.y+=(y+2.4-c.position.y)*near;c.position.z+=(5.8-c.position.z)*near;
   c.lookAt(camX+(x-camX)*near,camY+1+(y+1.2-camY-1)*near,0)};
+})();
+
+// Map 4 ending: stand on the last wall, parachute to the boat, sail away
+(()=>{
+const WX=251,TOP=4.6,BX=WX+10,SEA=.35,mine=()=>level===3;
+const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
+let g,boat,water,chute,mate,fly=0,sail=0,done=false;
+const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
+function add(geo,c,x,y,z,p=g){const m=new THREE.Mesh(geo,typeof c==='string'?M(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
+function make(){
+  scene.traverse(o=>{if(o.material&&!o.material.isShaderMaterial&&!kids.some(k=>k.getObjectById(o.id)))[].concat(o.material).forEach(m=>m.clippingPlanes=[cut])});
+  g=new THREE.Group();world.add(g);fly=sail=0;done=false;
+  water=add(new THREE.PlaneGeometry(140,90,60,40),new THREE.MeshPhongMaterial({color:'#1688a8',specular:'#bfefff',shininess:70,flatShading:true}),WX+72,SEA,-25);water.rotation.x=-Math.PI/2;
+  add(B(5,.6,70),'#e2c38c',WX+3,.15,-20).rotation.z=-.09;                  // beach
+  for(let i=0;i<40;i++)add(B(.5,.04,.7+R(i)),'#f4fbff',WX+5.6+R(i+1)*.7,SEA+.06,-38+i*1.3);  // foam
+  for(let i=0;i<90;i++){const x=i<45?WX+1+R(i)*4.5:WX-3+R(i)*2.5,z=i%2?2+R(i+3)*2:-3-R(i+4)*14;
+    add(new THREE.DodecahedronGeometry(.12+R(i+7)*(i%9?.25:.8)),['#8f7a66','#a98e70','#6f6256'][i%3],x,.35,z).rotation.set(R(i)*3,R(i+2)*3,0)}
+  // carved stone courses and battlements on the wall
+  for(let row=0;row<9;row++)for(let k=0;k<12;k++){const z=-3-k*1.05-(row%2)*.5;add(B(.8,.47,1),['#b98f60','#a87f54','#c69c6c'][(row*5+k)%3],WX,.25+row*.5,z);if(row===8&&k%2)add(B(.8,.5,.6),'#b98f60',WX,4.75,z)}
+  for(const[x,z,h]of[[WX+2,-4,4.2],[WX+3.5,-9,5.2],[WX-4,-5,4.6],[WX+4,3,3.2]]){   // palms
+    for(let i=0;i<8;i++)add(new THREE.CylinderGeometry(.17-i*.01,.2-i*.01,h/8+.05,8),i%2?'#7a5232':'#8b603c',x+i*i*.012,(i+.5)*h/8,z);
+    for(let i=0;i<9;i++){const a=i*.7,l=new THREE.Group();l.position.set(x+.6,h,z);l.rotation.y=a;g.add(l);
+      add(new THREE.ConeGeometry(.3,2.1,4),i%2?'#3f7f2c':'#579a36',.9,-.15,0,l).rotation.z=-1.85}}
+  for(let i=0;i<9;i++)add(new THREE.ConeGeometry(7+R(i)*6,6+R(i+3)*7,7),i%2?'#8d7f9c':'#a08a92',WX+i*13,2,-62-R(i+5)*8);   // far hills
+  boat=new THREE.Group();boat.position.set(BX,SEA,0);g.add(boat);
+  const hull=add(new THREE.CylinderGeometry(1,.6,4.6,12,1,false,0,Math.PI),'#7a4a28',0,.45,0,boat);hull.rotation.z=Math.PI/2;hull.rotation.x=Math.PI;hull.scale.z=1.1;
+  add(B(4.4,.1,1.9),'#a9743f',0,.45,0,boat);
+  for(const z of[-1,1]){add(B(4.7,.14,.14),'#5c361c',0,.8,z,boat);for(let x=-2;x<=2;x+=.8)add(B(.1,.4,.1),'#5c361c',x,.6,z,boat)}
+  add(new THREE.CylinderGeometry(.08,.11,4,8),'#5c361c',.3,2.4,-.8,boat);
+  const s=add(new THREE.PlaneGeometry(1.9,2.6,6,1),new THREE.MeshPhongMaterial({color:'#f3e6c8',side:THREE.DoubleSide}),1.35,2.9,-.8,boat);
+  const a=s.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.cos(a.getX(i)*1.5)*.35);s.geometry.computeVertexNormals();
+  chute=new THREE.Group();world.add(chute);chute.visible=false;
+  for(let i=0;i<8;i++)add(new THREE.SphereGeometry(1.1,3,6,i*Math.PI/4,Math.PI/4,0,1.2),new THREE.MeshPhongMaterial({color:i%2?'#e8473f':'#fff1d0',side:THREE.DoubleSide}),0,1.5,0,chute);
+  for(const x of[-.85,.85]){const r=add(B(.02,1.6,.02),'#333333',x/2,1.2,0,chute);r.rotation.z=-x*.6}
+  mate=chute.clone();mate.visible=false;world.add(mate);
+}
+const oldBuild=build;build=function(n){oldBuild(n);g=null;gl.localClippingEnabled=mine();if(mine())make()};
+const oldRestart=restart;restart=function(a){fly=sail=0;done=false;if(boat)boat.position.x=BX;oldRestart(a)};
+const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!g)return;
+  const a=water.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.sin(a.getX(i)*.8+t*1.8)*.09+Math.cos(a.getY(i)*.9+t*1.3)*.08);a.needsUpdate=true;
+  boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
+  const seat=BX+(solo||me?-1:.2),deck=SEA+.5;
+  if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5&&P.buf>0){fly=.001;P.buf=0;sfx('box')}
+  if(fly){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
+    Object.assign(P,{x:x0+(seat+boat.position.x-BX-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
+    if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}}
+  if(!solo&&F.x>WX&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
+  if(solo&&fly===1){F.x=F.tx=P.x+1.2;F.y=P.y}
+  if(fly===1&&(solo||F.x>WX+5&&F.y<2)){sail+=dt;boat.position.x=BX+Math.max(0,sail-1)*2.2;
+    if(sail>8&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}}
+};
+})();
+
+// Map 4: the friend never sinks into stone, both phones see the apple and camel,
+// and pushing the great stone opens a roof hatch that lowers a ladder.
+(()=>{
+const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
+const BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,DOOR=101.6,SEAL=109.6,FOOT=LEDGE[0]-.55,LX=LEDGE[0]-.14,ROOF=4.75,DROP=2;
+const T=()=>window.TwinTrekTask1,Feed=()=>window.TwinTrekFeed;
+let X=null,pal=null,sent=0,wasOn=false,near=0,clock=0;
+
+// ---------- 1. the friend stays outside walls, stones and doors ----------
+function keepOut(p,px){const{S,R}=T();if(!S||!R)return;
+  for(const[x,half,top,open]of[[R.bx,1.15,2.2,S.done],[DOOR,.65,4.6,S.lock],[SEAL,.65,4.6,S.open]])
+    if(!open&&p.y<top&&Math.abs(p.x-x)<half)p.x=x+(px<x?-half:half);
+  if(p.x>FOOT&&p.x<LEDGE[1]+.3&&p.y<H-.3){
+    if(px>=LEDGE[0]&&px<=LEDGE[1])p.y=H;else p.x=px<(LEDGE[0]+LEDGE[1])/2?FOOT:LEDGE[1]+.3}}
+const oldFollow=follow;follow=function(dt){const px=F.x;oldFollow(dt);if(mine())keepOut(F,px)};
+
+// ---------- 3. roof hatch and lowering ladder ----------
+function make(){const g=new THREE.Group();world.add(g);
+  const mat=(c,map)=>new THREE.MeshPhongMaterial({color:c,map:map||null,shininess:6});
+  const box=(w,h,d,c,x,y,z,map,par=g)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,map));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;par.add(m);return m};
+  const stone=window.TwinTrekStone.masonry;
+  box(3.2,2.7,3,'#a98c66',LX,ROOF+1.35,-.75,stone);                       // thick roof that hides the ladder
+  box(1,.04,.8,'#070504',LX,ROOF-.02,.35);                                 // the dark opening
+  for(const d of[-.62,.62])box(.22,.2,1,'#d6bc94',LX+d,ROOF-.08,.35,stone);
+  const doors=[-1,1].map(s=>{const m=box(.52,.14,.9,'#8a7050',LX+s*.26,ROOF-.1,.35,stone);box(.08,.05,.5,'#b08438',-s*.14,-.09,0,null,m);return{m,s}});
+  const ray=new THREE.Mesh(new THREE.PlaneGeometry(1,ROOF),new THREE.MeshBasicMaterial({color:'#ffe2a0',transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+  ray.position.set(LX,ROOF/2,-.1);g.add(ray);
+  const ropes=[-.3,.3].map(z=>box(.035,1,.035,'#c2a066',LX,ROOF,.35+z));
+  const l=T().R.ladder;                                                      // detail on the ladder itself
+  l.children.forEach(m=>{if(m.geometry.type==='CylinderGeometry'){m.material.map=TEX.wood||null;m.material.needsUpdate=true}});
+  for(const z of[-.3,.3]){const hook=new THREE.Mesh(new THREE.TorusGeometry(.12,.03,8,14,4.2),mat('#c89a3c'));hook.position.set(.06,.04,z);l.add(hook);
+    box(.14,.12,.14,'#b08438',0,-H+.06,z,null,l)}
+  X={doors,ray,ropes,t:0,open:0,shut:false}}
+function hatch(dt){const{S,R}=T(),l=R.ladder;
+  if(S.done){if(!X.t&&!S.rope)sfx('box');X.t=S.rope?DROP+1:X.t+dt}
+  const down=Math.max(0,Math.min(1,(X.t-.5)/(DROP-.5)));
+  if(host()&&S.done&&!S.rope&&X.t>=DROP){S.rope=true;sfx('win')}            // climbable once it lands
+  const up=p=>p.x>LEDGE[1]||(p.x>LEDGE[0]+.6&&p.y>H-.4);
+  if(S.rope&&up(P)&&(gone||up(F)))X.shut=true;                              // both are up: the roof closes
+  const want=X.shut?0:S.done?1:Math.max(0,Math.min(1,(R.bx-BLOCK)/(SLOT-BLOCK)))*.8;
+  X.open+=(want-X.open)*Math.min(1,dt*3);
+  X.doors.forEach(d=>d.m.position.x=LX+d.s*(.26+.55*X.open));
+  X.ray.material.opacity=.22*X.open;
+  R.coil.visible=false;l.visible=S.done||S.rope;l.scale.y=1;
+  const top=ROOF+H+.1;l.position.y=top+(H-top)*down;l.rotation.z=down<1?Math.sin(X.t*9)*.03*(1-down):0;
+  X.ropes.forEach(r=>{const len=ROOF-l.position.y;r.visible=S.done&&down<1&&len>0;r.scale.y=Math.max(.01,len);r.position.y=ROOF-len/2})}
+
+// ---------- 2. the apple and the camel, on both phones ----------
+function tellFriend(){const now=performance.now(),f=Feed(),q=f.pal,on=!!(q||f.held);
+  if(solo||(!on&&!wasOn)||(on&&now-sent<80))return;sent=now;wasOn=on;
+  const m={t:'camel',level,held:f.held};
+  if(q){const r=q.a.root;Object.assign(m,{i:window.TwinTrekDesert.animals.indexOf(q.a),mode:q.mode,mt:q.t,side:q.side,x:r.position.x,y:r.position.y,z:r.position.z,ry:r.rotation.y})}
+  send(m)}
+function mirror(dt,t){const m=pal,apple=X.apple;apple.visible=false;X.hearts.forEach(h=>h.visible=false);
+  if(!m||gone)return;
+  const a=window.TwinTrekDesert.animals[m.i];
+  if(a){a.held=true;const r=a.root;r.visible=true;r.position.set(m.x,m.y,m.z);r.rotation.y=m.ry;clock+=dt;
+    const walking=m.mode==='come'||m.mode==='go',dip=m.mode==='love'?Math.min(.08,m.mt*.12):m.mode==='eat'?m.mt*.8:0;m.mt+=dt;
+    a.pose(walking?{x0:0,x1:1e4,speed:1.6,rest:1,phase:0}:{x0:0,x1:0,speed:1,rest:4,phase:((1+Math.min(.5,dip)*4-clock)%10+10)%10,graze:dip>0},clock);
+    if(m.mode==='thank')a.fed=true}
+  apple.visible=m.held||m.mode==='eat';
+  if(apple.visible){const hand=kids[1-me].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(apple.position);apple.position.y+=.05;apple.position.z+=.08;apple.scale.setScalar(1);
+    if(a&&m.mode==='eat'){const k=Math.min(1,m.mt/.7);apple.position.lerp({x:m.x-m.side*1.85*a.scale,y:m.y+.8*a.scale,z:m.z},k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,m.mt-.8)/1.1));apple.visible=m.mt<1.9}}
+  if(['love','eat','thank'].includes(m.mode)){window.TwinTrekCalm=true;
+    X.hearts.forEach((h,i)=>{const k=(t*.6+i/6)%1;h.visible=true;h.position.set(m.x-m.side*1.2+Math.sin(i*2.4+t)*.45,m.y+1.6+k*1.7,m.z+.3);h.scale.setScalar(.35*Math.sin(k*3.14)+.01)})}}
+// one close-up for both phones: it frames both players and the camel
+window.TwinTrekClose=c=>{if(!mine())return;const f=Feed(),q=f.pal,xs=[];
+  if(q||f.held)xs.push(q?q.a.root.position.x:P.x);
+  if(pal&&!gone&&!solo)xs.push(pal.mode?pal.x:F.x);
+  const on=xs.length>0;near+=((on?1:0)-near)*.05;
+  if(on){xs.push(P.x);if(!gone)xs.push(F.x);const a=Math.min(...xs),b=Math.max(...xs);X.fx=(a+b)/2;X.fz=Math.max(6.5,((b-a)/2+2)/(.466*c.aspect));X.fy=gone?P.y:(P.y+F.y)/2}
+  if(near<.01||X.fx===undefined)return;
+  c.position.x+=(X.fx-c.position.x)*near;c.position.y+=(X.fy+2.6-c.position.y)*near;c.position.z+=(X.fz-c.position.z)*near;
+  c.lookAt(camX+(X.fx-camX)*near,camY+1+(X.fy+1.2-camY-1)*near,0)};
+
+const oldBuild=build;build=function(n){pal=null;X=null;near=0;wasOn=false;oldBuild(n);if(!mine())return;make();
+  X.apple=Feed().apple.clone();world.add(X.apple);
+  const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');q.fillStyle='#ff3d6e';q.font='56px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('♥',32,34);
+  const tex=new THREE.CanvasTexture(c);
+  X.hearts=Array.from({length:6},()=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));h.visible=false;world.add(h);return h})};
+const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!X||!T().R)return;
+  hatch(dt);if(playing)tellFriend();mirror(dt,t)};
+const oldConnect=connect;connect=function(...a){oldConnect(...a);pal=null;ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
+  if(m.t==='camel'&&m.level===level&&mine())pal=m.held||m.mode?m:null})};
 })();
