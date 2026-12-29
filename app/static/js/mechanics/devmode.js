@@ -1,11 +1,12 @@
 // Developer mode (solo and online). Tap "Cleared x of 4 maps" or the in-game "Level" bar 5 times, then type the developer ID.
 (()=>{
-const DEV_ID='harshi-dev';                 // change this to your own ID
+// the ID is kept on the server (DEV_ID in Koyeb), never in these files
 let on=false,fly=false,god=false,up=0,down=0,taps=0,timer=0,used=false,matePower=false;
 try{on=sessionStorage.getItem('dev')==='1'}catch{}
 const active=()=>on;
 // the friend's phone is told, so both stay on the same checkpoint and map
-const tell=m=>{if(!solo)send({t:'dev',level,...m})};
+let key='';try{key=sessionStorage.getItem('devkey')||''}catch{}
+const tell=m=>{if(!solo&&key)send({t:'dev',level,key,...m})};
 const power=()=>{if(fly||god)used=true;tell({power:fly||god})};
 
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -80,11 +81,17 @@ const lastLink=connect;connect=function(...args){matePower=false;lastLink(...arg
   if('map'in m)mapDone(m.map);else if('cp'in m)jump(m.cp);else if(m.again)restart(false)})};
 
 const setMode=v=>{on=window.devOn=v;if(!v){setFly(false);god=false;power();box.querySelector('.lit')?.classList.remove('lit')}box.classList.remove('min');
-  try{sessionStorage.setItem('dev',v?'1':'0')}catch{}
+  try{sessionStorage.setItem('dev',v?'1':'0');if(!v)sessionStorage.removeItem('devkey')}catch{}
+  if(!v)key='';
   if(!playing)pick=null;cards()};
 // blur first, so the phone keyboard goes away with the box
 const shut=()=>{input.blur();input.value='';note.textContent='';dlg.close()};
-const unlock=()=>{if(input.value.trim()!==DEV_ID){note.textContent='Wrong ID';return}shut();setMode(true)};
+const unlock=async()=>{note.textContent='Checking…';
+  try{const r=await fetch('/api/dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:input.value})});
+    if(!r.ok){note.textContent=(await r.json().catch(()=>({}))).detail||'Wrong ID';return}
+    key=(await r.json()).key;try{sessionStorage.setItem('devkey',key)}catch{}
+    shut();setMode(true)}
+  catch{note.textContent='No internet. Try again.'}};
 no.onclick=shut;ok.onclick=unlock;
 dlg.oncancel=()=>{input.blur();input.value='';note.textContent=''};
 input.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();unlock()}};
@@ -101,4 +108,6 @@ $('hud').style.cssText+=';pointer-events:auto;cursor:pointer';
 for(const id of['done','hud'])$(id).addEventListener('click',tap5);
 window.devOn=on;
 if(on)cards();
+// still allowed? The ID may have been changed on the server
+if(on)fetch('/api/dev',{headers:{'X-Dev-Key':key}}).then(r=>r.json()).then(d=>{if(!d.ok)setMode(false)}).catch(()=>{});
 })();
