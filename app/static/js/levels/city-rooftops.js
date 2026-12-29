@@ -167,3 +167,24 @@ const oldStep=step;step=function(dt,t){
   for(const p of solo?[P,F]:[P])if(onRope(p)){p.x=Math.min(R1,p.x+9*h);p.y=rope(p.x)-HAND;p.vy=p.vx=0;p.on=null;if(p===F)F.tx=F.x,F.ty=F.y}
 };
 })();
+
+// ---------- city ambience: a low traffic hum with horns, bells and birds, as soft as map 4's wind ----------
+(()=>{
+let hum=null,next=0;
+const beep=(f,d,at,v=.022)=>{tone(f,d,'sawtooth',v,f*.99,at);tone(f*1.26,d,'triangle',v,f*1.25,at)};
+const SOUNDS=[
+  ()=>{beep(392,.22,0);beep(392,.34,.3)},                                                  // car: beep beeep
+  ()=>{for(let i=0;i<3;i++)beep(587,.09,i*.13,.018)},                                      // scooter
+  ()=>{beep(233,.6,0,.02)},                                                                // far bus
+  ()=>{for(const at of[0,.09,.18,.5,.59])tone(2100,.16,'triangle',.03,2050,at)},           // cycle bell
+  ()=>{for(let i=0;i<4;i++)tone(2600+Math.random()*700,.08,'sine',.025,3600,i*.14)},       // birds
+  ()=>{for(const[f,v]of[[660,.035],[1320,.015],[1785,.008]])tone(f,2.2,'sine',v)},         // temple bell
+  ()=>{grit(2.2,.07,'lowpass',180,1,0,520)}];                                              // a vehicle going by
+setInterval(()=>{const on=playing&&level===2&&window.TwinTrekSound();if(!ac||(!hum&&!on))return;
+  if(!hum){const b=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=(v+.02*(Math.random()*2-1))/1.02;d[i]=v*3.5}
+    const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;n.loop=true;f.type='lowpass';f.frequency.value=320;g.gain.value=0;n.connect(f).connect(g).connect(ac.destination);n.start();hum=g}
+  // the city fades away along the zip line
+  const near=on?Math.max(0,Math.min(1,(360-P.x)/70)):0,now=ac.currentTime;
+  hum.gain.setTargetAtTime(near*(.09+Math.sin(now*.31)*.025),now,.6);
+  if(near>.3&&now>next){SOUNDS[Math.random()*SOUNDS.length|0]();next=now+1.8+Math.random()*3.2}},300);
+})();
