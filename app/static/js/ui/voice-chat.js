@@ -188,7 +188,7 @@ const open = show => {
 el('vcMsg').onclick = () => open(el('vcBox').hidden);
 el('vcPop').onclick = () => open(true);
 // a tap anywhere outside closes the message window
-addEventListener('pointerdown', e => { if (!e.target.closest('#vc, #vcBox, #vcPop, #kb')) { open(false); el('vcText').blur(); } }, true);
+addEventListener('pointerdown', e => { if (!e.defaultPrevented && !e.target.closest('#vc, #vcBox, #vcPop, #kb')) { open(false); el('vcText').blur(); } }, true);
 el('vcSend').onclick = () => { say(el('vcText').value); el('vcText').value = ''; };
 el('vcQuick').onclick = e => { if (e.target.tagName === 'BUTTON') { say(e.target.textContent); e.target.blur(); } };
 // keep typing from moving the character
