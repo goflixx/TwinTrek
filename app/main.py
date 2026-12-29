@@ -1,6 +1,8 @@
 """TwinTrek FastAPI application."""
 
 import hashlib
+import html
+import os
 import re
 import time
 from pathlib import Path
@@ -48,6 +50,18 @@ def page(name, media=None):
         return HTMLResponse(re.sub(r'((?:src|href)="/static/[^"?]+\.(?:js|css))"', rf'\1?v={VERSION}"', html))
     return serve
 
+
+def legal(name):   # privacy policy and account deletion pages, needed by app stores
+    def serve():
+        text = (TEMPLATES_DIR / name).read_text(encoding="utf-8")
+        mail = html.escape(os.getenv("CONTACT_EMAIL", "").strip())
+        contact = f'<a href="mailto:{mail}">{mail}</a>' if mail else "the contact email on our app store page"
+        return HTMLResponse(text.replace("{{CONTACT}}", contact))
+    return serve
+
+
+for url, name in (("/privacy", "privacy.html"), ("/delete-account", "delete-account.html")):
+    app.add_api_route(url, legal(name))
 
 for url, name in (
     ("/", "index.html"),
