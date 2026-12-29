@@ -795,6 +795,8 @@ const oldStep=step;step=function(dt,t){
     if(hand){hand=0;if(here(P)&&here(F)){if(solo||!me){if(!done){done=true;playing=false;finish(level+1)}}else send({t:'row',level,end:1})}}}
   if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me);F.y=F.ty=deck;F.vy=0;if(!fly&&P.x<WX)say('Now your other child: climb the ladder and jump')}
 };
+// offline: no switching from the first jump until both are on the snow, so nobody leaves their seat
+const oldTrySwap=trySwap;trySwap=function(dt){if(mine()&&solo&&!land&&(fly||boarded[0]||boarded[1])){wantSwap=0;return}oldTrySwap(dt)};
 window.TwinTrekAshore=()=>fly===1;   // past the wall: the wall no longer holds anyone back
 // one camera for both players: it always holds the two of them, never just one
 window.TwinTrekSeaCam=c=>{if(!mine()||!g)return false;const two=gone?[P]:[P,F],xs=two.map(p=>p.x),ys=two.map(p=>p.y);
