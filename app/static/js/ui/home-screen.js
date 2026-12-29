@@ -188,7 +188,7 @@ const v=g.createRadialGradient(x0+X/2,y0+Y/2,Math.max(X,Y)*.28,x0+X/2,y0+Y/2,Mat
 
 // ---- Wooden buttons and title, same style as before, made with CSS and SVG ----
 const ico=d=>`<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="${d}"/></svg>`;
-const GEAR=ico('M10 2h4l.5 3 2 1L19 4l2 3-2 3v3l3 1-1 4-3-.5-2 2v3h-4l-1-3h-2l-2 2-3-3 2-2-1-2-3-.5v-4l3-.5 1-2-2-3 3-3 3 2 2-1zM12 8a4 4 0 100 8 4 4 0 000-8z');
+const GEAR=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.700 1.700 0 0 0-1.870-.34 1.700 1.700 0 0 0-1 1.560V21a2 2 0 1 1-4 0v-.09a1.700 1.700 0 0 0-1.110-1.560 1.700 1.700 0 0 0-1.870.34l-.06.06a2 2 0 1 1-2.830-2.830l.06-.06a1.700 1.700 0 0 0 .34-1.870 1.700 1.700 0 0 0-1.560-1H3a2 2 0 1 1 0-4h.09a1.700 1.700 0 0 0 1.560-1.110 1.700 1.700 0 0 0-.34-1.870l-.06-.06a2 2 0 1 1 2.830-2.830l.06.06a1.700 1.700 0 0 0 1.870.34H9a1.700 1.700 0 0 0 1-1.560V3a2 2 0 1 1 4 0v.09a1.700 1.700 0 0 0 1 1.560 1.700 1.700 0 0 0 1.870-.34l.06-.06a2 2 0 1 1 2.830 2.830l-.06.06a1.700 1.700 0 0 0-.34 1.870V9a1.700 1.700 0 0 0 1.560 1H21a2 2 0 1 1 0 4h-.09a1.700 1.700 0 0 0-1.510 1z"/></svg>`;
 const STAR=ico('M12 1l3.3 7 7.7 1-5.6 5.3 1.4 7.7-6.800-3.800L5.2 22l1.4-7.700L1 9l7.7-1z');
 // a leaf 100 long, painted once on a canvas: toothed edge, pointed tip, veins, folds and blemishes
 const leafPics={};
@@ -438,15 +438,27 @@ document.body.insertAdjacentHTML('beforeend', `<dialog id="set"><h2>Settings</h2
 $('mid').querySelector('.lead').insertAdjacentHTML('beforeend', '<button id="aHome">Home</button>');
 
 const tell = text => { $('info').querySelector('p').textContent = text; $('info').showModal(); };
-const RATE_URL = ''; // put your store or feedback link here
+// after the Play Store upload: 'https://play.google.com/store/apps/details?id=YOUR.APP.ID'
+const RATE_URL = '';
+// coin packs. Purchases stay off until Google Play Billing is connected.
+const PACKS = [[100,'Starter pack'],[500,'Explorer pack'],[1200,'Treasure pack']];
+document.body.insertAdjacentHTML('beforeend', `<dialog id="rate" class="sheet" aria-labelledby="rateT"><h2 id="rateT">Rate TwinTrek</h2><p>Your rating helps other players find the game.</p><button id="rateGo" class="main"></button><form method="dialog"><button>Not now</button></form></dialog>
+<dialog id="store" class="sheet" aria-labelledby="storeT"><h2 id="storeT">Coin store</h2><p>Balance: <b id="stBal"></b> coins</p><div class="item"><i></i><span><b>Daily reward</b><small id="stMsg" role="status"></small></span><button id="stFree"></button></div>${PACKS.map(([n,name])=>`<div class="item"><i></i><span><b>${n} coins</b><small>${name}</small></span><button disabled>Coming soon</button></div>`).join('')}<form method="dialog"><button>Close</button></form></dialog>`);
+const storeState = msg => {
+  const done = S.daily === today();
+  $('stBal').textContent = S.coins;
+  $('stFree').textContent = done ? 'Claimed' : 'Claim free'; $('stFree').disabled = done;
+  $('stMsg').textContent = msg || (done ? 'Come back tomorrow' : '5 free coins');
+};
 $('aProf').onclick = openProfile;
 $('aMsg').onclick = openMessages;
 // tapping the dark area around Settings or About closes it
-for (const d of [$('set'), $('info')]) d.addEventListener('click', e => {
+for (const d of [$('set'), $('info'), $('rate'), $('store')]) d.addEventListener('click', e => {
   const r = d.getBoundingClientRect();
   if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
 });
-$('aPlus').onclick = async () => { const m = await claim(); if (m) tell(m); };
+$('aPlus').onclick = $('aShop').onclick = e => { e.stopPropagation(); storeState(); if (!$('store').open) $('store').showModal(); };
+$('stFree').onclick = async () => { $('stFree').disabled = true; const m = await claim(); storeState(m); };
 $('aPlay').onclick = openPlay;
 const sync2 = () => {
   labels();
@@ -546,7 +558,11 @@ const live = ms => {
 requestAnimationFrame(live);
 addEventListener('appinstalled', () => tell('Installed. Close Chrome and open TwinTrek from your home screen.'));
 $('aAbout').onclick = () => openAbout();
-$('aRate').onclick = () => RATE_URL ? open(RATE_URL) : tell('Rating is coming soon.');
+$('aRate').onclick = () => {
+  $('rateGo').textContent = RATE_URL ? 'Rate on Google Play' : 'Available on Google Play soon';
+  $('rateGo').disabled = !RATE_URL; $('rate').showModal();
+};
+$('rateGo').onclick = () => { $('rate').close(); open(RATE_URL); };
 $('aShare').onclick = openShop;
 const fill = () => {
   const girl = S.look.g === 'girl';
