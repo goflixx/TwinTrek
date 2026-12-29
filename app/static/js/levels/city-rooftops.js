@@ -1,6 +1,6 @@
 // Map 3, task 3: tiled rooftop jumps, the seesaw, the box above the balcony, the long tall block. Loads after city-world.js
 (()=>{
-const L=LEVELS[2],H=5.8,TALL=H+2.3,END_Y=7.6,BAL=H+2.2,TOPR=H+3.6,BA=201.4,BB=205.4,STOMP=198.2,SEAT=200.4,MID=199.4,PIV=H+.5,FALL=3;
+const L=LEVELS[2],H=5.8,TALL=H+2.3,END_Y=7.6,BAL=H+2.2,TOPR=H+4.2,BA=201.4,BB=205.4,STOMP=198.2,SEAT=200.4,MID=199.4,PIV=H+.5,FALL=3;
 // [from, to, roof height, slope]; two sloped halves side by side make a gable
 const ROOFS=[[164.2,166.2,H,.8],[166.2,168.2,H+.8,-.8],[171.2,176.2,6,0,1.3],[179.2,181.1,6,.7],[181.1,183,6.7,-.7],
   [186,187.5,6.2],[187.5,189.5,7.2],[189.5,191,6.2],[193.7,212,H],[212,215,TALL],[216.4,219.2,TALL,0,1.2],[220.3,221.5,TALL],[224.5,226.75,7.2,.8],[226.75,229,8,-.8],[232.1,234.4,END_Y],[235.6,238.2,END_Y,0,1],[239.4,241,END_Y]];
@@ -9,7 +9,7 @@ for(const[a,b,top,slant,wave]of ROOFS)L.p.push({a,b,top,slant,wave,t:'g'});   //
 // each roof is a row of houses drawn by city-world like the ones behind
 L.roofs=ROOFS.flatMap(([a,b,top,s=0],r)=>{const n=Math.ceil((b-a)/4.2),w=(b-a)/n;return Array.from({length:n},(_,k)=>[a+w*(k+.5),w,r*3+k+1,Math.min(top,top+s)])});
 L.p.push({a:327,b:356,top:4,t:'g'});   // desert landing, must stay last
-L.end=356;L.door=346;L.doorY=4;
+L.end=356;L.door=330;L.reach=2.5;L.doorY=4;
 L.checks.push({x:166.2,y:H+.8},{x:194,y:H},{x:213.4,y:TALL},{x:233.4,y:END_Y});
 L.boxes.push({x:204,y:TOPR});
 let V=null,vy=0,falling=false,told=0,was=false,fell=0,tip=-1,cur=-1,win=0,sat=0,plank=null,hit=9,planks=[],power=13.6,cv=0,slip=0;
@@ -116,8 +116,8 @@ const ropeDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V&&sky){
   if(sc===scene&&level===2&&V)kids.forEach((k,i)=>{if(onRope(i===me?P:F))for(const a of k.limbs.slice(2)){a.rotation.set(-3,0,0);a.joint.rotation.x=0}});ropeDraw(sc,cam)};
 const onDeck=(p,x)=>Math.abs(p.x-x)<.55&&p.y>H-.1&&p.y<H+1.05;
 const boost=()=>{P.vy=power;P.on=null;P.coy=P.buf=0;win=sat=0;sfx('box')};
-// a rider who jumped just before the friend landed still flies; otherwise there is a moment left to press jump
-function stomp(v){power=v;hit=0;tip=1;sfx('box');if(sat>0&&!P.on&&P.vy>0)boost();else win=solo?1.4:.6}
+// both go together: the rider's jump must be within about 0.2s of the friend landing. Height only, the player steers. Solo gets longer to swap
+function stomp(v){power=v;hit=0;tip=1;sfx('box');if(sat>0&&!P.on&&P.vy>0)boost();else win=solo?1.4:.2}
 const oldPulled=window.leverPulled;window.leverPulled=m=>{if(!m.stomp)return oldPulled(m);if(m.level===level)stomp(m.v)};
 const oldStep=step;step=function(dt,t){
   if(level!==2||!V)return oldStep(dt,t);
@@ -132,7 +132,7 @@ const oldStep=step;step=function(dt,t){
   const now=performance.now();
   if((moved&&now-told>50)||(was&&!moved)){told=now;send({t:'box',level,i:0,x:c.x,y:c.y,by:c.by})}was=moved;
   // after the stomp, the rider must press jump in time, then steer forward onto the roof
-  sat=P.on&&onDeck(P,SEAT)?.3:Math.max(0,sat-dt);
+  sat=P.on&&onDeck(P,SEAT)?.22:Math.max(0,sat-dt);
   if(win>0){win-=dt;if(P.buf>0&&onDeck(P,SEAT))boost()}
   const d=deaths;oldStep(dt,t);if(!playing||freeze>0||deaths!==d){fell=0;return}
   if(P.x>161.5&&(P.y<FALL||(solo&&F.x>161.5&&F.y<FALL)))return die();
