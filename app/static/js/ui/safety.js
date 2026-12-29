@@ -13,6 +13,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #about .text a{color:#ffd45a}
 #about .text h1{font-size:18px}
 #about .text h2{font-size:15px}
+#cnote{display:block;text-align:center;font-size:11px;opacity:.6;margin:4px 0}
 #flagGame{position:fixed;right:calc(182px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));padding:0;z-index:6;width:36px;height:36px;border-radius:50%;border:1px solid #fff6;background:#0008;color:#fff;font-size:17px;box-shadow:none}
 </style>`);
 document.body.insertAdjacentHTML('beforeend',`<dialog id="safety"><h3></h3><p>Why are you reporting?</p><div class="why"></div><p class="note" role="alert"></p><button type="button" class="send">Send report</button><button type="button" class="red">Block player</button><button type="button" class="no">Close</button></dialog>
@@ -28,7 +29,7 @@ window.openSafety=(id,name)=>{who={id,name};reason='';sure=false;title.textConte
 no.onclick=()=>dlg.close();
 rep.onclick=()=>{if(!reason){note.textContent='Choose a reason first.';return}rep.disabled=true;
   api('flag',{id:who.id,reason}).then(()=>note.textContent='Report sent. You can also block this player.').catch(e=>{rep.disabled=false;note.textContent=e.message})};
-blk.onclick=()=>{if(!sure){sure=true;blk.textContent='Tap again to block';return}blk.disabled=true;
+blk.onclick=()=>{if(!sure){sure=true;blk.textContent='Tap again: block and delete chat';return}blk.disabled=true;
   const id=who.id;api('block',{id}).then(()=>{
     dlg.close();socialNow=null;delete chatCache[id];
     // never stay in a game with someone who is now blocked
