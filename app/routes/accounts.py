@@ -8,12 +8,13 @@ from datetime import datetime, timedelta, timezone
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Request, Response
 from pymongo import MongoClient
-from pymongo.errors import DuplicateKeyError, PyMongoError
+from pymongo.errors import DuplicateKeyError, OperationFailure, PyMongoError
 from .wordfilter import clean
 
 URI = os.getenv("MONGODB_URI")
 router = APIRouter(prefix="/api")
 _db, tries = None, {}
+MESSAGE_DAYS = 7   # chat messages are deleted by the database after this
 
 
 def db():
@@ -27,7 +28,11 @@ def db():
         d.users.create_index("tag", unique=True, sparse=True)
         d.sessions.create_index("expires", expireAfterSeconds=0)
         d.messages.create_index([("to", 1), ("read", 1)])
-        d.messages.create_index("at", expireAfterSeconds=30 * 86400)   # kept for 30 days
+        try:
+            d.messages.create_index("at", expireAfterSeconds=MESSAGE_DAYS * 86400)
+        except OperationFailure:   # the database still has the old time limit: replace it
+            d.messages.drop_index("at_1")
+            d.messages.create_index("at", expireAfterSeconds=MESSAGE_DAYS * 86400)
         d.reports.create_index("at", expireAfterSeconds=180 * 86400)
         _db = d
     return _db
@@ -412,6 +417,8 @@ def block(body: dict, request: Request):
     db().users.update_one({"_id": u["_id"]}, {"$addToSet": {"blocked": f["_id"]},
                                               "$pull": {"friends": f["_id"], "recent": {"id": f["_id"]}}})
     db().users.update_one({"_id": f["_id"]}, {"$pull": {"friends": u["_id"], "recent": {"id": u["_id"]}}})
+    # the chat goes too, so it does not come back after unblocking
+    db().messages.delete_many({"$or": [{"from": u["_id"], "to": f["_id"]}, {"from": f["_id"], "to": u["_id"]}]})
     return {}
 
 
