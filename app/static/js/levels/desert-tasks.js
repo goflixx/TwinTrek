@@ -637,7 +637,7 @@ window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root
 (()=>{
 const WX=251,TOP=4.6,BX=WX+10,SEA=.35,GO=28,IX=BX+GO+6,mine=()=>level===3;
 const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
-let last=0,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
+let tm=0,tf=0,goal=0,sent=0,snowOn=0,eye=null,at=null,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
 const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
 function add(geo,c,x,y,z,p=g){const m=new THREE.Mesh(geo,typeof c==='string'?M(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
 const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Y=(a,b,h,n=8)=>new THREE.CylinderGeometry(a,b,h,n),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
@@ -655,9 +655,13 @@ function hull(){   // a curved wooden hull, lofted plank by plank
   for(const s of[-1,1])for(let i=0;i<N;i++){rod(boat,at(i,0,s),at(i+1,0,s),.075,'#3f2412');rod(boat,at(i,2,s),at(i+1,2,s),.028,'#3f2412')}
   for(let k=-2;k<=2;k++)add(B(.34,.08,1.7),'#b07c46',k*.85,.52,0,boat);                    // benches
   for(let k=-4;k<=4;k++)add(B(4.3,.04,.17),k%2?'#8d5c34':'#99673c',0,.22,k*.19,boat)}
-function flag(x,y,z){add(Y(.07,.09,4),'#5c4028',x,y+2,z);add(new THREE.SphereGeometry(.14,8,8),'#e8b83a',x,y+4.05,z);
-  const c=document.createElement('canvas'),q=c.getContext('2d');c.width=512;c.height=256;q.fillStyle='#c8242c';q.fillRect(0,0,512,256);q.strokeStyle='#ffd45a';q.lineWidth=16;q.strokeRect(8,8,496,240);q.fillStyle='#fff';q.font='700 96px system-ui,sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('bytecraft',256,132,450);
-  add(new THREE.PlaneGeometry(2.6,1.3,12,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide}),x+1.34,y+3.25,z).name='flag'}
+function flag(x,y,z){add(Y(.45,.6,.3,12),'#7d8794',x,y+.1,z);add(new THREE.SphereGeometry(.5,14,8),'#f4f9ff',x,y+.22,z).scale.y=.3;
+  add(Y(.055,.085,4.6,12),new THREE.MeshPhongMaterial({color:'#c9ced6',shininess:90,specular:'#ffffff'}),x,y+2.3,z);add(new THREE.SphereGeometry(.13,12,10),new THREE.MeshPhongMaterial({color:'#e8b83a',shininess:100}),x,y+4.7,z);
+  add(Y(.012,.012,3.4,5),'#d8c8a0',x+.1,y+2.3,z+.05);
+  const c=document.createElement('canvas'),q=c.getContext('2d');c.width=640;c.height=360;const gr=q.createLinearGradient(0,0,640,360);gr.addColorStop(0,'#d4232f');gr.addColorStop(1,'#8e0f1c');q.fillStyle=gr;q.fillRect(0,0,640,360);
+  for(let i=0;i<360;i+=4){q.fillStyle='rgba(0,0,0,.07)';q.fillRect(0,i,640,1)}for(let i=0;i<640;i+=4){q.fillStyle='rgba(255,255,255,.05)';q.fillRect(i,0,1,360)}
+  q.strokeStyle='#ffd45a';q.lineWidth=14;q.strokeRect(20,20,600,320);q.lineWidth=3;q.strokeRect(38,38,564,284);q.fillStyle='#fff';q.textAlign='center';q.textBaseline='middle';q.shadowColor='rgba(0,0,0,.5)';q.shadowBlur=8;q.font='800 122px Georgia,serif';q.fillText('bytecraft',320,184,540);
+  const map=new THREE.CanvasTexture(c);map.anisotropy=4;add(new THREE.PlaneGeometry(2.7,1.5,36,14),new THREE.MeshPhongMaterial({map,side:THREE.DoubleSide,shininess:30,emissive:'#2a0508'}),x+1.42,y+3.8,z).name='flag'}
 function make(){
   scene.traverse(o=>{if(o.material&&!o.material.isShaderMaterial&&!kids.some(k=>k.getObjectById(o.id)))[].concat(o.material).forEach(m=>m.clippingPlanes=[cut])});
   g=new THREE.Group();world.add(g);fly=off=v=land=0;done=false;
@@ -684,11 +688,16 @@ function make(){
   for(let row=0;row<9;row++)for(let k=0;k<12;k++){const z=-3-k*1.05-(row%2)*.5;add(B(.8,.47,1),['#b98f60','#a87f54','#c69c6c'][(row*5+k)%3],WX,.25+row*.5,z);if(row===8&&k%2)add(B(.8,.5,.6),'#b98f60',WX,4.75,z)}
   palm(WX+2,0,-4,4.2,.7);palm(WX+3.5,0,-9,5.2,-.6);palm(WX-4,0,-5,4.6,.5);
   for(let i=0;i<9;i++)add(new THREE.ConeGeometry(7+R(i)*6,6+R(i+3)*7,7),i%2?'#8d7f9c':'#a08a92',WX+i*13,2,-62-R(i+5)*8);
-  // the island: sand, a grassy top, palms, bushes, rocks and the flag
-  add(Y(6,7.4,.8,36),'#e8cc92',IX,.3,-1.5).scale.z=.7;add(Y(4.2,5,.3,28),'#6c9a3a',IX+.8,.72,-2.2).scale.z=.6;
-  palm(IX+2.5,.8,-3.5,4.4,.9);palm(IX-.5,.8,-4.3,3.6,-.7);palm(IX+4,.7,-1.6,3,.8);
-  for(let i=0;i<14;i++)add(new THREE.IcosahedronGeometry(.3+R(i+60)*.3,1),['#3f7a26','#56912e','#356b20'][i%3],IX-2+R(i+61)*6,.95,-4.4+R(i+62)*1.6).scale.y=.7;
-  tufts(90,IX+.8,-2.2,4,.85);rocks(18,IX-6,12,.45,1.6,1);rocks(8,IX+3,3,.8,-3,1.5);flag(IX+.9,.8,-1.8);
+  // the snow land at the end of the map
+  const snowM=()=>new THREE.MeshPhongMaterial({color:'#f4f9ff',emissive:'#33404c',shininess:25,specular:'#9fc4e0'});
+  add(Y(6,7,.9,40),snowM(),IX,.25,-1.5).scale.z=.75;add(Y(16,18,.8,48),snowM(),IX+17,.25,-7).scale.z=.6;add(Y(3.8,4.6,.3,30),snowM(),IX+.6,.72,-2.2).scale.z=.65;
+  for(let i=0;i<46;i++){const x=IX+2+R(i+40)*28,z=-4.5-R(i+41)*10;add(new THREE.SphereGeometry(.5+R(i)*1.5,16,10),snowM(),x,.55,z-1.5).scale.y=.35}
+  for(let i=0;i<34;i++){const x=i<4?IX-3+i*2.4:IX+3+R(i+70)*26,z=i<4?-4.4-R(i)*.6:-3.5-R(i+71)*10,z2=1+R(i+72)*.7;
+    add(Y(.13*z2,.18*z2,.8*z2),'#5a3b26',x,.9,z);for(let t=0;t<4;t++){const r=(1-t*.19)*z2,y=1.2*z2+t*.55*z2+.5;add(new THREE.ConeGeometry(r,.85*z2,11),['#1f4d3a','#285c45'][i%2],x,y,z);add(new THREE.ConeGeometry(r*.66,.45*z2,11),snowM(),x,y+.24*z2,z)}}
+  for(let i=0;i<10;i++){const x=IX-12+i*7.5,h=9+R(i+3)*9,w=6+R(i)*5,z=-30-R(i+5)*9;add(new THREE.ConeGeometry(w,h,9),'#66788f',x,h/2-.5,z);add(new THREE.ConeGeometry(w*.45,h*.45,9),snowM(),x,h*.775-.45,z+.05)}
+  for(let i=0;i<22;i++){const x=IX-24+R(i+80)*19,z=i%2?3+R(i+81)*5:-6-R(i+82)*14;add(new THREE.CylinderGeometry(.3+R(i)*.8,.5+R(i)*.9,.16,7),snowM(),x,SEA+.09,z).rotation.y=R(i)*6}
+  for(let i=0;i<24;i++){const s=add(new THREE.DodecahedronGeometry(.18+R(i)*.3),snowM(),IX-5.5+R(i+9)*13,.62,i%2?1.5+R(i)*.9:-4.6);s.scale.y=.6}
+  flag(IX+.9,.85,-1.8);
   // the boat: hull, mast, sail, ropes, rudder and two oars
   boat=new THREE.Group();boat.position.set(BX,SEA,0);g.add(boat);hull();
   rod(boat,[.4,.2,-.8],[.4,4.2,-.8],.09,'#5c361c');rod(boat,[.3,4,-.8],[2.4,3.8,-.8],.05,'#5c361c');
@@ -705,11 +714,9 @@ function make(){
   add(new THREE.ConeGeometry(.2,.16,8),'#33291f',-2.45,2.03,0,boat);
   rod(boat,[2,.9,1],[2,.15,1.15],.04,'#565e66');add(new THREE.TorusGeometry(.22,.045,6,14,Math.PI),'#565e66',2,.35,1.15,boat).rotation.z=Math.PI;
   add(new THREE.PlaneGeometry(.8,.35),new THREE.MeshPhongMaterial({color:'#c8242c',side:THREE.DoubleSide}),.82,4.4,-.8,boat);
-  {const c=document.createElement('canvas'),q=c.getContext('2d');c.width=512;c.height=200;q.fillStyle='#bfe9ff';q.fillRect(0,0,512,200);q.strokeStyle='#2b6f9e';q.lineWidth=14;q.strokeRect(7,7,498,186);q.fillStyle='#0d3d63';q.font='800 70px system-ui,sans-serif';q.textAlign='center';q.fillText('NEXT MAP',256,82);q.fillText('❄ ICE ➜',256,164);
-  add(Y(.07,.09,1.8),'#5c4028',IX-2.6,1.6,-1.4);add(new THREE.PlaneGeometry(2,.8),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide}),IX-2.6,2.6,-1.32)}
-  for(let i=0;i<14;i++){const s=add(new THREE.OctahedronGeometry(.14+R(i)*.16),new THREE.MeshPhongMaterial({color:'#c9f0ff',emissive:'#2a5f7a',shininess:100,flatShading:true}),IX-3.8+R(i+5)*2.4,1,-1.9+R(i+8));s.scale.y=2.2}
-  {const p=[];for(let i=0;i<350;i++)p.push(IX-6+R(i)*12,R(i+1)*6,-5+R(i+2)*7);const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
-  snow=new THREE.Points(q,new THREE.PointsMaterial({color:'#ffffff',size:.09}));snow.visible=false;g.add(snow)}
+  {const p=[];for(let i=0;i<1100;i++)p.push((R(i)-.5)*36,R(i+1)*11,-9+R(i+2)*19);const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=32;const d=x.createRadialGradient(16,16,0,16,16,16);d.addColorStop(0,'#fff');d.addColorStop(.5,'rgba(255,255,255,.8)');d.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=d;x.fillRect(0,0,32,32);
+  snow=new THREE.Points(q,new THREE.PointsMaterial({map:new THREE.CanvasTexture(c),size:.3,transparent:true,depthWrite:false}));snow.visible=false;g.add(snow)}
   chute=new THREE.Group();world.add(chute);chute.visible=false;
   for(let i=0;i<8;i++)add(new THREE.SphereGeometry(1.1,3,6,i*Math.PI/4,Math.PI/4,0,1.2),new THREE.MeshPhongMaterial({color:i%2?'#e8473f':'#fff1d0',side:THREE.DoubleSide}),0,1.5,0,chute);
   for(const x of[-.85,.85])add(B(.02,1.6,.02),'#333333',x/2,1.2,0,chute).rotation.z=-x*.6;
@@ -717,41 +724,49 @@ function make(){
 function say(text){if(said===text)return;said=text;box2?.remove();box2=document.createElement('div');box2.textContent=text;
   box2.style.cssText='position:fixed;top:17%;left:0;right:0;z-index:99;text-align:center;pointer-events:none;font:800 clamp(18px,4vw,30px) system-ui;color:#fff;text-shadow:0 2px 10px #000';document.body.append(box2);const d=box2;setTimeout(()=>d.remove(),3500)}
 const oldAct=act;act=function(){if(mine()&&fly===1&&!land){hand=1;return}oldAct()};
+const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t!=='row'||m.level!==level)return;
+  if(m.p){tf=performance.now()/1000;stroke[1]=1}else goal=m.off})};
 const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(mine())make()};
-const oldRestart=restart;restart=function(a){fly=off=v=land=last=hand=0;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
+const oldRestart=restart;restart=function(a){fly=off=v=land=tm=tf=goal=snowOn=hand=0;eye=null;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
 const seat=i=>BX+(solo?(i?-1.3:.3):(i===me?me:1-me)?-1.3:.3);
+// snow starts as the boat nears the snow land and never stops
+function snowfall(dt,t){const m=BX+off+2;if(m>WX+14)snowOn=1;snow.visible=!!snowOn;if(!snowOn)return;snow.position.x=m;const s=snow.geometry.attributes.position;
+  for(let i=0;i<s.count;i++){let y=s.getY(i)-dt*(.55+i%7*.13);if(y<0)y+=11;let x=s.getX(i)+dt*(.25+Math.sin(t*1.3+i)*.45);if(x>18)x-=36;s.setXY(i,x,y)}s.needsUpdate=true}
 const oldStep=step;step=function(dt,t){
-  const rowing=mine()&&fly===1&&!land&&(solo||F.x>WX+5&&F.y<2),push=rowing&&(keys.r||hand)&&t-last>.55;if(push){last=t;hand=0}if(rowing)P.buf=0;
+  const rowing=mine()&&fly===1&&!land&&(solo||F.x>WX+5&&F.y<2),now=performance.now()/1000;if(rowing)P.buf=0;
   oldStep(dt,t);if(!mine()||!g)return;
   const U=water.material.uniforms;U.t.value=t;U.bx.value=BX+off;U.sp.value=Math.min(1,v);
-  const fl=g.getObjectByName('flag').geometry.attributes.position;for(let i=0;i<fl.count;i++){const x=fl.getX(i)+1.3;fl.setZ(i,Math.sin(x*3-t*5)*.09*x)}fl.needsUpdate=true;
+  const fg=g.getObjectByName('flag').geometry,fl=fg.attributes.position,u=fg.attributes.uv;for(let i=0;i<fl.count;i++){const x=u.getX(i)*2.7,y=(u.getY(i)-.5)*1.5;fl.setXYZ(i,x-1.35-x*x*.012,y-x*x*.02+Math.sin(x*3.4-t*6)*.025*x,(Math.sin(x*3.1-t*5+y)*.11+Math.sin(x*6-t*8-y*2)*.035)*x)}fl.needsUpdate=true;fg.computeVertexNormals();
+  snowfall(dt,t);
   boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
   const deck=SEA+.5,mine2=solo?0:me,fx=seat(1-mine2),aboard=solo||F.x>WX+5&&F.y<2;
   const up2=F.y>TOP-.35&&Math.abs(F.x-WX)<2,flying=F.x>WX-.6&&F.y>1.3,gone=F.x>WX+5&&F.y<2;
   if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5){if(!solo&&!up2&&!gone&&!flying)say('Wait on the wall for your friend');else if(!flying)say('Press jump: one by one to the boat');
     if(P.buf>0){P.buf=0;if(solo||(up2||gone)&&!flying){fly=.001;sfx('box')}}}
   if(!fly)return;
-  if(fly===1&&!land)say(aboard?'Hold ▶ or tap ✋ to row':'Wait for your friend in the boat');
-  if(fly<1){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
+    if(fly<1){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
     Object.assign(P,{x:x0+(seat(mine2)+off-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
     if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}return}
   if(!solo&&F.x>WX&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
-  // every push moves the boat; the friend's pushes arrive through where they sit
-  if(push){v=Math.min(4,v+1.4);stroke[0]=1;sfx('box')}
-  off=Math.min(GO,off+v*dt);v*=Math.exp(-dt*1.1);if(!solo&&aboard&&F.y<1.2)off=Math.max(off,Math.min(GO,F.x-fx));
-  if(off-was>dt*.3&&!stroke[0])stroke[1]=1;was=off;boat.position.x=BX+off;
+  // the boat moves only while both players keep tapping the hand button
+  if(rowing&&hand){hand=0;tm=now;stroke[0]=1;sfx('box');send({t:'row',level,p:1})}
+  if(solo||!me){const go=rowing&&aboard&&now-tm<1.2&&(solo||now-tf<1.2);v+=((go?1.7:0)-v)*Math.min(1,dt*4);off=Math.min(GO,off+v*dt);if(!solo&&fly===1&&now-sent>.1){sent=now;send({t:'row',level,off})}}
+  else{const was=off;off+=(goal-off)*Math.min(1,dt*8);if(goal>=GO&&GO-off<.1)off=GO;v=(off-was)/Math.max(dt,.001)}
+  if(rowing&&off<GO)say(!aboard?'Wait for your friend in the boat':now-tm>1.2?'Tap ✋ again and again to row':!solo&&now-tf>1.2?'Your friend must tap ✋ too':'Rowing together!');
+  boat.position.x=BX+off;
   if(off>=GO&&aboard)land+=dt;
   if(!land){Object.assign(P,{x:seat(mine2)+off,y:deck,vx:0,vy:0,on:null,coy:0,face:1})}
   else{const u=Math.min(1,land/4.5),k=u*u*(3-2*u),to=IX+(mine2?-1.75:-1.15);Object.assign(P,{x:seat(mine2)+off+(to-seat(mine2)-off)*k,y:deck+(.95-deck)*k+Math.sin(k*Math.PI)*.7,vx:0,vy:0,on:null,coy:0,face:mine2?1:-1})}
   if(solo){F.x=F.tx=land?IX-1.75:seat(1)+off;F.y=P.y;F.face=land?1:F.face}
-  if(land>4.8){say('❄ NEXT: ICE MAP ❄');snow.visible=true;const s=snow.geometry.attributes.position;for(let i=0;i<s.count;i++)s.setY(i,(s.getY(i)-dt*(.6+i%5*.12)+6)%6);s.needsUpdate=true}
+  if(land>4.8)say('❄ Snow land ❄');
   if(land>10&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}
 };
-// level camera over the sea, easing in during the parachute jump
-window.TwinTrekSeaCam=c=>{if(!mine()||!g)return false;
-  if(fly<.4){const q=Math.max(0,Math.min(1,(P.x-243)/5)),p=c.position;if(!q||P.x>WX+1)return false;p.set(p.x+(245-p.x)*q,p.y+(5.6-p.y)*q,p.z+(11.5-p.z)*q);c.lookAt(camX+(250.2-camX)*q,camY+1+(3-camY-1)*q,0);return true}const q=Math.min(1,(fly-.4)/.6),x=land?IX-.6:P.x+.4,p=c.position;
-  p.set(p.x+(x-p.x)*q,p.y+(4.4-p.y)*q,p.z+(10.5-p.z)*q);c.lookAt(x,camY+1+(1.5-camY-1)*q,-.8*q);return true};
-// sitting, rowing and hugging poses, set after the normal walk pose
+// one camera for both players: it frames the two of them, never just one
+window.TwinTrekSeaCam=c=>{if(!mine()||!g)return false;const lo=Math.min(P.x,F.x),hi=Math.max(P.x,F.x);if(hi<243){eye=null;return false}
+  let e,l;if(hi<=WX-.55){e=[245,5.6,11.5];l=[250.2,3,0]}else{const m=(lo+hi)/2,s=hi-lo,far=Math.max(0,s-7);e=[m+.4,4.6+s*.15,10.5+far*.9];l=[m,1.8,-.8]}
+  if(!eye){eye=c.position.clone();at=new THREE.Vector3(camX,camY+1,0)}
+  eye.lerp(new THREE.Vector3(...e),.06);at.lerp(new THREE.Vector3(...l),.06);c.position.copy(eye);c.lookAt(at);return true};
+// standing, rowing and hugging poses, set after the normal walk pose
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&g){const now=performance.now()/1000;
     [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],climbing=p.y>.06&&p.y<TOP-.05&&Math.abs(p.x-(WX-.75))<.12,sit=p.x>WX+5&&p.x<IX-3&&p.y<1.2,hug=p.x>IX-2.2&&p.y<1.2;
@@ -759,8 +774,8 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
       if(onTop){const s=i?.75:-.75;k.position.set(WX+.582*s,4.95,-.35+.813*s);k.rotation.y=1.3}
       if(climbing){const w=Math.sin(p.y*7.5),d=1.17-.09*p.y;k.position.x=WX-.813*d;k.position.z=-.35+.582*d;k.rotation.y=Math.PI-.95;k.body.rotation.set(.08,0,0);
         k.limbs.forEach((l,n)=>{const d=n%2?-1:1;if(n<2){l.rotation.set(-.65-d*w*.55,0,0);l.joint.rotation.x=1.15+d*w*.7}else{l.rotation.set(-2.2+d*w*.65,0,-d*.06);l.joint.rotation.x=-.5-d*w*.4;l.fingers.rotation.x=-1.6}})}
-      else if(sit){const who=i===me?0:1,pull=stroke[who]>0?Math.sin(stroke[who]*Math.PI):0;k.rotation.y=1.5;k.position.y=p.y-.2;k.body.rotation.set(.3-pull*.55,0,0);
-        k.limbs.forEach((l,n)=>{if(n<2){l.rotation.set(-1.5,0,0);l.joint.rotation.x=1.5}else{l.rotation.set(-1.3+pull*.5,0,0);l.joint.rotation.x=-.3-pull*1.1}})}
+      else if(sit){const pull=stroke[i===me?0:1]>0?Math.sin(stroke[i===me?0:1]*Math.PI):0;k.rotation.y=1.5;k.body.rotation.set(.1+pull*.35,0,0);
+        k.limbs.forEach((l,n)=>{if(n<2){l.rotation.set(n%2?.18:-.18,0,0);l.joint.rotation.x=.1}else{l.rotation.set(-1.2+pull*.6,0,0);l.joint.rotation.x=-.4-pull*.9}})}
       else if(hug){k.rotation.y=p.face*1.55;k.body.rotation.set(.14,0,0);
         k.limbs.forEach((l,n)=>{if(n>=2){l.rotation.set(-1.45,0,n%2?-.5:.5);l.joint.rotation.x=-.9}else{l.rotation.set(0,0,0);l.joint.rotation.x=0}})}});
     const q=Math.max(stroke[0],stroke[1]);oars.forEach((o,n)=>o.rotation.y=(n?-1:1)*Math.sin(q*Math.PI*2)*.55);
