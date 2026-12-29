@@ -804,11 +804,7 @@ const oldStep=step;step=function(dt,t){
 const oldTrySwap=trySwap;trySwap=function(dt){if(mine()&&solo&&!land&&(fly||boarded[0]||boarded[1])){wantSwap=0;return}oldTrySwap(dt)};
 window.TwinTrekAshore=()=>fly===1;   // past the wall: the wall no longer holds anyone back
 // one camera for both players: it always holds the two of them, never just one
-window.TwinTrekSeaCam=c=>{if(!mine()||!g)return false;const two=gone?[P]:[P,F],xs=two.map(p=>p.x),ys=two.map(p=>p.y);
-  const lo=Math.min(...xs),hi=Math.max(...xs),low=Math.min(...ys),high=Math.max(...ys);if(hi<(eye?241:245)){eye=null;return false}
-  const m=(lo+hi)/2,my=(low+high)/2,d=Math.max(11,((hi-lo)/2+2.5)/(.466*c.aspect),((high-low)/2+3)/.466);
-  if(!eye){eye=c.position.clone();at=new THREE.Vector3(camX,camY+1,0)}
-  eye.lerp(new THREE.Vector3(m-.8,my+2.2+d*.14,d),.1);at.lerp(new THREE.Vector3(m,my+1.1,-.4),.1);c.position.copy(eye);c.lookAt(at);return true};
+// no separate camera for the wall and sea: the normal camera follows all the way, at one angle
 // standing, rowing and hugging poses, set after the normal walk pose
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&g){const now=performance.now()/1000;
