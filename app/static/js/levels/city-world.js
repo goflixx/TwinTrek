@@ -672,10 +672,9 @@ function hall(){const g=new THREE.Group();world.add(g);V={g,fire:[],fam:[],front
   V.wisp=Array.from({length:5},()=>puff(g,false));
   // the chimney: sooty stone floor and back, a brick cap, broken openings in front
   const n=OUT-DA,c=(DA+OUT)/2;mesh(g,'#b9a795',n,.16,1.6,c,DY-.08,-.1);brickAt(g,n,1.45,.1,c,DY+.72,-.9,0,'#ffe6d6');brickAt(g,n,.3,1.8,c,DY+1.55,-.1);
-  for(let x=DA;x<OUT;x+=.5)mesh(g,hash(x)>.5?'#8d8379':'#7a7068',.47,.12,.18,x+.25,DY-.06,.78);
-  let from=DA;for(const[a,b]of[...OPEN,[DB,DB]]){if(a>from)brickAt(g,a-from,1.4,.14,(from+a)/2,DY+.7,.75,.5);
-    if(b>a){for(const[x,d]of[[a,1],[b,-1]])for(let i=0;i<6;i++){const w=.12+hash(x+i)*.3;brickAt(g,w,.2,.18,x+d*w/2,DY+.12+i*.23,.76)}
-      for(let x=a+.6;x<b-.3;x+=.7)for(const h of[.12,1.25])mesh(g,'#5b6166',.05,.22+hash(x)*.14,.05,x,DY+h,.8)}from=b}
+  let from=DA;for(const[a,b]of[...OPEN,[DB,DB]]){if(a>from)brickAt(g,a-from,1.4,.14,(from+a)/2,DY+.7,.75,.4);
+    if(b>a){const w=b-a,m=(a+b)/2;for(const x of[a,b])for(let i=0;i<6;i++)brickAt(g,i%2?.2:.28,.21,.22,x,DY+.12+i*.23,.76,0,'#e8b49a');
+      mesh(g,'#8d8478',w+.34,.09,.34,m,DY+.03,.76);mesh(g,'#8d8478',w+.34,.14,.24,m,DY+1.43,.76)}from=b}
   for(const x of FIRE){mesh(g,'#15171b',.9,.05,1,x,DY+.01,0);for(let i=0;i<6;i++)mesh(g,'#ff6a1a',.08,.05,.08,x+(hash(x+i)-.5)*.7,DY+.05,hash(x*3+i)-.3);logs(g,x,DY,0);const q=fireAt(g,x,DY+.05,.95);q.position.z=.3;V.fire.push(q)}
   // television on a wooden stand
   tvImg=document.createElement('canvas');tvImg.width=128;tvImg.height=80;tvTex=new THREE.CanvasTexture(tvImg);
@@ -711,6 +710,16 @@ function hall(){const g=new THREE.Group();world.add(g);V={g,fire:[],fam:[],front
   mesh(g,'#23282b',1.3,1.3,1.1,158.6,TY+.65,-1.3);for(const x of[149.6,157.4]){mesh(g,'#a9512f',.45,.4,.45,x,TY+.2,-1.1);mesh(g,'#4f8a38',.6,.55,.5,x,TY+.65,-1.1)}
 }
 
+function damper(g,x,y,z){const part=(geo,c,px,py,pz,to=g)=>{const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:c}));m.position.set(px,py,pz);to.add(m);return m},rod=(r,h)=>new THREE.CylinderGeometry(r,r,h,10);
+  mesh(g,'#2b2e31',.8,.1,.42,x,y+.05,z);for(const d of[-.32,.32])part(rod(.035,.05),'#a7adb3',x+d,y+.12,z+.14);
+  mesh(g,'#3b3f44',.16,.2,.2,x,y+.2,z);
+  const arc=part(new THREE.TorusGeometry(.46,.035,6,20,Math.PI*.6),'#4b5054',x,y+.22,z-.09);arc.rotation.z=Math.PI*.2;
+  for(let i=0;i<6;i++){const a=Math.PI*(.24+i*.104);mesh(g,'#4b5054',.05,.09,.05,x+Math.cos(a)*.51,y+.22+Math.sin(a)*.51,z-.09).rotation.z=a-Math.PI/2}
+  const h=new THREE.Group();h.position.set(x,y+.22,z);g.add(h);
+  part(rod(.1,.22),'#6d7278',0,0,0,h).rotation.x=Math.PI/2;part(rod(.04,.82),'#8a9098',0,.42,0,h);
+  part(rod(.07,.26),'#8a5a30',0,.93,0,h);part(rod(.05,.04),'#b08438',0,.8,0,h);part(rod(.05,.04),'#b08438',0,1.08,0,h);
+  return h}
+
 // everything that fills the room. It all stands against the back wall, out of the way
 function furnish(g){const B=(c,w,h,d,x,y,z)=>mesh(g,c,w,h,d,x,y+F0,z);
   const paper=tex(1024,128,c=>{c.fillStyle='#93b3a3';c.fillRect(0,0,1024,128);for(let x=8;x<1024;x+=22){c.fillStyle='#a6c4b5';c.fillRect(x,0,5,128);c.fillStyle='#e9dfc4';for(let y=12;y<100;y+=24)c.fillRect(x+12,y+(x%44?12:0),3,3)}
@@ -734,9 +743,9 @@ function furnish(g){const B=(c,w,h,d,x,y,z)=>mesh(g,c,w,h,d,x,y+F0,z);
   B('#5b3a20',.75,1.4,.2,123.9,2.6,-2.2);B('#f3e6cc',.55,.55,.04,123.9,2.95,-2.08);B('#222222',.04,.22,.02,123.9,3.04,-2.05);
   V.pend=new THREE.Group();V.pend.position.set(123.9,F0+2.6,-2.07);g.add(V.pend);mesh(V.pend,'#c89a3c',.04,.55,.03,0,-.27,0);mesh(V.pend,'#c89a3c',.2,.2,.05,0,-.55,0);
   // the pull cord, its pipe to the fireplace, the lever and the two iron pedals in the chimney
-  V.cord=new THREE.Group();V.cord.position.set(CORD,F0,-.9);g.add(V.cord);mesh(V.cord,'#8a9098',.1,1,.1,0,.5,0);mesh(V.cord,'#d9483b',.26,.26,.26,0,1.05,0);mesh(g,'#3a342e',.5,.14,.4,CORD,F0+.07,-.9);
+  V.cord=damper(g,CORD,F0,-.9);
   B('#3a342e',CORD-HX,.08,.08,(CORD+HX)/2,2.4,-1.75);B('#3a342e',.08,2.1,.08,CORD,1.35,-1.4);
-  V.lever=new THREE.Group();V.lever.position.set(LEVER,DY,-.6);g.add(V.lever);mesh(V.lever,'#8a9098',.09,.8,.09,0,.4,0);mesh(V.lever,'#d9483b',.22,.22,.22,0,.85,0);
+  V.lever=damper(g,LEVER,DY,-.6);
   V.pedals=PEDALS.map(x=>mesh(g,'#b08438',.75,.14,.9,x,DY+.07,0));
   for(const x of PEDALS)mesh(g,'#3a342e',.07,.07,.07,x,DY+.2,-.8),mesh(g,'#b08438',Math.abs(131.5-x),.07,.07,(x+131.5)/2,DY+.3,-.82)}
 
