@@ -3,14 +3,14 @@
 const L=LEVELS[2],H=5.8,TALL=H+2.3,END_Y=7.6,BAL=H+2.2,TOPR=H+4.2,BA=201.4,BB=205.4,STOMP=198.2,SEAT=200.4,MID=199.4,PIV=H+.5,FALL=3;
 // [from, to, roof height, slope]; two sloped halves side by side make a gable
 const ROOFS=[[164.2,166.2,H,.8],[166.2,168.2,H+.8,-.8],[171.2,176.2,6,0,1.3],[179.2,181.1,6,.7],[181.1,183,6.7,-.7],
-  [186,187.5,6.2],[187.5,189.5,7.2],[189.5,191,6.2],[193.7,212,H],[212,215,TALL],[216.4,219.2,TALL,0,1.2],[220.3,221.5,TALL],[224.5,226.75,7.2,.8],[226.75,229,8,-.8],[232.1,234.4,END_Y],[235.6,238.2,END_Y,0,1],[239.4,241,END_Y]];
+  [186,187.5,6.2],[187.5,189.5,7.2],[189.5,191,6.2],[193.7,212,H],[212,215,TALL],[216.4,219.2,TALL,0,1.2],[220.3,221.5,TALL],[224.5,226.75,7.2,.8],[226.75,229,8,-.8],[232.1,234.4,END_Y],[235.6,238.2,END_Y,0,1],[239.4,241,END_Y],[242.4,262,END_Y],[263.6,281,END_Y]];
 L.p[L.p.length-1].b=161.5;
 for(const[a,b,top,slant,wave]of ROOFS)L.p.push({a,b,top,slant,wave,t:'g'});   // the last one must stay last
 // each roof is a row of houses drawn by city-world like the ones behind
 L.roofs=ROOFS.flatMap(([a,b,top,s=0],r)=>{const n=Math.ceil((b-a)/4.2),w=(b-a)/n;return Array.from({length:n},(_,k)=>[a+w*(k+.5),w,r*3+k+1,Math.min(top,top+s)])});
-L.p.push({a:327,b:356,top:4,t:'g'});   // desert landing, must stay last
-L.end=356;L.door=330;L.reach=2.5;L.doorY=4;
-L.checks.push({x:166.2,y:H+.8},{x:194,y:H},{x:213.4,y:TALL},{x:233.4,y:END_Y});
+L.p.push({a:367,b:376,top:4,t:'g'});   // desert landing, must stay last
+L.end=376;L.door=370;L.reach=2.5;L.doorY=4;
+L.checks.push({x:166.2,y:H+.8},{x:194,y:H},{x:213.4,y:TALL},{x:233.4,y:END_Y},{x:263.8,y:END_Y});
 L.boxes.push({x:204,y:TOPR});
 let V=null,vy=0,falling=false,told=0,was=false,fell=0,tip=-1,cur=-1,win=0,sat=0,plank=null,hit=9,planks=[],power=13.6,cv=0,slip=0;
 const M=(c,w,h,d,x,y,z=0)=>{const m=new THREE.Mesh(box(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);world.add(m);return m};
@@ -36,13 +36,13 @@ function block([a,b,top,s=0,wave],i){
     for(let fx=a+.5;fx<b-.3;fx+=1.3){M('#8a4b30',.7,.16,.18,fx,top-.22,1.24);for(let k=0;k<4;k++){M('#4f8a38',.17,.14,.14,fx-.25+k*.17,top-.1,1.27);M(['#d9483b','#e86aa6','#f2b830'][(k+i)%3],.09,.09,.08,fx-.25+k*.17,top-.04,1.33)}}}}
 function below(){const col=['#c9775a','#e3c9a0','#8fa9b8','#9db08a','#d8a05a','#a8605a','#d9d2c4'];
   [[-4,3.4,2.9],[-.1,4.4,2.1],[4.2,4.2,2.4],[8.5,4.4,1.5],[13,4.6,1]].forEach(([z,d,h],row)=>{
-    for(let x=161.6,k=row;x<246;x+=3,k++){const t=h+(k*7%3)*.22,i=(k*3+row)%7;M(col[i],3.02,t,d,x+1.5,t/2,z);
+    for(let x=161.6,k=row;x<286;x+=3,k++){const t=h+(k*7%3)*.22,i=(k*3+row)%7;M(col[i],3.02,t,d,x+1.5,t/2,z);
       if(k%3===0)tiled(3.02,.12,d,x+1.5,t+.05,z);else{M('#bcb4a4',3.02,.08,d,x+1.5,t+.03,z);if(k%3===1)M('#2f3338',.6,.5,.6,x+.9,t+.32,z)}
       for(const dx of[.8,2.1])M('#294257',.55,.6,.04,x+dx,t-.6,z+d/2+.01)}})}
 const slab=(a,b,top)=>({a,b,top,off:0,d:0,dy:0,t:'k',solid:true,m:new THREE.Group()});
 const oldBuild=build;build=function(n){oldBuild(n);V=null;vy=fell=0;tip=1;falling=was=false;if(n!==2)return;
   const bb=new THREE.Box3();world.updateMatrixWorld(true);
-  world.children.forEach(o=>{bb.setFromObject(o);if(o.position.x>246||(bb.max.x>252&&bb.max.x-bb.min.x<30))o.visible=false});ROOFS.forEach(block);ROOFS.forEach((r,i)=>r[4]||crown(r,i));ROOFS.forEach(trim);below();desert();win=sat=0;tip=cur=-1;
+  world.children.forEach(o=>{bb.setFromObject(o);if(o.position.x>286||(bb.max.x>292&&bb.max.x-bb.min.x<30))o.visible=false});ROOFS.forEach(block);ROOFS.forEach((r,i)=>r[4]||crown(r,i));ROOFS.forEach(trim);ROOFS.forEach(tower);below();desert();win=sat=0;tip=cur=-1;
   plats.push(slab(BA-.2,BB+.2,TOPR),...[[195.6,196.4,H+1.4],[196.4,197.4,H+2.8],[197.4,197.75,H+1.4]].map(q=>({...slab(...q),t:'g'})));
   M('#c9775a',.35,1.4,1.2,197.57,H+.7,-.1);M('#d9d2c4',.4,.1,1.3,197.57,H+1.36,-.1);
   plank=slab(197.8,201,PIV+.32);plank.slant=-.64;plank.t='g';plank.see=true;cv=0;plats.push(plank);
@@ -67,7 +67,7 @@ const oldBuild=build;build=function(n){oldBuild(n);V=null;vy=fell=0;tip=1;fallin
   for(const z of[-.62,.62]){M('#59616c',.16,.55,.1,MID,H+.27,z);M('#59616c',.5,.07,.2,MID,H+.04,z)}
   };
 const WALLS=[[195.6,197.75,H+1.4],[212,215,TALL],[224.5,226.75,8],[232.1,241,END_Y]];
-const R0=240.6,R1=330,HAND=1.35,SAND=4,rope=x=>END_Y+HAND+(SAND+.25-END_Y)*(x-R0)/(R1-R0);
+const R0=280.6,R1=370,HAND=1.35,SAND=4,rope=x=>END_Y+HAND+(SAND+.25-END_Y)*(x-R0)/(R1-R0);
 const onRope=p=>p.x>=R0&&p.x<R1&&Math.abs(p.y+HAND-rope(p.x))<.5;
 // extra character on every house: domes, temple towers, water tanks and arches, all set behind the path
 function crown([a,b,top,s=0],i){const x=(a+b)/2,y=Math.min(top,top+s),z=-2,S=(g,c,px,py)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(px,py,z);world.add(m)},
@@ -90,28 +90,41 @@ function trim([a,b,top,s=0,wave],i){const w=b-a,x=(a+b)/2,y=Math.min(top,top+s),
     for(let k=0;k<4;k++)M('#d8b13a',.55,.025,.02,x,top+wave*.42,1.14).rotation.z=k*.785;
     for(const d of[-.3,-.16,.16,.3])S(new THREE.SphereGeometry(.07,8,6),'#d8b13a',x+d*w,top+wave*Math.sin(Math.PI*(d+.5))**2*.45,1.15)}
   else if(!s)for(const px of[a+.15,b-.15]){S(new THREE.SphereGeometry(.13,12,8),'#c8922e',px,top+.13,-1.2);S(new THREE.ConeGeometry(.07,.25,10),'#e0b84a',px,top+.36,-1.2)}}
+// tall upper storeys behind the path, so each house reads as a big building. Scenery only
+function tower([a,b,top],r){const n=Math.max(1,Math.round((b-a)/4.5)),w=(b-a)/n;
+  for(let k=0;k<n;k++){const x=a+w*(k+.5),i=r+k,h=top+4.5+(i*7%4)*1.6,c=['#d9a58a','#e3c9a0','#9db0bd','#b9a3b8','#a9bd9a'][i%5],tw=Math.max(1.4,w-.35),z=-3.2;
+    if(x>198&&x<209)continue;
+    M(c,tw,h,2,x,h/2,z);M('#f3e6cc',tw+.25,.22,2.25,x,h,z);M('#8f3d2b',tw+.1,.3,2.1,x,h+.25,z);
+    for(let y=top+.9;y<h-.7;y+=1.35){M('#f3e6cc',tw+.1,.09,.08,x,y-.6,z+1.03);
+      for(let dx=-tw/2+.45;dx<tw/2-.3;dx+=.75){M('#f3e6cc',.48,.82,.04,x+dx,y,z+1.01);M('#2b4054',.36,.7,.05,x+dx,y,z+1.02);M('#f3e6cc',.04,.7,.06,x+dx,y,z+1.03)}}
+    if(i%3===0){const m=new THREE.Mesh(new THREE.SphereGeometry(Math.min(1,tw*.35),20,10,0,7,0,Math.PI/2),new THREE.MeshLambertMaterial({color:'#e8b04b'}));m.position.set(x,h+.35,z);world.add(m)}
+    else if(i%3===1){M('#3a3f45',.9,.9,.9,x,h+1,z);M('#565d66',1.05,.12,1.05,x,h+1.5,z)}}}
 // map 4's own sand, colour, ripples and daylight
 let sky=null,lit=null;
 function desert(){const cv2=document.createElement('canvas');cv2.width=cv2.height=256;{const g=cv2.getContext('2d'),n=256;g.fillStyle='#f1ece0';g.fillRect(0,0,n,n);
     for(let row=0;row<16;row++){g.strokeStyle=row%2?'rgba(120,80,30,.14)':'rgba(255,255,255,.55)';g.lineWidth=2.5;g.beginPath();for(let x=0;x<=n;x+=4)g.lineTo(x,row*16+Math.sin(x/n*6.283*2+row%4)*4+Math.sin(x/n*6.283*5)*1.5);g.stroke()}
     for(let i=0;i<2400;i++){g.fillStyle=i%3?'rgba(110,75,35,.2)':'rgba(255,255,255,.6)';g.fillRect(hash(i+2)*n,hash(i+901)*n,1.6,1.6)}}
   const t=new THREE.CanvasTexture(cv2);t.wrapS=t.wrapT=THREE.RepeatWrapping;
-  const m=new THREE.MeshLambertMaterial({map:t,vertexColors:true}),base=new THREE.Color('#d9a558'),X0=260,W=170,Z0=-120,D=150;
+  const m=new THREE.MeshLambertMaterial({map:t,vertexColors:true}),base=new THREE.Color('#d9a558'),X0=300,W=170,Z0=-120,D=150;
   const geo=new THREE.PlaneGeometry(W,D,170,75);geo.rotateX(-Math.PI/2);geo.translate(X0+W/2,0,Z0+D/2);const p=geo.attributes.position,uv=geo.attributes.uv,col=[];
   for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),back=Math.max(0,-z-7);
-    p.setY(i,SAND-Math.max(0,264-x)*.9+Math.min(1,back/8)*(Math.sin(x*.19+z*.07)*.9+Math.sin(x*.07-z*.13)*1.4+1.2));uv.setXY(i,x/5,z/5);
+    p.setY(i,SAND-Math.max(0,304-x)*.9+Math.min(1,back/8)*(Math.sin(x*.19+z*.07)*.9+Math.sin(x*.07-z*.13)*1.4+1.2));uv.setXY(i,x/5,z/5);
     const k=.96+Math.sin(x*2.3+z)*Math.sin(z*1.9)*.05+(z>-2.2&&z<2.2?.06:0);col.push(base.r*k,base.g*k,base.b*k)}
   geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();world.add(new THREE.Mesh(geo,m));
   M('#a9773f',W,SAND+.5,.2,X0+4+W/2,(SAND-.5)/2,Z0+D-.2);
   const lump=(geo,c,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:c}));o.position.set(x,y,z);o.scale.set(sx,sy,sz);world.add(o)},ball=new THREE.SphereGeometry(1,28,14,0,7,0,1.571),rock=new THREE.DodecahedronGeometry(1);
-  for(const[x,z,sx,sy]of[[288,-24,13,4.5],[312,-32,17,7],[337,-23,11,4],[360,-33,15,6.5],[385,-25,13,5],[412,-34,18,7]])lump(ball,'#e6b05c',x,SAND-.4,z,sx,sy,sx*.45);
-  for(let x=268,i=0;x<400;x+=2.9,i++){const s=.12+(i*7%5)*.05;lump(rock,'#c99a62',x,SAND+s*.4,-2.8-(i*5%7),s,s*.7,s*.85);if(i%3===0)lump(rock,'#c99a62',x+1,SAND+.04,3+(i%4)*.6,s*.55,s*.35,s*.5)}
+  for(const[x,z,sx,sy]of[[328,-24,13,4.5],[352,-32,17,7],[377,-23,11,4],[400,-33,15,6.5],[425,-25,13,5],[452,-34,18,7]])lump(ball,'#e6b05c',x,SAND-.4,z,sx,sy,sx*.45);
+  for(let x=308,i=0;x<440;x+=2.9,i++){const s=.12+(i*7%5)*.05;lump(rock,'#c99a62',x,SAND+s*.4,-2.8-(i*5%7),s,s*.7,s*.85);if(i%3===0)lump(rock,'#c99a62',x+1,SAND+.04,3+(i%4)*.6,s*.55,s*.35,s*.5)}
   const c=document.createElement('canvas');c.width=4;c.height=256;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,128);gr.addColorStop(0,'#3d8fd6');gr.addColorStop(1,'#f6dfb4');g.fillStyle=gr;g.fillRect(0,0,4,256);
   sky=new THREE.Mesh(new THREE.SphereGeometry(185,32,24),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.BackSide,fog:false,depthWrite:false,depthTest:false,transparent:false}));sky.renderOrder=-9;sky.visible=false;world.add(sky);lit=null;
+  // map 4's own animals, roaming behind the landing
+  const Z=window.TwinTrekDesertAnimals;Z.clear();
+  for(const[type,x0,x1,z,o]of[['camel',352,366,-6,{speed:.7,rest:2}],['camel',378,390,-4.8,{rest:3,scale:.85,graze:true}],['camel',330,342,-6.5,{speed:.6}],
+    ['tortoise',362,366,-3],['snake',372,376,-3.2],['scorpion',356,360,-2.8]])Z.add(type,world,Object.assign({x0,x1,z,y:SAND,rest:1.5},o));
   // posts and rope
   M('#6b4326',.16,2,.16,R0-.3,END_Y+1,-.7);M('#6b4326',.16,2.4,.16,R1+.3,SAND+1.2,-.7);
   M('#c9a26b',Math.hypot(R1-R0,rope(R0)-rope(R1)),.06,.06,(R0+R1)/2,(rope(R0)+rope(R1))/2,0).rotation.z=Math.atan2(rope(R1)-rope(R0),R1-R0)}
-const ropeDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V&&sky){const far=cam.position.x>262;sky.visible=far;sky.position.copy(cam.position);
+const ropeDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V&&sky){const far=cam.position.x>302;sky.visible=far;sky.position.copy(cam.position);
     if(!lit)lit={c:sun.color.clone(),i:sun.intensity};sun.color.set(far?'#fff0c8':lit.c);sun.intensity=far?.88:lit.i}
   if(sc===scene&&level===2&&V)kids.forEach((k,i)=>{if(onRope(i===me?P:F))for(const a of k.limbs.slice(2)){a.rotation.set(-3,0,0);a.joint.rotation.x=0}});ropeDraw(sc,cam)};
 const onDeck=(p,x)=>Math.abs(p.x-x)<.55&&p.y>H-.1&&p.y<H+1.05;
@@ -119,6 +132,7 @@ const boost=()=>{P.vy=power;P.on=null;P.coy=P.buf=0;win=sat=0;sfx('box')};
 // both go together: the rider's jump must be within about 0.2s of the friend landing. Height only, the player steers. Solo gets longer to swap
 function stomp(v){power=v;hit=0;tip=1;sfx('box');if(sat>0&&!P.on&&P.vy>0)boost();else win=solo?1.4:.2}
 const oldPulled=window.leverPulled;window.leverPulled=m=>{if(!m.stomp)return oldPulled(m);if(m.level===level)stomp(m.v)};
+const moveDesert=moveWorld;moveWorld=function(dt,t){moveDesert(dt,t);if(level===2&&V)window.TwinTrekDesertAnimals.update(performance.now()/1000,P.x)};
 const oldStep=step;step=function(dt,t){
   if(level!==2||!V)return oldStep(dt,t);
   const c=crates[0],dir=keys.r-keys.l;let moved=false;
