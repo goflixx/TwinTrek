@@ -67,6 +67,9 @@ const post=(path,id,b)=>{const was=b&&b.textContent;if(b){b.disabled=true;b.text
 function row(name,note,actions,pic){const p=el('p',''),who=el('span',name,'who'),acts=el('span','','acts');if(note)who.append(el('small',note));
   for(const [label,fn,cls] of actions){const b=el('button',label,cls);b.type='button';if(fn)b.onclick=()=>fn(b);else b.disabled=true;acts.append(b)}
   if(pic)p.append(pic);p.append(who,acts);return p}
+// report or block button beside another player's name
+function flagBtn(p,f){const b=el('button','⚑','quiet');b.type='button';b.title='Report or block';b.setAttribute('aria-label','Report or block '+f.name);
+  b.onclick=()=>openSafety(f.id,f.name);p.querySelector('.acts').append(b);return p}
 // a small photo of the other player's character
 function avatar(f){const img=el('img','','pav');img.alt='';try{img.src=portrait(f.look||{},(f.look||{}).g==='girl')}catch{}return img}
 function ago(t){const m=Math.floor((Date.now()-new Date(t))/60000);
@@ -78,8 +81,8 @@ const choices=f=>f.state==='friends'?[['Message',()=>{if(!$('prof').classList.co
   :[['Add friend',b=>post('friend',f.id,b),'go']];
 const dot=f=>el('i',status(f),'st '+(f.online?'on':'off'));
 const recentRow=f=>{const p=row(f.name,f.state==='received'?'sent you a request':'played '+ago(f.at),choices(f),avatar(f));
-  const pal=f.state==='friends'&&store.social?.friends.find(x=>x.id===f.id);if(pal)p.querySelector('.who').append(dot(pal));return p};
-const askRow=f=>row(f.name,'wants to be your friend',choices({...f,state:'received'}),avatar(f));
+  const pal=f.state==='friends'&&store.social?.friends.find(x=>x.id===f.id);if(pal)p.querySelector('.who').append(dot(pal));return flagBtn(p,f)};
+const askRow=f=>flagBtn(row(f.name,'wants to be your friend',choices({...f,state:'received'}),avatar(f)),f);
 const empty=text=>el('p',text,'empty');
 // the "1 new" tag on the profile button
 let fresh={new:0,requests:0};
@@ -92,10 +95,11 @@ function drawCard(d,s){$('pa').value=d.age||'';$('sage').textContent=d.age||'–
   $('reqbox').hidden=!d.requests.length;
   $('reqs').replaceChildren(...d.requests.map(askRow));
   $('flist').replaceChildren(...d.friends.map(f=>{const acts=[[f.mutual?'Remove':'Cancel request',b=>{if(f.mutual&&b.textContent==='Remove')b.textContent='Confirm remove';else post('unfriend',f.id,b)},'quiet']];
-    const p=row(f.name,f.mutual?status(f):'Request sent',acts);if(f.mutual)p.classList.add(f.online?'on':'off');return p}));
+    const p=row(f.name,f.mutual?status(f):'Request sent',acts);if(f.mutual)p.classList.add(f.online?'on':'off');return flagBtn(p,f)}));
   if(!d.friends.length)$('flist').replaceChildren(empty('No friends yet. Search by name or user ID.'));
   $('recent').replaceChildren(...s.recent.map(recentRow));
   if(!s.recent.length)$('recent').replaceChildren(empty('Players you meet online appear here.'));
+  drawBlocked(s.blocked||[]);
   inbox()}
 let chat=null,chatSeen='';
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -175,8 +179,8 @@ $('px').onclick=()=>$('prof').close();
 $('pg').onclick=e=>{const g=e.target.dataset.g;if(!g||g===(S.look.g||'boy'))return;S.look={...S.look,g};S.newLook=1;dress(0,S.look);save();face()};
 $('psave').onclick=()=>api('card',{name:$('pn').value,age:$('pa').value}).then(()=>location.reload()).catch(oops);
 $('pfind').onclick=()=>api('search?q='+encodeURIComponent($('pq').value.trim())).then(d=>{
-  $('found').replaceChildren(...d.map(f=>row(f.name,'',f.state==='friends'?[['Friends']]:f.state==='sent'?[['Request sent']]
-    :[[f.state==='received'?'Accept':'Add friend',b=>{b.disabled=true;api('friend',{id:f.id}).then(r=>{b.textContent=r.state==='friends'?'Friends':'Request sent';return card()}).catch(e=>{b.disabled=false;oops(e)})},'go']],avatar(f))));
+  $('found').replaceChildren(...d.map(f=>flagBtn(row(f.name,'',f.state==='friends'?[['Friends']]:f.state==='sent'?[['Request sent']]
+    :[[f.state==='received'?'Accept':'Add friend',b=>{b.disabled=true;api('friend',{id:f.id}).then(r=>{b.textContent=r.state==='friends'?'Friends':'Request sent';return card()}).catch(e=>{b.disabled=false;oops(e)})},'go']],avatar(f)),f)));
   $('pmsg').textContent=d.length?'':'No player found.'}).catch(oops);
 save();dress(0,S.look);cards();build(0);requestAnimationFrame(frame);
 
