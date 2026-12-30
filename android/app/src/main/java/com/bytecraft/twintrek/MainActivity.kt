@@ -45,7 +45,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.snackbar.Snackbar
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 /**
  * Fullscreen landscape WebView host for TwinTrek (Stage 5: Offline-First Option A).
@@ -58,7 +61,6 @@ import com.google.android.material.snackbar.Snackbar
  */
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var rootContainer: FrameLayout
     private lateinit var webView: WebView
     private lateinit var fullscreenContainer: FrameLayout
     private lateinit var loadingOverlay: LinearLayout
@@ -72,7 +74,12 @@ class MainActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallbackRegistered = false
-    private var backOnlineSnackbar: Snackbar? = null
+    private lateinit var loadingStatus: TextView
+    private lateinit var offlineButton: MaterialButton
+    private var isMaintenance = false
+    private var isCheckingServer = false
+    private var isStarted = false
+    private var toldAboutLevel = false
 
     private var customFullscreenView: View? = null
     private var customFullscreenCallback: WebChromeClient.CustomViewCallback? = null
@@ -86,7 +93,6 @@ class MainActivity : AppCompatActivity() {
     private var initialOnlineLoadInFlight = false
     private var lastFailedUrl: String = BuildConfig.GAME_URL
     private var isNetworkError = false
-    private var lastAutoRetryAt = 0L
 
     private val initialLoadTimeoutRunnable = Runnable {
         if (isFinishing || isDestroyed) return@Runnable
@@ -118,20 +124,86 @@ class MainActivity : AppCompatActivity() {
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             // Brief delay lets routing/DNS settle after exiting Airplane Mode or switching radios.
-            mainHandler.postDelayed({
-                if (isFinishing || isDestroyed) return@postDelayed
-                val now = System.currentTimeMillis()
-                if (now - lastAutoRetryAt < AUTO_RETRY_COOLDOWN_MS) return@postDelayed
-
-                if (hasMainFrameError && isNetworkError && !rendererCrashed) {
-                    lastAutoRetryAt = now
-                    retryLoading()
-                } else if (isOfflineFallbackActive && !rendererCrashed) {
-                    lastAutoRetryAt = now
-                    showBackOnlinePrompt()
-                }
-            }, AUTO_RETRY_DELAY_MS)
+            mainHandler.post { scheduleReconnect(RECONNECT_FIRST_DELAY_MS) }
         }
+    }
+
+    private val reconnectRunnable = Runnable { tryReconnect() }
+
+    /** True while the app is showing something that should be replaced by the live game. */
+    private fun needsReconnect(): Boolean =
+        !rendererCrashed && (isOfflineFallbackActive || isMaintenance || (hasMainFrameError && isNetworkError))
+
+    private fun scheduleReconnect(delayMs: Long) {
+        mainHandler.removeCallbacks(reconnectRunnable)
+        if (isStarted && needsReconnect()) {
+            mainHandler.postDelayed(reconnectRunnable, delayMs)
+        }
+    }
+
+    /** Checks the server quietly, and switches to the live game only when it really answers. */
+    private fun tryReconnect() {
+        if (!needsReconnect() || isCheckingServer) return
+        if (!isOnline()) {
+            scheduleReconnect(RECONNECT_INTERVAL_MS)
+            return
+        }
+        isCheckingServer = true
+        thread {
+            val serverReady = isServerReady()
+            mainHandler.post {
+                isCheckingServer = false
+                if (isFinishing || isDestroyed || !isStarted || !needsReconnect()) return@post
+                if (serverReady) {
+                    connectWhenNotPlaying()
+                } else {
+                    scheduleReconnect(if (isMaintenance) MAINTENANCE_INTERVAL_MS else RECONNECT_INTERVAL_MS)
+                }
+            }
+        }
+    }
+
+    private fun isServerReady(): Boolean {
+        return try {
+            val connection = URL(BuildConfig.GAME_URL).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = SERVER_CHECK_TIMEOUT_MS
+                connection.readTimeout = SERVER_CHECK_TIMEOUT_MS
+                connection.useCaches = false
+                connection.responseCode in 200..399
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    /** Never reloads in the middle of a level, so offline progress in that level is not lost. */
+    private fun connectWhenNotPlaying() {
+        if (!isOfflineFallbackActive) {
+            connectNow()
+            return
+        }
+        webView.evaluateJavascript("document.body.classList.contains('playing')") { playing ->
+            if (isFinishing || isDestroyed || !isStarted || !needsReconnect()) return@evaluateJavascript
+            if (playing == "true") {
+                if (!toldAboutLevel) {
+                    toldAboutLevel = true
+                    Toast.makeText(this, R.string.online_after_level, Toast.LENGTH_LONG).show()
+                }
+                scheduleReconnect(LEVEL_CHECK_INTERVAL_MS)
+            } else {
+                connectNow()
+            }
+        }
+    }
+
+    private fun connectNow() {
+        toldAboutLevel = false
+        clearHistoryOnFinish = true
+        loadGameUrl(BuildConfig.GAME_URL)
+        loadingStatus.setText(R.string.coming_online)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -146,7 +218,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         applyImmersiveFullscreen()
 
-        rootContainer = findViewById(R.id.root_container)
         webView = findViewById(R.id.game_webview)
         fullscreenContainer = findViewById(R.id.fullscreen_container)
         loadingOverlay = findViewById(R.id.loading_overlay)
@@ -154,12 +225,15 @@ class MainActivity : AppCompatActivity() {
         errorOverlay = findViewById(R.id.error_overlay)
         errorTitle = findViewById(R.id.error_title)
         errorMessage = findViewById(R.id.error_message)
+        loadingStatus = findViewById(R.id.loading_status)
+        offlineButton = findViewById(R.id.offline_button)
         retryButton = findViewById(R.id.retry_button)
 
         localAssetServer = LocalAssetServer(this)
         connectivityManager = getSystemService(ConnectivityManager::class.java)
 
         retryButton.setOnClickListener { retryLoading() }
+        offlineButton.setOnClickListener { loadOfflineHomepage(showNotice = true) }
         setupBackNavigation()
         configureWebView()
 
@@ -220,7 +294,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadGameUrl(url: String) {
         cancelInitialLoadTimeout()
-        dismissBackOnlinePrompt()
+        mainHandler.removeCallbacks(reconnectRunnable)
 
         val uri = Uri.parse(url)
         if (!isOnline()) {
@@ -234,8 +308,10 @@ class MainActivity : AppCompatActivity() {
 
         hasMainFrameError = false
         isNetworkError = false
+        isMaintenance = false
         isOfflineFallbackActive = false
         isLoadingOfflineHtml = false
+        loadingStatus.setText(R.string.loading_status)
         errorOverlay.visibility = View.GONE
         showLoadingOverlay()
 
@@ -265,7 +341,9 @@ class MainActivity : AppCompatActivity() {
 
         hasMainFrameError = false
         isNetworkError = false
+        isMaintenance = false
         isOfflineFallbackActive = true
+        loadingStatus.setText(R.string.loading_status)
         isLoadingOfflineHtml = true
         clearHistoryOnFinish = true
         errorOverlay.visibility = View.GONE
@@ -288,6 +366,7 @@ class MainActivity : AppCompatActivity() {
         if (showNotice) {
             Toast.makeText(this, R.string.offline_mode_notice, Toast.LENGTH_LONG).show()
         }
+        scheduleReconnect(RECONNECT_INTERVAL_MS)
     }
 
     private fun cancelInitialLoadTimeout() {
@@ -307,32 +386,6 @@ class MainActivity : AppCompatActivity() {
             BuildConfig.GAME_URL
         }
         loadGameUrl(targetUrl)
-    }
-
-    private fun showBackOnlinePrompt() {
-        if (backOnlineSnackbar?.isShown == true) return
-        // Do not force-reload while the user may be playing Solo Mode.
-        // Anchor near the top so bottom touch controls are never covered.
-        val snackbar = Snackbar.make(
-            rootContainer,
-            R.string.back_online_prompt,
-            Snackbar.LENGTH_LONG
-        ).setAction(R.string.connect_online) {
-            loadGameUrl(BuildConfig.GAME_URL)
-        }
-        val params = snackbar.view.layoutParams
-        if (params is FrameLayout.LayoutParams) {
-            params.gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
-            params.topMargin = (16 * resources.displayMetrics.density).toInt()
-            snackbar.view.layoutParams = params
-        }
-        snackbar.show()
-        backOnlineSnackbar = snackbar
-    }
-
-    private fun dismissBackOnlinePrompt() {
-        backOnlineSnackbar?.dismiss()
-        backOnlineSnackbar = null
     }
 
     private fun isTrustedGameUrl(uri: Uri?): Boolean {
@@ -381,9 +434,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun showErrorOverlay(titleRes: Int, messageRes: Int, networkFailure: Boolean) {
         cancelInitialLoadTimeout()
-        dismissBackOnlinePrompt()
         hasMainFrameError = true
         isNetworkError = networkFailure
+        isMaintenance = false
+        isOfflineFallbackActive = false
+        isLoadingOfflineHtml = false
+        offlineButton.visibility = View.GONE
         hideLoadingOverlay()
         // Hide the underlying WebView so Chromium's built-in error page is never
         // exposed visually or to accessibility services.
@@ -391,6 +447,21 @@ class MainActivity : AppCompatActivity() {
         errorTitle.setText(titleRes)
         errorMessage.setText(messageRes)
         errorOverlay.visibility = View.VISIBLE
+        scheduleReconnect(RECONNECT_INTERVAL_MS)
+    }
+
+    /** Our own screen for a stopped server, so the hosting company's error page is never seen. */
+    private fun showMaintenanceOverlay() {
+        // Drop the host's error page before it can be drawn.
+        webView.stopLoading()
+        showErrorOverlay(
+            titleRes = R.string.maintenance_title,
+            messageRes = R.string.maintenance_message,
+            networkFailure = false
+        )
+        isMaintenance = true
+        offlineButton.visibility = View.VISIBLE
+        scheduleReconnect(MAINTENANCE_INTERVAL_MS)
     }
 
     private fun applyImmersiveFullscreen() {
@@ -490,8 +561,8 @@ class MainActivity : AppCompatActivity() {
                     ).show()
                     return true
                 }
-                // User explicitly navigated to the production homepage/login online.
-                if (localAssetServer.isHomepagePath(uri) && isOfflineFallbackActive && !isOnline()) {
+                // Leaving a level offline: stay offline; the reconnect check switches over if the server is up.
+                if (localAssetServer.isHomepagePath(uri) && isOfflineFallbackActive) {
                     loadOfflineHomepage(showNotice = false)
                     return true
                 }
@@ -569,22 +640,11 @@ class MainActivity : AppCompatActivity() {
         ) {
             super.onReceivedHttpError(view, request, errorResponse)
             val statusCode = errorResponse?.statusCode ?: return
-            if (request?.isForMainFrame != true || statusCode < 500) return
+            // A stopped server answers 404 "No active service", so 4xx counts as down too.
+            if (request?.isForMainFrame != true || statusCode < 400) return
 
-            cancelInitialLoadTimeout()
-            val failedUri = request.url
-            lastFailedUrl = failedUri?.toString() ?: BuildConfig.GAME_URL
-
-            if (localAssetServer.isHomepagePath(failedUri)) {
-                loadOfflineHomepage(showNotice = true)
-                return
-            }
-
-            showErrorOverlay(
-                titleRes = R.string.error_title,
-                messageRes = R.string.error_server_message,
-                networkFailure = false
-            )
+            lastFailedUrl = request.url?.toString() ?: BuildConfig.GAME_URL
+            showMaintenanceOverlay()
         }
 
         override fun onReceivedSslError(
@@ -667,7 +727,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        isStarted = true
         registerNetworkCallback()
+        scheduleReconnect(RECONNECT_FIRST_DELAY_MS)
     }
 
     override fun onResume() {
@@ -688,6 +750,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        isStarted = false
+        mainHandler.removeCallbacks(reconnectRunnable)
         unregisterNetworkCallback()
         super.onStop()
     }
@@ -709,7 +773,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         cancelInitialLoadTimeout()
-        dismissBackOnlinePrompt()
         pendingMicRequest?.deny()
         pendingMicRequest = null
         mainHandler.removeCallbacksAndMessages(null)
@@ -752,8 +815,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
-        const val AUTO_RETRY_COOLDOWN_MS = 4000L
-        const val AUTO_RETRY_DELAY_MS = 1000L
+        const val RECONNECT_FIRST_DELAY_MS = 1000L
+        const val RECONNECT_INTERVAL_MS = 5000L
+        const val LEVEL_CHECK_INTERVAL_MS = 2000L
+        const val MAINTENANCE_INTERVAL_MS = 15_000L
+        const val SERVER_CHECK_TIMEOUT_MS = 8000
         const val INITIAL_LOAD_TIMEOUT_MS = 12_000L
         const val KEY_OFFLINE_MODE = "offline_fallback_active"
     }
