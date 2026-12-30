@@ -549,3 +549,56 @@ art[0]=(()=>{const c=document.createElement('canvas'),W=c.width=480,H=c.height=3
   return c.toDataURL('image/jpeg',.9)})();
 build(0);cards();
 })();
+
+// ---------- Map 1, before the apple task: a food shop and two guard dogs ----------
+(()=>{
+// food goes in the bag (one slot each). Tap it to hold it, then press ✋ beside a dog: it stays quiet for 1 minute
+const SHOP=1.5,COST=5,QUIET=60000,ZONE=[4.8,10.8],HOMES=[7.6,9.6],mine=()=>level===0;
+let dogs=[],held=false,hand=null;
+const say=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+function part(g,geo,c,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,M(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;g.add(m);return m}
+const ball=()=>new THREE.SphereGeometry(1,14,10),box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+function food(){const g=new THREE.Group();part(g,ball(),'#a4512a',0,0,0,.14,.1,.1);part(g,box(.18,.04,.04),'#f4ead6',.19,0,0);part(g,ball(),'#f4ead6',.29,0,0,.045,.045,.045);return g}
+function shop(){const g=new THREE.Group();g.position.set(SHOP,0,-2.4);world.add(g);
+  for(const x of[-1.2,1.2])for(const z of[-.5,.4])part(g,box(.12,2.4,.12),'#6e4a28',x,1.2,z);
+  part(g,box(2.6,.14,1),'#8a5f34',0,.9,.1);part(g,box(2.5,.7,.1),'#7a5230',0,.5,.55);
+  for(let i=0;i<9;i++)part(g,box(.3,.09,1.4),i%2?'#f4ead6':'#2f8f4e',-1.2+i*.3,2.45,0);
+  for(let i=0;i<8;i++){const f=food();f.position.set(-.95+(i%4)*.55,1.07+(i>3?.17:0),i>3?-.05:.3);g.add(f)}
+  const c=document.createElement('canvas');c.width=256;c.height=76;const q=c.getContext('2d');q.fillStyle='#5a3418';q.fillRect(0,0,256,76);q.fillStyle='#ffe9b0';q.font='700 36px sans-serif';q.textAlign='center';q.fillText('FOOD  🪙 '+COST,128,52);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.53),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));sign.position.set(0,2.05,.48);g.add(sign)}
+function dog(x,i){const g=new THREE.Group(),fur=i?'#3b2f2a':'#9a6a3c',dark='#1d1512';
+  part(g,ball(),fur,0,.52,0,.46,.25,.22);part(g,ball(),fur,.26,.58,0,.24,.27,.23);
+  const head=new THREE.Group();head.position.set(.46,.82,0);g.add(head);
+  part(head,ball(),fur,0,0,0,.2,.18,.17);part(head,ball(),i?'#5a473c':'#c49362',.18,-.05,0,.14,.09,.1);part(head,ball(),dark,.31,-.04,0,.04,.04,.045);
+  for(const z of[-.11,.11]){part(head,new THREE.ConeGeometry(.07,.17,8),fur,-.03,.18,z);part(head,ball(),dark,.14,.05,z*.75,.025,.025,.025)}
+  const legs=[];for(const lx of[-.28,.28])for(const z of[-.13,.13]){const l=new THREE.Group();l.position.set(lx,.45,z);g.add(l);part(l,new THREE.CylinderGeometry(.06,.045,.42,8),fur,0,-.21,0);part(l,ball(),dark,.03,-.43,0,.08,.04,.06);legs.push(l)}
+  const tail=new THREE.Group();tail.position.set(-.43,.62,0);g.add(tail);part(tail,new THREE.CylinderGeometry(.025,.06,.4,8),fur,-.1,.15,0).rotation.z=.6;
+  g.position.set(x,0,0);g.rotation.y=Math.PI;world.add(g);return{g,head,legs,tail,home:x,quiet:0}}
+const count=()=>S.food||0;
+Bag.add(()=>mine()?Array(count()).fill('🍖 Food'):[]);
+Bag.use(item=>{if(!mine()||!item.startsWith('🍖'))return;held=!held;say(held?'🍖 Food in your hand. Press ✋ near a dog':'Food put back');return true});
+function buy(){if(Bag.full())return say('Your bag is full');
+  // a player with too few coins gets it free, so nobody is stuck at the start
+  const cost=S.coins>=COST?COST:0;
+  S.coins-=cost;S.add-=cost;S.food=count()+1;sfx('coin');save();hud();Bag.show();say(cost?'🍖 Food added to your bag':'🍖 Free food added to your bag')}
+const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
+    if(held&&count()){const i=dogs.findIndex(d=>Math.abs(d.g.position.x-P.x)<2.2&&d.quiet<performance.now());
+      if(i>=0){dogs[i].quiet=performance.now()+QUIET;S.food=count()-1;held=false;save();Bag.show();sfx('button');send({t:'feed',level,i});say('🐶 Quiet for 1 minute');return}}
+    if(Math.abs(P.x-SHOP)<1.6&&P.y<1)return buy()}
+  oldAct()};
+const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='feed'&&mine()&&m.level===level&&dogs[m.i])dogs[m.i].quiet=performance.now()+QUIET})};
+const oldBuild=build;build=function(n){dogs=[];held=false;hand=null;oldBuild(n);if(!mine())return;shop();dogs=HOMES.map(dog);hand=food();hand.visible=false;world.add(hand)};
+const oldRestart=restart;restart=function(a){oldRestart(a);dogs.forEach(d=>d.g.position.x=d.home)};
+const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!dogs.length)return;
+  if(hand){hand.visible=held&&count()>0;if(hand.visible){const h=kids[me].limbs[2].fingers;h.updateWorldMatrix(true,false);h.getWorldPosition(hand.position);hand.position.z+=.1}}
+  const now=performance.now(),inZone=p=>p.x>ZONE[0]&&p.x<ZONE[1]&&p.y<2;
+  for(const d of dogs){const p=d.g.position,quiet=d.quiet>now;
+    const prey=quiet?null:[P,F].filter(inZone).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
+    const goal=prey?prey.x:d.home,dx=goal-p.x,go=Math.abs(dx)>.15;
+    if(go){p.x+=Math.sign(dx)*Math.min(Math.abs(dx),(prey?2.6:1.2)*dt);d.g.rotation.y=dx>0?0:Math.PI}
+    p.y=quiet?-.16:0;   // a fed dog sits down
+    d.legs.forEach((l,n)=>l.rotation.z=go?Math.sin(t*(prey?18:9)+(n%3?Math.PI:0))*.6:quiet?1.2:0);
+    d.tail.rotation.x=Math.sin(t*(quiet?10:3))*.5;d.head.rotation.z=prey?Math.sin(t*14)*.18:quiet?-.1:0;
+    if(playing&&freeze<=0&&!quiet&&inZone(P)&&P.y<.9&&Math.abs(P.x-p.x)<.6){say('🐶 The dog bit you! Feed it first');die();return}}};
+})();
