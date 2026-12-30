@@ -170,12 +170,11 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #menu #shop button:active{transform:scale(.94);filter:brightness(1.25)}
 #shop aside{position:relative;display:flex;flex-direction:column;align-items:center;min-height:0;padding:8px 8px 10px;overflow:hidden}
 #shop aside::before{content:"";position:absolute;left:50%;top:-10%;width:90%;height:110%;translate:-50%;background:linear-gradient(#fff3c42e,#fff3c400 85%);clip-path:polygon(40% 0,60% 0,100% 100%,0 100%);pointer-events:none}
-#shop aside::after{content:"";position:absolute;left:50%;bottom:13%;width:74%;height:9%;translate:-50%;border-radius:50%;background:radial-gradient(#ffd45a 0,#f2a93b88 42%,#f2a93b00 72%);box-shadow:0 0 0 2px #ffd45a55;pointer-events:none}
-#shop .who{position:relative;z-index:1;min-height:36px}#shop .who b{display:block;font-size:15px;line-height:1.2}
+#shop .who{position:relative;z-index:1;flex:none;width:100%;height:36px}#shop .who b{display:block;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #shop .who small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#9fe8d0}
 #shop .who small.common{color:#8ee6a0}#shop .who small.rare{color:#7cc4ff}#shop .who small.epic{color:#d59bff}#shop .who small.legend{color:#ffd45a}
 #try{position:relative;z-index:1;flex:1 1 0;min-height:0;width:100%;object-fit:contain;cursor:grab;touch-action:none}
-#menu #shop #buy{position:relative;z-index:1;width:min(100%,220px);padding:11px;border:0;border-radius:14px;font-size:16px;font-weight:800;color:#2a1600;background:linear-gradient(#ffe27a,#f59e1b);box-shadow:0 4px 0 #9a5b06,0 0 22px #ffb83c88;animation:shopGlow 1.3s ease-in-out infinite alternate}
+#menu #shop #buy{position:relative;z-index:1;flex:none;width:min(100%,220px);height:44px;padding:0;border:0;border-radius:14px;font-size:16px;font-weight:800;color:#2a1600;background:linear-gradient(#ffe27a,#f59e1b);box-shadow:0 4px 0 #9a5b06,0 0 22px #ffb83c88;animation:shopGlow 1.3s ease-in-out infinite alternate}
 @keyframes shopGlow{to{filter:brightness(1.12)}}
 #sr{position:relative;display:flex;flex-direction:column;min-height:0;gap:8px;padding:8px 10px 0 4px}
 #sr header{display:flex;align-items:center;gap:8px}#sr h2{margin:0;font:900 20px Cinzel,serif;background:linear-gradient(#fff3bf,#ffb422);-webkit-background-clip:text;background-clip:text;color:transparent}
