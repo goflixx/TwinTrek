@@ -496,8 +496,17 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
 // Map 5, task 2: free parachute shop, big tower and ladder, balloon ride, birds, landing in a snow village
 (()=>{
 const L=window.TwinTrekLevels.find(l=>l.name==='Frostbite Lake'),mine=()=>LEVELS[level]===L;
-const SHORE=L.p.filter(q=>q.t==='g').pop().a,SHOP=L.door+8,LX=L.door+20,TX=LX+2.6,H=10,LAND=TX+58,POP=9,DOWN=15;
-let h,balloon,basket,skin,birds,packs,chutes,got=[false,false],up=[false,false],climb=false,T=0,done=false,popped=false;
+const SHORE=L.p.filter(q=>q.t==='g').pop().a,SHOP=L.door+8,LX=L.door+20,TX=LX+2.6,H=16,LAND=TX+58,POP=9,DOWN=15,END=L.end,GOAL=LAND+17,PRICE=10;
+let hy=[0,0],paid=false,walk=false,upKey=false,people=[],puffs=[],flag;
+const btn=document.createElement('button');btn.textContent='▲';btn.setAttribute('aria-label','Climb up');btn.hidden=true;
+btn.style.cssText='position:fixed;right:28px;bottom:170px;z-index:60;width:64px;height:64px;min-width:0;padding:0;margin:0;border-radius:50%;font-size:28px;background:rgba(13,30,39,.75);color:#fff;border:2px solid #fff8;touch-action:none;user-select:none';
+document.body.appendChild(btn);
+btn.onpointerdown=()=>upKey=true;btn.onpointerup=btn.onpointerleave=btn.onpointercancel=()=>upKey=false;
+addEventListener('keydown',e=>{if(e.key==='ArrowUp')upKey=true});addEventListener('keyup',e=>{if(e.key==='ArrowUp')upKey=false});
+addEventListener('blur',()=>upKey=false);
+setInterval(()=>{if(!mine()||!playing)btn.hidden=true},300);
+let bagged=false;
+let h,balloon,basket,skin,birds,packs,chutes,got=[false,false],up=[false,false],T=0,done=false,popped=false;
 const M=(c,o)=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
 const add=(geo,c,x,y,z,p=h)=>{const q=new THREE.Mesh(geo,M(c));q.position.set(x,y,z);q.castShadow=true;p.add(q);return q};
 const B=(w,a,d)=>new THREE.BoxGeometry(w,a,d),S=r=>new THREE.SphereGeometry(r,16,12),Y=(a,b,c,n=8)=>new THREE.CylinderGeometry(a,b,c,n);
@@ -508,10 +517,37 @@ function sign(text,x,y,z){const c=document.createElement('canvas');c.width=512;c
 const canopy=(x,y,z,c,p=h)=>{const q=group(x,y,z,p);
   add(new THREE.SphereGeometry(1,12,6,0,Math.PI*2,0,Math.PI/2),c,0,2.3,0,q).scale.y=.7;
   for(const d of[-.6,.6])add(Y(.015,.015,1.5,4),'#333333',d/2,1.65,0,q).rotation.z=-d*.55;return q};
-function house(x,z,i){const c=['#c2563f','#d99a3d','#4f7fa8','#7a9a62'][i%4];
-  add(B(3,2,2.4),c,x,1,z);add(new THREE.ConeGeometry(2.4,1.5,4),'#f4f9ff',x,2.75,z).rotation.y=Math.PI/4;
-  add(B(.6,1.1,.05),'#4a2f1b',x-.6,.55,z+1.23);add(B(.7,.6,.05),'#ffd978',x+.7,1.1,z+1.23).material.emissive.set('#a87a20');
-  add(B(.35,.9,.35),'#6b5a55',x+.8,3,z)}
+function roof(w,d,rise,x,y,z){const sh=new THREE.Shape([[-w/2,0],[w/2,0],[0,rise]].map(p=>new THREE.Vector2(...p)));
+  add(new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false}),'#7a3b2e',x,y,z-d/2);
+  const len=Math.hypot(w/2,rise),a=Math.atan2(rise,w/2);   // snow lying on both slopes
+  for(const k of[-1,1])add(B(len+.25,.18,d+.3),'#f4f9ff',x+k*w/4,y+rise/2+.1,z).rotation.z=-k*a}
+function win(x,y,z){add(B(.72,.72,.06),'#4a2f1b',x,y,z);add(B(.56,.56,.08),'#ffd978',x,y,z).material.emissive.set('#a87a20');
+  add(B(.05,.56,.1),'#4a2f1b',x,y,z);add(B(.56,.05,.1),'#4a2f1b',x,y,z);add(B(.85,.12,.2),'#f4f9ff',x,y-.42,z+.06)}
+// four kinds of house: log cabin, two-storey, stone cottage, A-frame
+function house(x,z,i){const k=i%4,w=[3.2,2.8,3.6,3][k],H2=[1.8,3.4,1.7,.5][k],d=2.4,f=z+d/2+.04;
+  add(B(w,H2,d),['#8a5a32',['#4f7fa8','#d99a3d','#7a9a62'][i%3],'#8d949c','#8a5a32'][k],x,H2/2,z);
+  if(k===0)for(let y=.15;y<H2;y+=.3)add(Y(.14,.14,w+.3,7),'#a8743f',x,y,f-.08).rotation.z=Math.PI/2;
+  if(k===2)for(let n=0;n<24;n++)add(B(.42,.24,.08),n%3?'#a7afb8':'#6f7780',x-w/2+.3+(n%6)*.6,.2+(n/6|0)*.4,f-.03);
+  const rise=k===3?3.2:1.4;roof(w+.5,d+.4,rise,x,H2,z);
+  add(B(.7,1.15,.08),'#4a2f1b',x-w/4,.58,f+.05);add(S(.05),'#ffd24a',x-w/4+.22,.58,f+.12);
+  win(x+w/4,1,f+.05);if(k===1){win(x-w/4,2.4,f);win(x+w/4,2.4,f)}if(k===3)win(x,1.9,z+d/2+.22);
+  const cx=x+w/4,top=H2+rise;add(B(.4,1,.4),'#6b5a55',cx,top-.3,z);
+  for(let n=0;n<3;n++){const q=add(S(.22),'#dfe6ee',cx,top+.4,z);q.userData={x:cx,y:top+.35,o:n/3+i*.17};puffs.push(q)}}
+function person(x,z,i){const g=group(x,0,z),coat=['#c62828','#1565c0','#2e7d32','#6a1b9a','#ef6c00'][i%5];
+  const legs=[-.13,.13].map(dx=>{const l=group(dx,.55,0,g);add(B(.17,.55,.18),'#2b303a',0,-.27,0,l);return l});
+  add(Y(.22,.34,.7,10),coat,0,.9,0,g);add(S(.21),'#e0a878',0,1.45,0,g);add(S(.22),coat,0,1.55,-.03,g).scale.y=.6;add(S(.07),'#ffffff',0,1.72,0,g);
+  for(const e of[-.08,.08])add(S(.03),'#1b1b1b',e,1.47,.2,g);
+  const arms=[-1,1].map(d=>{const a=group(d*.27,1.18,0,g);add(B(.11,.55,.12),coat,0,-.25,0,a);return a});
+  people.push({g,legs,arms,x,i,walk:i%2===0})}
+function tower(){
+  add(B(3.6,H,2.4),'#8b98a8',TX,H/2,-2.2);
+  for(let r=0;r<H*2;r++)for(let c=0;c<4;c++)if((r*7+c*3)%3)add(B(.8,.4,.08),(r+c)%2?'#a3afbd':'#748092',TX-1.3+c*.9+(r%2)*.1,r*.5+.25,-.98);
+  for(let y=4;y<H;y+=4){add(B(3.9,.25,2.7),'#f4f9ff',TX,y,-2.2);win(TX+.6,y-1.8,-.9)}
+  add(B(1,1.6,.1),'#4a2f1b',TX+.6,.8,-.92);
+  for(const x of[-1.8,1.8])add(B(.25,H,.25),'#5c3d22',TX+x,H/2,-.95);
+  add(B(5.4,.35,3.6),'#6b5a55',TX-.6,H-.2,-.9);
+  for(let x=-2.6;x<=1.9;x+=.75)add(B(.12,.8,.12),'#5c3d22',TX+x,H+.35,-2.6);add(B(5,.1,.14),'#8a5a32',TX-.4,H+.75,-2.6);
+  add(Y(.05,.05,2.4,6),'#444444',TX+1.9,H+1.2,-2.5);flag=add(B(1,.6,.05),'#e53935',TX+2.45,H+2.1,-2.5)}
 let note;   // small on-screen hint (the global say() opens the menu, so it isn't used here)
 function say(text){if(note?.isConnected&&note.textContent===text)return;note?.remove();const d=note=document.createElement('div');d.textContent=text;
   d.style.cssText='position:fixed;top:22%;left:0;right:0;z-index:99;text-align:center;color:#fff;font:700 18px sans-serif;text-shadow:0 2px 6px #000;pointer-events:none';
@@ -522,10 +558,9 @@ function make(){
   for(const x of[-1.6,1.6])add(Y(.08,.08,2.6),'#6e4a28',SHOP+x,1.3,-1.6);
   add(B(3.4,.9,.8),'#8a5a32',SHOP,.45,-2);add(B(3.8,.18,1.8),'#f4f9ff',SHOP,2.7,-1.9);
   ['#e53935','#1e88e5','#fdd835'].forEach((c,i)=>add(B(.6,.55,.45),c,SHOP-1+i,1.2,-1.9));
-  sign('FREE PARACHUTES',SHOP,3.2,-1.2);
+  sign('PARACHUTE: 10 COINS',SHOP,3.2,-1.2);
   // the big tower and its ladder
-  add(B(3.6,H,2.4),'#8b98a8',TX,H/2,-2.2);for(let y=2;y<H;y+=2.5)add(B(3.8,.25,2.6),'#f4f9ff',TX,y,-2.2);
-  add(B(5.4,.35,3.6),'#6b5a55',TX-.6,H-.2,-.9);
+  people=[];puffs=[];tower();
   for(const x of[-.45,.45])add(B(.12,H+1,.12),'#c08a4a',LX+x,(H+1)/2,-.5);
   for(let y=.4;y<H;y+=.5)add(B(.9,.09,.12),'#e0ad6a',LX,y,-.5);
   // balloon
@@ -541,42 +576,55 @@ function make(){
     b.wings=[-1,1].map(d=>{const w=group(0,0,0,b);add(B(.35,.05,.8),'#353d49',0,0,d*.5,w);return w});b.visible=false;return b});
   // the village
   add(B(90,.7,32),'#f3f8fc',LAND+2,-.36,-7);
-  [-18,-12,-7,3.5,9,15,21].forEach((x,i)=>house(LAND+x,-3.6-(i%2)*1.5,i));
-  for(let i=0;i<14;i++)house(LAND-30+i*4.6,-10-(i%3)*3,i+1);
+  [-18,-12.5,-7,3.5,9,14.5,22].forEach((x,i)=>house(LAND+x,-4.4-(i%2)*1.5,i));
+  [-15,-9.5,-4,5.8,11.5,19,-21].forEach((x,i)=>person(LAND+x,-2.2-(i%3)*.4,i));
+  for(const x of[-10,1,12]){add(Y(.07,.09,2.6,6),'#333a44',LAND+x,1.3,-1.8);add(S(.2),'#ffd978',LAND+x,2.7,-1.8).material.emissive.set('#c89020')}
+  for(const z of[-1.6,1.2])add(Y(.1,.1,3.4,8),'#8a5a32',GOAL,1.7,z);
+  sign('FINISH',GOAL,3.5,-.2);
+  for(let i=0;i<14;i++)house(LAND-30+i*4.6,-10-(i%3)*3,i+2);
   for(let i=0;i<20;i++)add(new THREE.ConeGeometry(.9,2.8,8),'#1f4a3c',LAND-28+i*3.3,1.4,-19-(i%3));
-  plats.push({a:L.end-1,b:LAND+40,top:0,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
+  plats.push({a:END-1,b:LAND+40,top:0,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
   packs=[0,1].map(i=>add(B(.3,.55,.6),i?'#1e88e5':'#43a047',0,-50,0));
+  if(!bagged&&typeof Bag!=='undefined'){bagged=true;Bag.add(()=>mine()&&got[me]&&T<DOWN?['🪂 Parachute']:[])}
   chutes=[0,1].map(i=>{const q=canopy(0,-50,0,i?'#1e88e5':'#fdd835');q.visible=false;return q});
 }
-function reset(){got=[false,false];up=[false,false];climb=false;T=0;done=popped=false;
+function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;L.end=END;T=0;done=popped=false;
   if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
-const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;oldBuild(n);if(mine()){make();reset()}};
+const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;btn.hidden=true;L.end=END;oldBuild(n);if(mine()){make();reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
 const hold=(p,x,y)=>Object.assign(p,{x,y,vx:0,vy:0,tx:x,ty:y});
 const oldStep=step;step=function(dt,t){
   if(!mine()||!h)return oldStep(dt,t);
-  const live=playing&&!(freeze>0),ride=T>0,mineUp=up[me];
-  const atLadder=!climb&&!mineUp&&Math.abs(P.x-LX)<.7&&P.y<.2&&P.x>SHORE;
-  if(live&&atLadder&&P.buf>0&&got[me]){climb=true;sfx('box')}
-  if(climb||mineUp||ride){P.buf=0;wantSwap=0}
-  const x0=P.x,y0=P.y;
+  const live=playing&&!(freeze>0),ride=T>0&&!walk;
+  // solo: switch child even while on the ladder or the tower top
+  if(live&&solo&&!ride&&wantSwap>0&&(up[0]||up[1]||hy[0]||hy[1])){wantSwap=0;const x=P.x,y=P.y;
+    Object.assign(P,{x:F.x,y:F.y,vy:0,vx:0,on:null});Object.assign(F,{x,y,tx:x,ty:y,vy:0,face:P.face});Object.assign(lastF,{x,y});reach.reverse();me=1-me}
+  if(ride||up[me]||hy[me]){P.buf=0;wantSwap=0}
   oldStep(dt,t);if(!live||!playing)return;
   const i=me,f=1-me,seat=k=>TX+(k?.5:-.5);
-  if(P.x>SHOP-1.2&&P.x<SHOP+2&&!got[i]){got[i]=true;sfx('coin')}
-  if(F.x>SHOP-1.2)got[f]=true;
-  if(!ride){
-    if(solo&&P.x>SHORE+3&&F.x>SHORE&&!climb&&!up[i]&&!up[f]&&F.y<.5){const d=P.x-1-F.x;F.x=F.tx=F.x+Math.sign(d)*Math.min(Math.abs(d),6*dt);F.face=P.face;if(F.x>SHOP-1.2)got[f]=true}
-    if(climb){const y=Math.min(H,y0+3*dt);hold(P,LX,y);P.on=null;
-      if(solo&&F.x>SHORE)hold(F,LX,Math.max(0,y-1.6));
-      if(y>=H){climb=false;up[i]=true;sfx('box');if(solo&&F.x>SHORE){up[f]=true;got[f]=true}}}
+  const buy=()=>{if(!paid){const c=Math.min(PRICE,S.coins);S.coins-=c;S.add-=c;paid=true;save();keep();hud()}sfx('coin')};
+  if(P.x>SHOP-1.2&&P.x<SHOP+2&&!got[i]){got[i]=true;buy();Bag.show()}
+  if(F.x>SHOP-1.2&&paid)got[f]=true;
+  if(!ride&&!walk){
+    if(solo&&P.x>SHORE+3&&F.x>SHORE&&!up[0]&&!up[1]&&!hy[0]&&!hy[1]&&F.y<.5&&P.x<LX-1){const d=P.x-1-F.x;F.x=F.tx=F.x+Math.sign(d)*Math.min(Math.abs(d),6*dt);F.face=P.face}
+    const near=!up[i]&&got[i]&&(hy[i]>0||Math.abs(P.x-LX)<.8&&P.y<.3);
+    btn.hidden=!near;
+    if(near&&upKey){hy[i]=Math.min(H,Math.max(.25,hy[i])+3*dt);if(hy[i]>=H){up[i]=true;hy[i]=0;sfx('box')}}
+    if(hy[i]){hold(P,LX,hy[i]);P.on=null}
     else if(!up[i]&&P.x>LX+.2&&P.x<TX+4)P.x=LX+.2;   // the tower wall
     if(up[i]){hold(P,seat(i),H+.1);P.on=null}
-    if(solo&&up[f]){hold(F,seat(f),H+.1)}
-    if(!solo)up[f]=F.y>H-.5&&Math.abs(F.x-TX)<2;
-    if(atLadder)say(got[i]?'Press jump to climb the ladder':'Take your free parachute first');
-    else if(up[i]&&!up[f])say('Wait in the balloon for your friend');
-    else if(P.x>L.door&&P.x<LX&&!got[i])say('Free parachute at the shop. No coins needed');
-    if(up[i]&&up[f]){T=.001;sfx('win')}
+    if(solo){if(up[f])hold(F,seat(f),H+.1);else if(hy[f])hold(F,LX,hy[f])}
+    else up[f]=F.y>H-.5&&Math.abs(F.x-TX)<2;
+    if(near&&!hy[i])say('Hold ▲ to climb the ladder');
+    else if(up[i]&&!up[f])say(solo?'Now switch and climb with your friend':'Wait in the balloon for your friend');
+    else if(P.x>L.door&&P.x<LX&&!got[i])say('Buy your parachute at the shop: 10 coins');
+    if(up[0]&&up[1]){T=.001;sfx('win')}
+    return}
+  btn.hidden=true;
+  if(walk){
+    if(solo&&Math.abs(P.x-1.2-F.x)>.1){const d=P.x-1.2-F.x;F.x=F.tx=F.x+Math.sign(d)*Math.min(Math.abs(d),6*dt);F.face=P.face}
+    T+=dt;say('🏁 Walk to the FINISH');
+    if(!done&&P.x>GOAL-.3&&F.x>GOAL-2.5&&(solo||!me)){done=true;playing=false;finish(level+1)}
     return}
   T+=dt;
   const k=Math.min(1,T/POP),bx=TX+40*k*k*(3-2*k),by=H+5*Math.min(1,T/4);
@@ -588,9 +636,9 @@ const oldStep=step;step=function(dt,t){
     for(const[p,n]of[[P,i],[F,f]]){const x=bx+(n?.5:-.5);hold(p,x+(LAND+(n?.7:-.7)-x)*e,(by+.1)*(1-u))}
     P.on=u>=1?plats[plats.length-1]:null;
     say(u<1?'💥 Pop! Parachutes open!':'🏘 Safe in the snow village');
-    if(T>DOWN+3&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}}
+    if(u>=1){walk=true;L.end=GOAL+6;up=[false,false]}}
 };
-const oldIntro=window.TwinTrekIntro;window.TwinTrekIntro=x=>{x=oldIntro?oldIntro(x):x;if(mine()&&playing&&(T>0||up[me]||climb))zoom=Math.max(zoom,6);return x};
+const oldIntro=window.TwinTrekIntro;window.TwinTrekIntro=x=>{x=oldIntro?oldIntro(x):x;if(mine()&&playing&&(T>0&&!walk||up[me]||hy[me]>0))zoom=Math.max(zoom,6);return x};
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&h){const now=performance.now()/1000;
     [0,1].forEach(n=>{const p=n===me?P:F,k=kids[n],falling=T>=POP&&T<DOWN;
@@ -598,6 +646,12 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
       chutes[n].visible=falling;chutes[n].position.set(p.x,p.y,k.position.z);chutes[n].rotation.z=Math.sin(now*2+n)*.12;
       if(!T&&p.x>LX-.3&&p.x<LX+.3&&p.y>.2&&p.y<H){k.rotation.y=Math.PI;   // climbing: hands and feet on the rungs
         k.limbs.forEach((l,m)=>l.rotation.x=(m<2?0:-2.5)+Math.sin(p.y*6+(m%2)*Math.PI)*.6)}});
+    people.forEach(q=>{const a=now*(q.walk?.7:1)+q.i*2;
+      if(q.walk){q.g.position.x=q.x+Math.sin(a*.6)*1.6;q.g.rotation.y=Math.cos(a*.6)>0?Math.PI/2:-Math.PI/2;
+        q.legs.forEach((l,m)=>l.rotation.x=Math.sin(a*6+m*Math.PI)*.5);q.arms.forEach((l,m)=>l.rotation.x=-Math.sin(a*6+m*Math.PI)*.4)}
+      else q.arms[1].rotation.z=2.5+Math.sin(now*6+q.i)*.35});   // waving
+    puffs.forEach(q=>{const u=(now*.35+q.userData.o)%1;q.position.set(q.userData.x+u*.7,q.userData.y+u*1.6,q.position.z);q.scale.setScalar(.5+u)});
+    flag.rotation.y=Math.sin(now*4)*.3;
     birds.forEach((b,n)=>{const d=T-POP;b.visible=T>5&&d<4;if(!b.visible)return;
       const bx=balloon.position.x,y=balloon.position.y+3.6+(n%4)*.7;
       b.position.set(d<0?bx+2-d*(5+n*.4):bx+2-d*9,y+Math.sin(now*4+n)*.3+Math.max(0,d)*(n%3),(n%3-1)*.7);
