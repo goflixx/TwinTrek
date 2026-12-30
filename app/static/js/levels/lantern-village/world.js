@@ -7,7 +7,7 @@ const mine=()=>LEVELS[level].theme==='village',host=()=>solo||!me;
 THEMES.village=Object.assign({},THEMES.day,{top:'#5d9fd6',low:'#e8f4fb',fog:'#cfe3ea',grass:'#7cbc2c',water:'#2f8fc4'});
 // where things stand (same numbers on both devices)
 const TREES=[14,18,22],BASKET=25,SPOTS=[[-.85,3],[-.25,2.75],[.35,3.25],[.9,2.85]],DUCK_HOME=47,DUCKS=[],DOCK=57,BOAT=3.2,SAIL=17-BOAT-.2,END=139,BELLS=[85,89,93],SIZE=[1,2,0],PUMP=106,NEST=121,EGGS=134,SNAKES=[],PADDY=[[31,41],[100,110],[141,151]],ROOST=129.5,POSTS=[END+5,END+10];
-const fresh=()=>({pile:[0,0,0,0,0,0],at:[0,0,0,0,0,0],carry:[-1,-1],roll:[0,0],shakes:0,apples:0,hold:[0,0],fall:[],picked:{},ducks:DUCKS.slice(),row:0,last:-1,lit:[0,0],bell:0,rang:[0,0,0],water:0,full:false,pumper:-1,egg:[0,0],eggs:0,done:false});
+const fresh=()=>({snk:newSnakes(),bit:0,how:'',pile:[0,0,0,0,0,0],at:[0,0,0,0,0,0],lv:[0,0,0,0,0,0],carry:[-1,-1],roll:[0,0],shakes:0,apples:0,hold:[0,0],fall:[],picked:{},ducks:DUCKS.slice(),row:0,last:-1,lit:[0,0],bell:0,rang:[0,0,0],water:0,full:false,pumper:-1,egg:[0,0],eggs:0,done:false});
 let S1=fresh(),saved=fresh(),things=null,boat=null,sent1=0,cine=0,pending=null,timer=0;
 const add=(g,c,x,y,z,parent=world,glow)=>{const m=mesh(g,c,x,y,z,parent);if(glow)m.material.emissive.set(glow);return m};
 const group=(x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);world.add(g);return g};
@@ -414,8 +414,8 @@ function tasks(dt,t){
   gates.forEach(g=>{const k=g.keys[0];g.open=k==='o'?S1.apples>=5:k==='q'?S1.ducks.every(x=>x===DUCK_HOME):k==='r'?S1.bell>=3:k==='s'?S1.full:S1.eggs>=2});
   if(boat){const goal=S1.row*SAIL,off=boat.off+Math.max(-dt*2,Math.min(dt*2,goal-boat.off));boat.d=off-boat.off;if(Math.abs(boat.d)>.5)boat.d=0;boat.off=off;boat.m.position.x=off}}
 // ---------- task 2: roll dry grass into 6 boxes, carry and stack them, jump the wall ----------
-const PILE=[30.6,31.6,32.6,33.6,34.6,35.6],ROLL=3,DROP=48.5,HOLE=[39,40.2],STEP=[50.4,51.25,52.1],STRAW=['#e6c35a','#cfa53e','#f0d88a','#a98232','#c9b060'];
-let hay=[],stairs=[],serpents=[],lastAt=[0,0];
+const PILE=[30.6,31.6,32.6,33.6,34.6,35.6],ROLL=3,BH=.68,HOLE=[39,40.2],STRAW=['#e6c35a','#cfa53e','#f0d88a','#a98232','#c9b060'];
+let hay=[],serpents=[],lastAt=[0,0];
 const block=(a,b,top)=>{const q={a,b,top,t:'g',off:0,d:0,dy:0,solid:true};plats.push(q);return q};
 // one mesh of many bent, tapering blades, some with seed heads
 function clump(parent,n,rx,rz,h,cols,seed){const pos=[],col=[],c=new THREE.Color();
@@ -449,61 +449,102 @@ function serpent(i){const base=i?'#8a5a2e':'#56702c',dark=i?'#2a140a':'#16240c',
   for(const d of[-1,1]){part(.036,'#f2b51d',.13,.045,d*.095);part(.018,'#050505',.14,.048,d*.125,.45,1.5,.5);part(.007,'#ffffff',.153,.063,d*.13);part(.009,'#0a0a0a',.29,.012,d*.035)}
   const tongue=new THREE.Group();tongue.position.set(.29,-.04,0);head.add(tongue);add(box(.16,.008,.014),'#c01830',.08,0,0,tongue);
   for(const d of[-1,1])add(box(.09,.008,.01),'#c01830',.19,0,d*.022,tongue).rotation.y=-d*.5;
-  return{g,head,tongue,pts:[]}}
-// where each snake's nose is at time t: overlapping waves, so it roams all directions and never repeats a plain circle
-const roam=(i,t)=>i?{x:46+2.2*Math.sin(t*.47+2)+.8*Math.sin(t*1.21),z:1.25*Math.sin(t*.83+1)+.55*Math.sin(t*1.57)}
-  :{x:43.2+2.2*Math.sin(t*.53)+.8*Math.sin(t*1.13+4),z:1.25*Math.sin(t*.91+3)+.55*Math.sin(t*1.43+1)};
-// points every .065 along the path the head has just travelled, plus a slither
-function spine(i,now){const out=[roam(i,now)];let last=out[0],gone=0,t=now;
-  for(let k=0;k<400&&out.length<RINGS;k++){t-=.03;const p=roam(i,t),d=Math.hypot(p.x-last.x,p.z-last.z);gone+=d;
-    while(gone>=out.length*.065&&out.length<RINGS){const n=out.length,f=d?1-(gone-n*.065)/d:0,x=last.x+(p.x-last.x)*f,z=last.z+(p.z-last.z)*f,w=Math.sin(n*.34-now*9)*.11*Math.min(1,n/9)/(d||1);
-      out.push({x:x-(p.z-last.z)*w,z:z+(p.x-last.x)*w})}
-    last=p}
+  const jaw=new THREE.Group();jaw.position.set(.02,-.05,0);head.add(jaw);
+  const j=add(ball(.09),pale,.12,-.012,0,jaw);j.scale.set(1.6,.28,.85);add(ball(.07),'#8a1020',.13,.008,0,jaw).scale.set(1.5,.15,.8);
+  for(const d of[-.045,.045]){const f=add(tube(.002,.014,.1),'#fffdf0',.25,-.08,d,head)}
+  return{g,head,jaw,tongue,pts:[],trail:[],up:0}}
+// snakes hunt: 0 roam, 1 chase, 2 rear up, 3 strike, 4 slither away. The host decides
+let doom=0,seen=0,trapped=null;
+function newSnakes(){return [43.2,46.4].map((x,i)=>({x,z:i?-1:1,m:4,t:1.5,gx:x,gz:0,up:0}))}
+function hunt(o,i,dt,kids){o.t-=dt;
+  const go=(x,z,v)=>{const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz);if(d>.05){const k=Math.min(1,v*dt/d);o.x+=dx*k;o.z+=dz*k}return d};
+  const prey=kids.filter(p=>p.x>40.3&&p.x<49.8&&Math.abs(p.x-o.x)<3.4).sort((a,b)=>Math.abs(a.x-o.x)-Math.abs(b.x-o.x))[0];
+  if(o.m===2){if(o.t<=0){o.m=3;o.t=.22}return}
+  if(o.m===3){go(o.gx,o.gz,7);const hit=kids.find(p=>p.y<.42&&Math.hypot(p.x-o.x,o.z)<.5);if(hit){o.m=4;o.t=3;return hit}if(o.t<=0){o.m=4;o.t=1.6;o.gz=o.z>0?-1.3:1.3}return}
+  if(o.m===4){go([43.2,46.4][i]+(i?1.8:-1.8),o.gz||1.3,1.5);if(o.t<=0){o.m=0;o.t=0}return}
+  if(prey){if(o.m!==1){o.m=1;o.t=4}
+    if(prey.y>=.42){go(prey.x+Math.cos(o.t*2.5+i*3)*.9,Math.sin(o.t*2.5+i*3)*.9,1.8);if(o.t<=0){o.m=4;o.t=4;o.gz=i?-1.4:1.4}}   // out of reach: circle, then give up
+    else if(go(prey.x,0,2.6)<1.3){o.m=2;o.t=.5;o.gx=prey.x;o.gz=0;tone(2600,.45,'sawtooth',.03,1800)}
+    return}
+  if(o.m||o.t<=0){o.m=0;o.t=1+Math.random()*1.5;o.gx=[43.2,46.4][i]+(Math.random()-.5)*5;o.gz=(Math.random()-.5)*3}
+  go(o.gx,o.gz,1.2)}
+// the body follows the head's own trail, plus a slither
+function spine(s,o,now){const T=s.trail;if(!T.length||Math.hypot(T[0].x-o.x,T[0].z-o.z)>2){T.length=0;for(let k=0;k<60;k++)T.push({x:o.x+k*.065,z:o.z})}
+  if(Math.hypot(T[0].x-o.x,T[0].z-o.z)>.04){T.unshift({x:o.x,z:o.z});T.length=Math.min(T.length,200)}
+  const out=[{x:o.x,z:o.z}];let last=out[0],gone=0;
+  for(let k=0;k<T.length&&out.length<RINGS;k++){const p=T[k],d=Math.hypot(p.x-last.x,p.z-last.z);
+    while(d&&gone+d>=out.length*.065&&out.length<RINGS){const n=out.length,f=(n*.065-gone)/d,w=Math.sin(n*.34-now*9)*.11*Math.min(1,n/9)/d;
+      out.push({x:last.x+(p.x-last.x)*f-(p.z-last.z)*w,z:last.z+(p.z-last.z)*f+(p.x-last.x)*w})}
+    gone+=d;last=p}
   while(out.length<RINGS)out.push(out[out.length-1]);return out}
-function draw(s,i,now){const P2=s.pts=spine(i,now),pos=s.g.attributes.position,nor=s.g.attributes.normal;
+const flash=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;pointer-events:none;background:#a0000055;font:800 34px system-ui;color:#fff;text-shadow:0 2px 8px #000';document.body.append(d);setTimeout(()=>d.remove(),900)};
+function draw(s,i,now,o){s.up+=((o.m===2?1:o.m===3?.5:0)-s.up)*.2;const P2=s.pts=spine(s,o,now),pos=s.g.attributes.position,nor=s.g.attributes.normal;
   for(let r=0;r<RINGS;r++){const a=P2[Math.max(0,r-1)],b=P2[Math.min(RINGS-1,r+1)],len=Math.hypot(a.x-b.x,a.z-b.z)||1,sx=-(a.z-b.z)/len,sz=(a.x-b.x)/len,u=r/(RINGS-1),
-      rad=Math.max(.006,(r<6?.085+r*.008:.135)*(u>.45?1-((u-.45)/.55)**1.6:1)),y=rad*.9+(r<9?(1-r/9)*.09:0);
+      rad=Math.max(.006,(r<6?.085+r*.008:.135)*(u>.45?1-((u-.45)/.55)**1.6:1)),y=rad*.9+(r<12?(1-r/12)*(.09+s.up*.45):0);
     for(let k=0;k<=SIDES;k++){const q=k/SIDES*6.283,c=Math.cos(q),h=Math.sin(q),v=r*(SIDES+1)+k;pos.setXYZ(v,P2[r].x+sx*c*rad,y+h*rad*.85,P2[r].z+sz*c*rad);nor.setXYZ(v,sx*c,h,sz*c)}}
   pos.needsUpdate=nor.needsUpdate=true;
-  s.head.position.set(P2[0].x,.17,P2[0].z);s.head.rotation.y=Math.atan2(-(P2[0].z-P2[3].z),P2[0].x-P2[3].x);
-  s.tongue.visible=(now*1.7+i*.5)%1<.45;s.tongue.rotation.y=Math.sin(now*34)*.25}
+  s.head.position.set(P2[0].x,.17+s.up*.45,P2[0].z);s.jaw.rotation.z=-s.up*1.1;s.head.rotation.y=Math.atan2(-(P2[0].z-P2[3].z),P2[0].x-P2[3].x);
+  s.tongue.visible=o.m<2&&(now*1.7+i*.5)%1<.45;s.tongue.rotation.y=Math.sin(now*34)*.25}
 function grassSetup(){
   add(box(.8,2.15,2.6),'#b5825a',wallAt,1.08,0);add(box(1,.14,2.8),'#8f4a30',wallAt,2.2,0);block(wallAt-.4,wallAt+.4,2.27);
   const m=straw();
-  stairs=STEP.map(x=>({q:block(x-.4,x+.4,0),m:[0,1,2].map(n=>{const g=group(x,.35+n*.7,0);bale(g,.78,.68,.9,m);return g})}));
   hay=PILE.map((x,i)=>{const g=group(x,0,0),loose=new THREE.Group(),roll=new THREE.Group(),cube=new THREE.Group();g.add(loose,roll,cube);
     clump(loose,260,.45,.5,.62,STRAW,i*50);
     const r=add(tube(.32,.32,.7),'#d9b44a',0,0,0,roll);r.rotation.x=Math.PI/2;r.material=m;clump(roll,70,.3,.3,.25,STRAW,i*7).position.y=.22;
     bale(cube,.7,.66,.8,m);return{g,loose,roll,cube,q:block(0,0,.68)}});
-  // meadow of dry grass behind and in front of the path
-  for(let i=0;i<64;i++){const g=group(29.5+i*.32+hash(i)*.4,0,i%3?-1-hash(i+.5)*.8:.85+hash(i+.5)*.6);clump(g,55,.3,.25,i%3?.6:.34,STRAW,i*11)}
+  // thick dry grass behind and in front of the path (fewer blades on slow phones)
+  for(let x=28.5,i=0;x<52;x+=1.9,i++){clump(group(x,0,-1.55),LOW?260:520,1.15,.6,.62,STRAW,i*61);clump(group(x+.7,0,1.25),LOW?150:300,1.1,.45,.32,STRAW,i*83+9)}
+  // three show bales beside the road, only for looking at
+  for(const[x,y]of[[36.9,.34],[37.75,.34],[37.32,1.02]]){const g=group(x,y,-1.9);bale(g,.8,.66,.8,m)}
   // the hidden hole: looks like more dry grass, a shade darker
-  for(let k=0;k<4;k++){const g=group(HOLE[0]+.15+k*.3,0,0);clump(g,110,.2,.55,.45,['#b8963c','#9c7c30','#c4a34c'],k*90)}
-  serpents=[0,1].map(serpent);lastAt=[P.x,F.x]}
-const oldUse=use;use=function(who){const p=who===me?P:F,i=S1.carry[who],low=p.y<.25;
+  {const g=group((HOLE[0]+HOLE[1])/2,0,0),disc=(r,c,y)=>{const m=add(new THREE.CircleGeometry(r,28),c,0,y,0,g);m.rotation.x=-Math.PI/2;m.scale.set(1,1.25,1)};
+    disc(.74,'#6b4526',.015);disc(.6,'#2a1a0e',.02);disc(.45,'#050302',.025);
+    for(let i=0;i<18;i++){const a=i*.349;add(lump(.11,1,.3,i%4+1),i%2?'#7a5434':'#8a8578',Math.cos(a)*.68,.05,Math.sin(a)*.85,g)}
+    for(let i=0;i<9;i++)add(tube(.004,.05,.3),'#d8cfb8',(hash(i)-.5)*.7,.13,(hash(i+.4)-.5)*.8,g);
+    for(let i=0;i<3;i++){const b=add(tube(.025,.03,1.25),'#6a4a22',0,.09,-.5+i*.5,g);b.rotation.set(0,(i-1)*.35,Math.PI/2+(i-1)*.08)}
+    clump(g,45,.6,.7,.25,STRAW,777)}
+  serpents=[0,1].map(serpent);doom=0;trapped=null;seen=0;lastAt=[P.x,F.x]}
+// stacking by hand: a box goes on top of a column in front of you, or starts a new one beside it
+function spot(p){let x=Math.min(wallAt-.8,p.x+(p.face||1)*.85);
+  const downs=S1.pile.map((v,k)=>k).filter(k=>S1.pile[k]===3);
+  const near1=downs.slice().sort((a,b)=>Math.abs(S1.at[a]-x)-Math.abs(S1.at[b]-x))[0];
+  if(near1!==undefined){const d=x-S1.at[near1];if(Math.abs(d)<.5)x=S1.at[near1];else if(Math.abs(d)<.8)x=S1.at[near1]+Math.sign(d)*.8}
+  const lv=downs.filter(k=>Math.abs(S1.at[k]-x)<.4).length;
+  const bad=lv>2||x>wallAt-.75||(x>HOLE[0]-.4&&x<HOLE[1]+.4)||Math.abs(p.x-x)<.45&&p.y<lv*BH+.5;
+  return bad?null:{x,lv}}
+const oldUse=use;use=function(who){const p=who===me?P:F,i=S1.carry[who];
   if(i>=0){
     if(S1.roll[who]<ROLL)return;                       // still rolling: walk forward
-    if(p.x>DROP&&p.x<wallAt){S1.pile[i]=2;S1.carry[who]=-1;sfx('button')}
-    else if(low){const x=p.x+(p.face||1)*.85;if(x>HOLE[0]-.4&&x<HOLE[1]+.4)return;S1.pile[i]=3;S1.at[i]=x;S1.carry[who]=-1;sfx('box')}
+    const to=spot(p);if(to){S1.pile[i]=3;S1.at[i]=to.x;S1.lv[i]=to.lv;S1.carry[who]=-1;sfx('box')}
     return}
-  if(low){let k=S1.pile.findIndex((v,k)=>v===3&&Math.abs(S1.at[k]-p.x)<1.05);
-    if(k>=0){S1.roll[who]=ROLL}else{k=PILE.findIndex((x,k)=>!S1.pile[k]&&Math.abs(p.x-x)<.6);if(k>=0)S1.roll[who]=0}
-    if(k>=0){S1.pile[k]=1;S1.carry[who]=k;sfx('coin');return}}
+  // take the top box of the closest column, but not the one you are standing on
+  let k=-1,best=9;S1.pile.forEach((v,n)=>{if(v!==3)return;const d=Math.abs(S1.at[n]-p.x),top=S1.pile.some((u,j)=>u===3&&Math.abs(S1.at[j]-S1.at[n])<.4&&S1.lv[j]>S1.lv[n]);
+    if(!top&&d<1.25&&p.y<S1.lv[n]*BH+.5){const score=d-S1.lv[n]*.01;if(score<best){best=score;k=n}}});
+  if(k>=0)S1.roll[who]=ROLL;else if(p.y<.25){k=PILE.findIndex((x,n)=>!S1.pile[n]&&Math.abs(p.x-x)<.6);if(k>=0)S1.roll[who]=0}
+  if(k>=0){S1.pile[k]=1;S1.carry[who]=k;sfx('coin');return}
   oldUse(who)};
 const oldTasks=tasks;tasks=function(dt,t){oldTasks(dt,t);if(!hay.length)return;
   const kid=[me?F:P,me?P:F],now=shared()/1000;
   if(host()&&playing)kid.forEach((p,w)=>{const moved=Math.abs(p.x-lastAt[w]);lastAt[w]=p.x;if(S1.carry[w]>=0&&moved<.5)S1.roll[w]=Math.min(ROLL,S1.roll[w]+moved)});
-  const done=S1.pile.filter(v=>v===2).length;
-  stairs.forEach((c,k)=>{const h=Math.max(0,Math.min(k+1,done-k*(k+1)/2));c.q.solid=h>0;c.q.top=h*.7;c.m.forEach((m,n)=>m.visible=n<h)});
-  hay.forEach((h,i)=>{const w=S1.carry.indexOf(i),v=S1.pile[i],made=v===3||w>=0&&S1.roll[w]>=ROLL;h.g.visible=v!==2;
+  hay.forEach((h,i)=>{const w=S1.carry.indexOf(i),v=S1.pile[i],made=v===3||w>=0&&S1.roll[w]>=ROLL;h.g.visible=true;
     h.loose.visible=v===0;h.roll.visible=v===1&&!made;h.cube.visible=made;
-    h.q.solid=v===3;if(v===3){h.q.a=S1.at[i]-.36;h.q.b=S1.at[i]+.36}
+    h.q.solid=v===3;if(v===3){h.q.a=S1.at[i]-.39;h.q.b=S1.at[i]+.39;h.q.top=(S1.lv[i]+1)*BH}
     if(w>=0){const p=kid[w],f=p.face||1;made?h.g.position.set(p.x+f*.45,p.y+.45,.3):h.g.position.set(p.x+f*.75,p.y,.1);h.cube.scale.setScalar(made?.75:1);h.roll.position.y=.32;h.roll.rotation.z=-p.x/.32}
-    else{h.g.position.set(v===3?S1.at[i]:PILE[i],0,0);h.cube.scale.setScalar(1)}
+    else{h.g.position.set(v===3?S1.at[i]:PILE[i],v===3?S1.lv[i]*BH:0,0);h.cube.scale.setScalar(1)}
     h.cube.position.y=.33});
-  serpents.forEach((s,i)=>draw(s,i,now))};
-// bitten only near the ground: jump over, or stand on a box and wait
-const holeOrBite=p=>(p.x>HOLE[0]&&p.x<HOLE[1]&&p.y<.2)||p.y<.42&&serpents.some(s=>[0,5,10,16,22].some(n=>s.pts[n]&&Math.hypot(s.pts[n].x-p.x,s.pts[n].z)<.34));
+  if(host()&&playing&&!doom)S1.snk.forEach((o,i)=>{
+    const prey=kid.slice(0,2),hit=hunt(o,i,Math.min(dt,.05),prey);
+    const fell=!hit&&kid.findIndex(p=>p.y<.2&&p.x>HOLE[0]+.1&&p.x<HOLE[1]-.1);
+    if(hit||fell>=0){doom=performance.now()+800;freeze=.7;S1.bit++;S1.how=hit?'🐍 Snake bite!':'🕳️ Trap!';trapped=hit?null:kid[fell]}});
+  if(S1.bit>seen){flash(S1.how);tone(120,.4,'sawtooth',.2,50)}seen=S1.bit;
+  if(trapped&&doom)trapped.y-=dt*2.2;
+  serpents.forEach((s,i)=>draw(s,i,now,S1.snk[i]))};
+// death comes a moment after the bite or the fall, so you see what happened
+const holeOrBite=()=>{if(!doom||performance.now()<doom-150)return false;doom=0;trapped=null;return true};
+// the checkpoint past the cart is saved as soon as either child gets there, so nobody goes back to the dogs
+const oldStep=step;step=function(dt,t){oldStep(dt,t);
+  if(mine()&&playing&&host()&&cpi<2&&S1.apples>=5){const p=[P,F].find(p=>p.x>=28.7&&p.x<36&&p.y>-.1&&p.y<1);
+    if(p){reached(2);send({t:'cp',level,i:cpi})}}};
 const coil=i=>(shared()/1000+i*1.4)%3.4,crow=()=>shared()/1000%8; // 4.8s calm, 1.5s warning, 1.7s angry
 const oldHurts=hurts;
 hurts=function(p){if(oldHurts(p))return true;if(!mine())return false;
@@ -515,7 +556,7 @@ const oldMove=moveWorld;
 moveWorld=function(dt,t){oldMove(dt,t);if(mine())gates.forEach(g=>{g.clear=g.clear===undefined||g.k<g.clear?g.k:Math.min(g.k,g.clear+dt*.5);g.door.position.y=g.y;g.act(g.clear)});if(mine())tasks(dt,t)};
 // a fall after crossing keeps the boat on the far side
 const oldRestart=restart;
-restart=function(...a){oldRestart(...a);if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{pile:S1.pile.map(v=>v>1?v:0),at:S1.at.slice(),carry:[-1,-1],roll:[0,0],shakes:S1.shakes,fall:[],picked:{},hold:[0,0],egg:[0,0],lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
+restart=function(...a){oldRestart(...a);doom=0;trapped=null;if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{snk:newSnakes(),bit:S1.bit,how:S1.how,pile:S1.pile.map(v=>v>1?v:0),at:S1.at.slice(),lv:S1.lv.slice(),carry:[-1,-1],roll:[0,0],shakes:S1.shakes,fall:[],picked:{},hold:[0,0],egg:[0,0],lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
 const next0=next;
 next=function(n){
   if(n!==1||!mine())return next0(n);
