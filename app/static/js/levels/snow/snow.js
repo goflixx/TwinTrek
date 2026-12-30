@@ -1,9 +1,10 @@
 // Map 5: Frostbite Lake. Task 1 (co-op): hold the ice bridge for each other.
 // Task 2: skate across the breaking lake while the yeti chases.
 (()=>{
-const MAX=9.5,ACC=8,YV=7.2,LEAD=7.5,START=2;
+const MAX=9.5,ACC=8,YV=7.2,LEAD=7.5,CHASE=22;   // walk first; the yeti attacks from here
+const SL=[98,111];   // sit-and-slide chute
 const L=course('Frostbite Lake','snow',k=>{
-  k.ground(20,0);k.gap(4.5);k.ground(155.5);        // one crack, then a long unbroken run
+  k.ground(20,0);k.gap(2.1);k.ground(157.9);   // small crack, so it can be jumped on foot        // one crack, then a long unbroken run
   k.check(101.3);k.check(4);                          // half way, and just before the icebergs
   for(let i=0;i<5;i++){k.gap(2.1);k.stone(3.6,0,{vy:.18,ph:i*1.7})}   // floating icebergs: jump and balance
   k.gap(2.1);k.ground(18)});
@@ -14,6 +15,7 @@ const FINAL=174;   // where the ice ends and the yeti can't follow
 // [floe, distance from its start, kind]. mound and slush slow you, spike kills, icicle falls
 const OB=[['mound',4],['log',28],['mound',80],['spike',141]].map(([t,x])=>({t,x}));
 // icebergs floating in three of the cracks: one bobs, one drifts across your path, one bursts up as you arrive
+OB.push({t:'stone',x:76.5},{t:'wall',x:84});   // jump over these
 OB.push({t:'bob',x:41.1},{t:'drift',x:130},{t:'rise',x:152});
 const BERG=['bob','drift','rise'];
 function bergs(dt,t){for(const o of OB){if(!BERG.includes(o.t)||!o.m)continue;let z=0;
@@ -29,7 +31,7 @@ function berg(m,kind){const pale=mat5('#eefaff',{emissive:'#35536a',shininess:12
   else if(kind==='drift'){lump(pale,.7,0,-.55,0,1,.8,1.1);lump(blue,.35,.3,-.3,.4,1,.9,1)}
   else for(let i=0;i<5;i++)add(C(.22,1.1+(i%2)*.4,4),i%2?pale:blue,-.5+i*.25,-.55-(i%2?0:.2),(i%3-1)*.5,m)}
 let v=0,yx=0,run=false,g,snow,yeti,trail=[],shake=0,clock=0,blades=[],waiting=false,critters=[],whales=[],aurora=[],smoke=[],throwing=0;
-const ATK=[54,103,163].map(x=>({x,t:0}));   // where the yeti's ice boulders land
+const ATK=[54,135,163].map(x=>({x,t:0}));   // where the yeti's ice boulders land
 const R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
 const mat5=(c,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
 const add=(geo,m,x,y,z,p=g)=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);q.castShadow=q.receiveShadow=true;p.add(q);return q};
@@ -217,6 +219,8 @@ function make(){
     else if(o.t==='mound'){for(const[x,r]of[[-.3,.42],[.25,.55],[.6,.3]])add(S(r),white,x,r*.45,0,m).scale.y=.85;add(new THREE.DodecahedronGeometry(.34),spike,0,.5,.4,m)}
     else if(o.t==='slush'){for(let k=0;k<14;k++)add(S(.28+R(k)*.2),mat5('#7d9cab'),-1.3+k*.2,0,-1+R(k+i)*2,m).scale.y=.25}
     else if(o.t==='spike'){for(let k=0;k<7;k++)add(C(.17,.7+R(k)*.45,5),spike,-.45+R(k+2)*.9,.4,-.8+k*.27,m).rotation.z=R(k+4)*.4-.2}
+    else if(o.t==='stone'){const st=mat5('#66788c');add(new THREE.DodecahedronGeometry(.6),st,0,.3,0,m);add(new THREE.DodecahedronGeometry(.45),st,.2,.22,-1.1,m);add(new THREE.DodecahedronGeometry(.4),st,-.1,.2,1,m);add(S(.3),white,0,.75,0,m).scale.y=.4}
+    else if(o.t==='wall'){for(let row=0;row<3;row++)for(let k=0;k<6;k++)add(B(.6,.34,.82),mat5((k+row)%2?'#f7fbff':'#d3e3f1',{emissive:'#1b2836'}),0,.18+row*.36,-3+k*.86+(row%2)*.2,m)}
     else if(o.t==='log'){add(new THREE.CylinderGeometry(.34,.38,2.6,9),mat5('#5c3b22'),0,.34,-.2,m).rotation.x=Math.PI/2;
       for(const z of[-1,-.2,.6]){add(S(.2),white,0,.66,z,m).scale.y=.5;add(C(.07,.5,5),mat5('#4a2f1b'),.25,.65,z,m).rotation.z=-.8}}
     else if(o.t==='crack'){const dark=new THREE.MeshBasicMaterial({color:'#04131f'});add(B(1.3,.03,3),dark,0,.02,-.2,m);
@@ -224,7 +228,7 @@ function make(){
     else{m.position.y=5.6;add(C(.45,2,6),spike,0,0,0,m).rotation.x=Math.PI;add(B(1.6,.6,1.2),white,0,1.2,0,m)}});
   for(const z of[-1.6,1])add(new THREE.CylinderGeometry(.16,.2,3.4,8),mat5('#6e4a28'),L.door,1.7,z-.4);   // exit arch
   add(B(.5,.35,3.4),white,L.door,3.55,-.7);for(const z of[-1.2,-.7,-.2])add(S(.17),new THREE.MeshBasicMaterial({color:'#ffd978'}),L.door,3.1,z);
-  scenery(white);lakeIce();broken();floating();wildlife();
+  scenery(white);slide();lakeIce();broken();floating();wildlife();
   yeti=makeYeti();g.add(yeti);
   ATK.forEach(a=>{a.rock=add(new THREE.DodecahedronGeometry(.6),mat5('#cfefff',{shininess:140,emissive:'#1b4a66'}),a.x,.45,0);});
   const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=32;const d=x.createRadialGradient(16,16,0,16,16,16);d.addColorStop(0,'#fff');d.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=d;x.fillRect(0,0,32,32);
@@ -249,7 +253,7 @@ function attack(dt){
     if(k<1)a.rock.rotation.z-=dt*9;else if(!a.landed){a.landed=true;shake=Math.max(shake,.4)}
     if(a.landed&&!a.hit&&Math.abs(P.x-a.x)<.75&&P.y<.8){   // tripped: the yeti pounces closer
       sfx('fall');return true}}}
-function reset(){throwing=0;ATK.forEach(a=>{a.t=0;a.hit=a.landed=false;a.rock.visible=false});const c=L.checks[cpi];run=cpi>0;waiting=run;v=0;if(run&&solo)F.x=F.tx=P.x-.9;yx=(run?c.x:START)-LEAD;trail=[];OB.forEach(o=>{o.hit=false;o.drop=0;if(!BERG.includes(o.t))o.m.position.y=o.t==='icicle'?5.6:0})}
+function reset(){throwing=0;ATK.forEach(a=>{a.t=0;a.hit=a.landed=false;a.rock.visible=false});const c=L.checks[cpi];run=cpi>0;waiting=run;v=0;if(run&&solo)F.x=F.tx=P.x-.9;yx=(run?c.x:CHASE)-LEAD;trail=[];OB.forEach(o=>{o.hit=false;o.drop=0;if(!BERG.includes(o.t))o.m.position.y=o.t==='icicle'?5.6:0})}
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine()&&g)reset()};
 // broken ice: one side has caved in, tilt the phone to skate on the other side. side -1 = tilt left, 1 = tilt right
 const BROKEN=[[60,69,-1],[87,96,1],[112,121,-1]];
@@ -282,6 +286,23 @@ function floating(){const top=mat5('#f6fcff',{emissive:'#2a3d4c'}),deep=mat5('#7
     add(new THREE.CylinderGeometry(w/2+.1,w*.22,1.5,7),deep,0,-1.05,0,m).scale.z=1.6;
     for(const[x,z,h]of[[-.9,-2.4,1.1],[.7,-2.7,.7]])add(C(.4,h,5),deep,x,h/2-.1,z,m);
     return{m,i}})}
+function slide(){const w=SL[1]-SL[0],x=(SL[0]+SL[1])/2,blue=mat5('#4fb8ea',{shininess:200,specular:'#ffffff'}),rail=mat5('#f3f8fc',{flatShading:false});
+  add(B(w,.05,2.6),blue,x,.03,0);
+  for(const z of[-1.5,1.5])add(new THREE.CylinderGeometry(.2,.2,w,8),rail,x,.15,z).rotation.z=Math.PI/2;
+  for(const z of[-1.5,1.5])add(C(.25,1.4,6),blue,SL[0],.7,z)}
+const sliding=p=>run&&p.x>SL[0]&&p.x<SL[1]&&p.y<.4;
+// snow crunch while walking, blade swish while skating, long hiss while sliding
+const oldFoot=footfall;footfall=function(t,p=1){
+  if(!mine())return oldFoot(t,p);
+  if(sliding(P))return grit(.3,.18*p,'bandpass',1800,1.5,0,900);
+  if(run&&P.x<FINAL)return grit(.2,.16*p,'bandpass',3200,3,0,1700);
+  grit(.1,.35*p,'lowpass',800,.8);
+  for(let i=0;i<6;i++)grit(.022,(.07+Math.random()*.1)*p,'bandpass',2200+Math.random()*2600,1.5,i*.013)};
+// solo switch: control passes to the other child and they trade places smoothly
+let swapT=0;
+const oldSwap=trySwap;trySwap=function(dt){
+  if(!mine()||!solo)return oldSwap(dt);
+  if(wantSwap>0&&P.on){wantSwap=0;me=1-me;reach.reverse();swapT=1}};
 function lakeIce(){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');
   x.strokeStyle='#ffffff';x.fillStyle='#ffffff';
   for(let i=0;i<16;i++){let px=R(i)*512,py=R(i+50)*512,an=R(i+9)*6.3;x.lineWidth=2.5;x.globalAlpha=.75;x.beginPath();x.moveTo(px,py);
@@ -292,9 +313,10 @@ function lakeIce(){const c=document.createElement('canvas');c.width=c.height=512
     depthWrite:false,shininess:200,specular:'#ffffff'}),(q.a+q.b)/2,.012,-5.5);m.rotation.x=-Math.PI/2})}
 const oldStep=step;step=function(dt,t){
   if(!mine()||!g)return oldStep(dt,t);
-  const x0=P.x,y0=P.y,live=playing&&!(freeze>0);if(solo)wantSwap=0;
-  // the chase starts as soon as someone skates onto the frozen lake
-  if(live&&P.x>START)run=true;
+  const x0=P.x,y0=P.y,live=playing&&!(freeze>0);
+  // walk through the snow first, then the yeti roars and attacks
+  if(live&&!run&&P.x>CHASE){run=true;yx=P.x-LEAD;shake=.8;tone(130,.9,'sawtooth',.25,55);grit(.9,.4,'lowpass',500,1)}
+  if(sliding(P))P.buf=0;   // no jumping while sitting
   const ice=run&&P.x<FINAL;
   oldStep(dt,t);
   bergs(dt,t);
@@ -308,10 +330,12 @@ const oldStep=step;step=function(dt,t){
   if(ice){   // skating: speed builds while you hold →, fades when you let go, ← brakes
     const d=keys.r-keys.l;
     v=d>0?Math.min(MAX,v+ACC*dt):d<0?Math.max(0,v-14*dt):v+(Math.min(v,4)-v)*dt*.8;
+    if(sliding(P))v=MAX;
     for(const o of OB){const near=Math.abs(P.x-o.x);
       if(o.t==='spike'){if(near<.65&&P.y<.75&&fail())return}
       else if(o.t==='crack'){if(near<.8&&P.y<.15&&fail())return}
-      else if(o.t==='mound'||o.t==='log'){if(near<.7&&P.y<.7&&fail())return}
+      else if(o.t==='mound'||o.t==='log'||o.t==='stone'){if(near<.7&&P.y<.7&&fail())return}
+      else if(o.t==='wall'){if(near<.5&&P.y<1&&fail())return}
       else if(BERG.includes(o.t)){if(((near<.6&&P.y<o.h-.1&&Math.abs(o.z)<1.1)||(o.t!=='drift'&&near<1.4&&P.y<.15))&&fail())return}
       else{if(!o.drop&&o.x-P.x<8&&o.x>P.x)o.drop=.01;
         if(o.drop){o.drop+=dt;o.m.position.y=Math.max(.9,5.6-14*Math.max(0,o.drop-.35)**2);
@@ -322,7 +346,7 @@ const oldStep=step;step=function(dt,t){
     if(!floes.some(q=>P.y<-.3&&nx>q.a-.25&&nx<q.b+.25&&!(x0>q.a-.25&&x0<q.b+.25)))P.x=nx;else P.x=x0;
     P.vx=v;P.face=1;
   }else v=Math.abs(P.vx||0);
-  if(solo&&run&&P.x<L.door+3){   // one player: the other child skates right behind, on the same path
+  if(solo&&P.x<L.door+3){   // one player: the other child skates right behind, on the same path
     trail.push([P.x,P.y]);if(trail.length>10)trail.shift();const[x,y]=trail[0];
     const goal=Math.min(x,P.x-(ice?.9:.6)),fx=F.x<goal-.3?Math.min(goal,F.x+16*dt):goal;
     Object.assign(F,{x:fx,tx:fx,y,ty:y,vy:0,face:1})}
@@ -332,7 +356,8 @@ const oldStep=step;step=function(dt,t){
 };
 const oldIntro=window.TwinTrekIntro;window.TwinTrekIntro=x=>{
   if(!mine())return oldIntro?oldIntro(x):x;if(!playing||!chasing()){camBlend=0;return x}
-  camBlend=Math.min(1,camBlend+.025);zoom=Math.max(zoom,4.5*camBlend);return x+(P.x-1-x)*camBlend};
+  camBlend=Math.min(1,camBlend+.025);zoom=Math.max(zoom,4.5*camBlend);// keep both players in the picture: aim between them
+  const focus=gone?P.x-1:(P.x+F.x)/2;return x+(focus-x)*camBlend};
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&g){const now=performance.now()/1000,dt=Math.min(.05,now-clock);clock=now;
     flies.forEach(f=>f.visible=false);leaves.forEach(l=>l.visible=false);river.visible=false;
@@ -353,9 +378,15 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     yeti.limbs.forEach(a=>a.low.rotation.z=a.bend+(a.arm?1:-1)*Math.max(0,Math.sin(now*9+a.o*Math.PI+1.4))*.9);
     yeti.puffs.forEach((q,i)=>{const k=(now*1.8+i/22)%1;q.visible=on;q.position.set(-.3-k*2.6,.15+Math.sin(k*3.14)*(.4+R(i)*.7),(R(i+9)-.5)*2.4);q.scale.setScalar(.4+k*1.3*R(i+3))});
     yeti.rotation.z=Math.sin(now*9)*.07;yeti.jaw.rotation.z=-.15-.35*Math.max(0,Math.sin(now*2.3));
-    [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],skate=run&&p.x<FINAL;blades[i].visible=p.x<FINAL;
+    [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],skate=run&&p.x<FINAL;blades[i].visible=skate&&!sliding(p);
       if(!skate)return;const w=Math.sin(now*6+i*2),air=p.y>.1;k.body.rotation.set(.35,0,0);
       k.limbs.forEach((l,n)=>{const d=n%2?-1:1;if(n<2){l.rotation.set(air?-.8:d*w*.6,0,air?0:d*.18);l.joint.rotation.x=air?1.3:.45}else{l.rotation.set(air?-2:-d*w*1,0,d*.25);l.joint.rotation.x=-.3}})});
+    swapT=Math.max(0,swapT-dt*3);
+    [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i];
+      if(swapT){const d=i===me?-1:1;k.position.x+=d*.9*swapT;k.position.z+=d*Math.sin(swapT*Math.PI)*.8}
+      if(!sliding(p))return;   // sitting: legs forward, arms back
+      k.position.y-=.35;k.body.rotation.set(-.3,0,0);
+      k.limbs.forEach((l,n)=>{if(n<2){l.rotation.set(.7,0,(n%2?-1:1)*.3);l.joint.rotation.x=.2}else{l.rotation.set(-1.5,0,0);l.joint.rotation.x=.15}})});
     side+=((run?lean:0)-side)*Math.min(1,dt*10);
     [0,1].forEach(i=>{const p=i===me?P:F,z=BROKEN.find(([a,b])=>p.x>a&&p.x<b),t=i===me||solo?side:z?z[2]:0,k=kids[i];
       k.position.z+=t*(t<0?2:1.1);k.rotation.x=t*.22});
