@@ -107,8 +107,51 @@ const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit
 function status(f){if(f.online)return 'Online';if(!f.seen)return 'Offline';
   const m=Math.max(1,Math.floor((Date.now()-new Date(f.seen))/60000));
   return m<60?m+' min ago':'Long time ago'}
+const copyText=text=>{try{localStorage.setItem('ttclip',text)}catch{}
+  return (navigator.clipboard?.writeText(text)||Promise.reject()).catch(()=>{})};
+const pasteText=async()=>{try{const t=await navigator.clipboard.readText();if(t)return t}catch{}try{return localStorage.getItem('ttclip')||''}catch{return ''}};
+// a small notice, shown above whatever is open
+let noticeEnd;
+function notice(text){let t=$('copynote');if(!t){t=el('div','');t.id='copynote';t.setAttribute('role','status')}
+  ($('prof').open?$('prof'):document.body).append(t);t.textContent=text;t.classList.add('show');clearTimeout(noticeEnd);noticeEnd=setTimeout(()=>t.classList.remove('show'),1500)}
+const copyNotice=text=>{if(!text)return;copyText(text);notice('Copied ✓')};
+async function pasteInto(box){const s=await pasteText();if(!s)return notice('Nothing to paste. Copy something first.');
+  const a=box.selectionStart,b=box.selectionEnd;box.focus();box.setRangeText(s.slice(0,Math.max(0,box.maxLength-(box.value.length-(b-a)))),a,b,'end');
+  box.dispatchEvent(new Event('input'));box.scrollLeft=box.scrollWidth;notice('Pasted ✓')}
+// long press: on text it copies, in the message box it pastes. It acts when the finger lifts,
+// because phones only allow the clipboard at that moment
+let press=null;
+const endPress=()=>{if(!press)return;clearTimeout(press.timer);press.el.classList.remove('held');press=null};
+const PRESSABLE='#ctext,#vcText,#vcLog p,#pname';
+addEventListener('pointerdown',e=>{endPress();const t=e.target.closest?.(PRESSABLE);if(!t)return;
+  press={el:t,x:e.clientX,y:e.clientY,id:e.pointerId,long:false,timer:setTimeout(()=>{press.long=true;t.classList.add('held');navigator.vibrate?.(25)},450)}},true);
+addEventListener('pointermove',e=>{if(press&&e.pointerId===press.id&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>12)endPress()},true);
+addEventListener('pointerup',e=>{const p=press;if(!p||e.pointerId!==p.id)return;endPress();if(!p.long)return;
+  if(p.el.matches('textarea'))pasteInto(p.el);else copyNotice(p.el.textContent)},true);
+addEventListener('pointercancel',endPress,true);
+addEventListener('contextmenu',e=>{if(e.target.closest?.(PRESSABLE))e.preventDefault()});
+// reply to one message by dragging it sideways
+let replyTo=null,held=null;
+const rbar=el('div','');rbar.id='rbar';rbar.hidden=true;
+{const x=el('button','✕');x.type='button';x.setAttribute('aria-label','Cancel reply');x.onclick=()=>setReply(null);rbar.append(el('span',''),x)}
+$('emo').before(rbar);rbar.onpointerdown=e=>e.preventDefault();
+function setReply(m){replyTo=m&&{id:m.id,text:m.text.slice(0,80),mine:m.mine};rbar.hidden=!m;
+  if(m){rbar.firstChild.replaceChildren(el('b',m.mine?'You':($('cname').firstChild?.textContent||'Friend')),el('small',replyTo.text));$('ctext').focus();setTimeout(toEnd,80)}}
+function release(go){const h=held;if(!h)return;held=null;clearTimeout(h.timer);h.p.style.transform='';h.p.classList.remove('drag','ready','held');
+  if(!go||!h.p.isConnected)return;if(h.dx>45){if(h.p.msg.id)setReply(h.p.msg)}else if(h.long)copyNotice(h.p.msg.text)}
+$('clog').addEventListener('pointerdown',e=>{if(document.activeElement===$('ctext'))e.preventDefault();   // the keyboard stays open
+  if(e.target.closest('button'))return;const p=e.target.closest('p');if(!p?.msg)return;release();
+  held={p,x:e.clientX,y:e.clientY,dx:0,id:e.pointerId,long:false,timer:setTimeout(()=>{if(held?.p===p&&held.dx<8){held.long=true;p.classList.add('held');navigator.vibrate?.(25)}},450)}});
+addEventListener('pointermove',e=>{const h=held;if(!h||e.pointerId!==h.id)return;const x=e.clientX-h.x,y=e.clientY-h.y;
+  if(Math.abs(y)>12&&Math.abs(y)>Math.abs(x))return release();      // that is scrolling
+  h.dx=Math.min(Math.max(x,0),72);if(h.dx<8)return;clearTimeout(h.timer);h.long=false;h.p.classList.remove('held');h.p.classList.add('drag');h.p.classList.toggle('ready',h.dx>45);h.p.style.transform=`translateX(${h.dx}px)`});
+addEventListener('pointerup',e=>{if(held&&e.pointerId===held.id)release(true)});
+addEventListener('pointercancel',()=>release());
+$('clog').addEventListener('contextmenu',e=>{if(e.target.closest('p'))e.preventDefault()});
+function quoteBox(q){const b=el('button','','quote');b.type='button';b.append(el('b',q.mine?'You':'Friend'),el('small',q.text));
+  b.onclick=()=>{const t=[...$('clog').children].find(p=>q.id&&p.msg?.id===q.id);if(!t)return;t.scrollIntoView({block:'center'});t.classList.remove('flash');void t.offsetWidth;t.classList.add('flash')};return b}
 function bubble(m){const p=el('p','',m.mine?'mine':''),meta=el('small',clock(m.at));
-  if(m.mine){const t=el('i',m.state==='sending'?'🕓':m.state==='sent'?'✓':'✓✓',m.state);t.title=m.state;meta.append(t)}p.append(el('span',m.text),meta);
+  if(m.mine){const t=el('i',m.state==='sending'?'🕓':m.state==='sent'?'✓':'✓✓',m.state);t.title=m.state;meta.append(t)}p.msg=m;if(m.reply)p.append(quoteBox(m.reply));p.append(el('span',m.text),meta);
   const inv=!m.mine&&/private room\. Code: ([A-Z0-9]{4})\b(?: Map (\d+))?/i.exec(m.text);
   if(inv){const b=el('button','Join','go');b.type='button';b.style.cssText='display:block;margin-top:6px';b.onclick=()=>joinRoom(inv[1],inv[2]);p.append(b)}
   return p}
@@ -121,10 +164,10 @@ async function loadChat(){const id=chat;if(!id)return;const d=await api('message
   drawChat(d)}
 function drawChat(d){
   $('cname').replaceChildren(el('span',d.name),el('small',status(d),d.online?'on':'off'));
-  const key=JSON.stringify(d.messages);if(key===chatSeen)return;chatSeen=key;
+  const key=JSON.stringify(d.messages);if(key===chatSeen||held)return;chatSeen=key;
   $('clog').replaceChildren(...d.messages.map(bubble));
   if(!d.messages.length)$('clog').replaceChildren(empty('No messages yet. Say hello 👋'));toEnd();inbox()}
-function showChat(id){$('ctext').blur();chat=id;chatSeen='';$('chat').hidden=!id;$('social').hidden=$('chats').hidden=!!id;$('pmsg').textContent='';$('clog').replaceChildren();$('cname').textContent='';const l=$('lobby');$('ctext').value=id&&l&&!l.hidden?'Join my private room. Code: '+l.dataset.code+' Map '+(pick+1):''}
+function showChat(id){$('ctext').blur();release();setReply(null);chat=id;chatSeen='';$('chat').hidden=!id;$('social').hidden=$('chats').hidden=!!id;$('pmsg').textContent='';$('clog').replaceChildren();$('cname').textContent='';const l=$('lobby');$('ctext').value=id&&l&&!l.hidden?'Join my private room. Code: '+l.dataset.code+' Map '+(pick+1):''}
 const openChat=id=>{showChat(id);
   const old=chatCache[id],f=store.social?.friends.find(x=>x.id===id);
   if(old)drawChat(old);else{if(f)$('cname').textContent=f.name;$('clog').replaceChildren(empty('Loading…'))}
@@ -138,10 +181,11 @@ setInterval(()=>{if(playing&&!document.hidden)inbox()},5000);
 $('cback').onclick=()=>{showChat(null);($('prof').classList.contains('msgs')?loadChats():card()).catch(oops)};
 // the message shows at once with a clock, then turns into ticks when the server has it
 function sendChat(text,typed){const b=$('csend'),id=chat;if(!text||b.disabled||!id)return;b.disabled=true;
-  const p=bubble({mine:true,text,at:new Date(),state:'sending'});$('clog').querySelector('.empty')?.remove();$('clog').append(p);toEnd();
+  const reply=replyTo;setReply(null);
+  const p=bubble({mine:true,text,reply,at:new Date(),state:'sending'});$('clog').querySelector('.empty')?.remove();$('clog').append(p);toEnd();
   if(typed)$('ctext').value='';
-  api('message',{id,text}).then(()=>{$('pmsg').textContent='';const t=p.querySelector('i');t.textContent='✓';t.className=t.title='sent';chatSeen='';loadChat().catch(oops)})
-    .catch(e=>{p.remove();if(typed&&chat===id&&!$('ctext').value)$('ctext').value=text;oops(e)}).finally(()=>b.disabled=false)}
+  api('message',{id,text,reply:reply?.id}).then(()=>{$('pmsg').textContent='';const t=p.querySelector('i');t.textContent='✓';t.className=t.title='sent';chatSeen='';loadChat().catch(oops)})
+    .catch(e=>{p.remove();if(chat===id&&reply&&!replyTo)setReply(reply);if(typed&&chat===id&&!$('ctext').value)$('ctext').value=text;oops(e)}).finally(()=>b.disabled=false)}
 $('csend').onclick=()=>sendChat($('ctext').value.trim(),true);
 $('csend').onpointerdown=e=>e.preventDefault(); // keeps the phone keyboard open
 async function loadChats(){drawChats(await getSocial())}
@@ -199,7 +243,7 @@ function openProfile(){$('prof').classList.remove('msgs');$('pmsg').textContent=
   $('prof').showModal();for(const e of $('prof').querySelectorAll('.pane,#acc'))e.scrollTop=0;
   afterPaint(()=>{if(!$('prof').open)return;face();collection()});if(user)card().catch(oops)}
 $('px').onclick=()=>$('prof').close();
-$('pid').onclick=()=>navigator.clipboard?.writeText(utag).then(()=>{$('pid').textContent='ID copied ✓';setTimeout(()=>$('pid').textContent='ID: '+utag+'  ⧉',1500)}).catch(()=>{});
+$('pid').onclick=()=>copyText(utag).then(()=>{$('pid').textContent='ID copied ✓';setTimeout(()=>$('pid').textContent='ID: '+utag+'  ⧉',1500)});
 $('pauth').onclick=$('plogin').onclick=()=>signInOut();
 $('pshop').onclick=()=>{$('prof').close();openShop()};
 $('pg').onclick=e=>{const g=e.target.dataset.g;if(!g||g===(S.look.g||'boy'))return;S.look={...S.look,g};S.newLook=1;save();
