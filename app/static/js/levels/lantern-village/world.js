@@ -429,7 +429,7 @@ function clump(parent,n,rx,rz,h,cols,seed){const pos=[],col=[],c=new THREE.Color
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:'#3a2c0c'}));parent.add(m);return m}
 const paint=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);return t};
 function straw(){return new THREE.MeshLambertMaterial({map:paint(128,128,q=>{q.fillStyle='#b8933c';q.fillRect(0,0,128,128);for(let i=0;i<900;i++){const x=hash(i)*128,y=hash(i+.3)*128;q.strokeStyle=STRAW[i%5];q.lineWidth=1+hash(i+.5);q.beginPath();q.moveTo(x,y);q.lineTo(x+8+hash(i+.7)*18,y+(hash(i+.9)-.5)*9);q.stroke()}})})}
-function bale(parent,w,h,d,m){add(box(w,h,d),'#d9b44a',0,0,0,parent).material=m;for(const x of[-w/4,w/4])add(box(.04,h+.02,d+.02),'#6e4a1e',x,0,0,parent);
+function bale(parent,w,h,d,m,band='#6e4a1e'){add(box(w,h,d),'#d9b44a',0,0,0,parent).material=m;for(const x of[-w/4,w/4])add(box(band==='#6e4a1e'?.04:.09,h+.02,d+.02),band,x,0,0,parent);
   const fuzz=clump(parent,90,w/2,d/2,.14,STRAW,w*9);fuzz.position.y=h/2}
 // a snake: one smooth skin rebuilt every frame along its path, with a head, eyes and forked tongue
 const RINGS=44,SIDES=10;
@@ -490,19 +490,19 @@ function grassSetup(){
   hay=PILE.map((x,i)=>{const g=group(x,0,0),loose=new THREE.Group(),roll=new THREE.Group(),cube=new THREE.Group();g.add(loose,roll,cube);
     clump(loose,260,.45,.5,.62,STRAW,i*50);
     const r=add(tube(.32,.32,.7),'#d9b44a',0,0,0,roll);r.rotation.x=Math.PI/2;r.material=m;clump(roll,70,.3,.3,.25,STRAW,i*7).position.y=.22;
-    bale(cube,.7,.66,.8,m);return{g,loose,roll,cube,q:block(0,0,.68)}});
+    bale(cube,.7,.66,.8,m,BAND[OWNER(i)]);add(box(.34,.09,.09),BAND[OWNER(i)],0,.5,.35,loose);add(box(.08,.2,.79),BAND[OWNER(i)],0,0,0,roll).rotation.z=.5;return{g,loose,roll,cube,q:block(-999,-999,.68)}});
   // thick dry grass behind and in front of the path (fewer blades on slow phones)
   for(let x=28.5,i=0;x<52;x+=1.9,i++){clump(group(x,0,-1.55),LOW?260:520,1.15,.6,.62,STRAW,i*61);clump(group(x+.7,0,1.25),LOW?150:300,1.1,.45,.32,STRAW,i*83+9)}
   // three show bales beside the road, only for looking at
   for(const[x,y]of[[36.9,.34],[37.75,.34],[37.32,1.02]]){const g=group(x,y,-1.9);bale(g,.8,.66,.8,m)}
   // the hidden hole: looks like more dry grass, a shade darker
-  {const g=group((HOLE[0]+HOLE[1])/2,0,0),disc=(r,c,y)=>{const m=add(new THREE.CircleGeometry(r,28),c,0,y,0,g);m.rotation.x=-Math.PI/2;m.scale.set(1,1.25,1)};
-    disc(.74,'#6b4526',.015);disc(.6,'#2a1a0e',.02);disc(.45,'#050302',.025);
-    for(let i=0;i<18;i++){const a=i*.349;add(lump(.11,1,.3,i%4+1),i%2?'#7a5434':'#8a8578',Math.cos(a)*.68,.05,Math.sin(a)*.85,g)}
-    for(let i=0;i<9;i++)add(tube(.004,.05,.3),'#d8cfb8',(hash(i)-.5)*.7,.13,(hash(i+.4)-.5)*.8,g);
-    for(let i=0;i<3;i++){const b=add(tube(.025,.03,1.25),'#6a4a22',0,.09,-.5+i*.5,g);b.rotation.set(0,(i-1)*.35,Math.PI/2+(i-1)*.08)}
-    clump(g,45,.6,.7,.25,STRAW,777)}
+  // the trap is only slightly visible: a dim patch of soil under loose dry grass
+  {const g=group((HOLE[0]+HOLE[1])/2,0,0),disc=(r,c,y)=>{const m=add(new THREE.CircleGeometry(r,28),c,0,y,0,g);m.rotation.x=-Math.PI/2;m.scale.set(1,1.2,1)};
+    disc(.6,'#9a6b42',.015);disc(.4,'#4a3020',.02);
+    clump(g,130,.6,.7,.2,STRAW,777)}
   serpents=[0,1].map(serpent);doom=0;trapped=null;seen=0;lastAt=[P.x,F.x]}
+// three boxes each: piles 0-2 (blue) are player 1's, piles 3-5 (pink) are player 2's
+const OWNER=i=>i<3?0:1,BAND=['#2f7de1','#e8408a'];
 // stacking by hand: a box goes on top of a column in front of you, or starts a new one beside it
 function spot(p){let x=Math.min(wallAt-.8,p.x+(p.face||1)*.85);
   const downs=S1.pile.map((v,k)=>k).filter(k=>S1.pile[k]===3);
@@ -517,9 +517,9 @@ const oldUse=use;use=function(who){const p=who===me?P:F,i=S1.carry[who];
     const to=spot(p);if(to){S1.pile[i]=3;S1.at[i]=to.x;S1.lv[i]=to.lv;S1.carry[who]=-1;sfx('box')}
     return}
   // take the top box of the closest column, but not the one you are standing on
-  let k=-1,best=9;S1.pile.forEach((v,n)=>{if(v!==3)return;const d=Math.abs(S1.at[n]-p.x),top=S1.pile.some((u,j)=>u===3&&Math.abs(S1.at[j]-S1.at[n])<.4&&S1.lv[j]>S1.lv[n]);
+  let k=-1,best=9;S1.pile.forEach((v,n)=>{if(v!==3||OWNER(n)!==who)return;const d=Math.abs(S1.at[n]-p.x),top=S1.pile.some((u,j)=>u===3&&Math.abs(S1.at[j]-S1.at[n])<.4&&S1.lv[j]>S1.lv[n]);
     if(!top&&d<1.25&&p.y<S1.lv[n]*BH+.5){const score=d-S1.lv[n]*.01;if(score<best){best=score;k=n}}});
-  if(k>=0)S1.roll[who]=ROLL;else if(p.y<.25){k=PILE.findIndex((x,n)=>!S1.pile[n]&&Math.abs(p.x-x)<.6);if(k>=0)S1.roll[who]=0}
+  if(k>=0)S1.roll[who]=ROLL;else if(p.y<.25){k=PILE.findIndex((x,n)=>OWNER(n)===who&&!S1.pile[n]&&Math.abs(p.x-x)<.6);if(k>=0)S1.roll[who]=0}
   if(k>=0){S1.pile[k]=1;S1.carry[who]=k;sfx('coin');return}
   oldUse(who)};
 const oldTasks=tasks;tasks=function(dt,t){oldTasks(dt,t);if(!hay.length)return;
@@ -527,7 +527,7 @@ const oldTasks=tasks;tasks=function(dt,t){oldTasks(dt,t);if(!hay.length)return;
   if(host()&&playing)kid.forEach((p,w)=>{const moved=Math.abs(p.x-lastAt[w]);lastAt[w]=p.x;if(S1.carry[w]>=0&&moved<.5)S1.roll[w]=Math.min(ROLL,S1.roll[w]+moved)});
   hay.forEach((h,i)=>{const w=S1.carry.indexOf(i),v=S1.pile[i],made=v===3||w>=0&&S1.roll[w]>=ROLL;h.g.visible=true;
     h.loose.visible=v===0;h.roll.visible=v===1&&!made;h.cube.visible=made;
-    h.q.solid=v===3;if(v===3){h.q.a=S1.at[i]-.39;h.q.b=S1.at[i]+.39;h.q.top=(S1.lv[i]+1)*BH}
+    h.q.solid=v===3;if(v===3){h.q.a=S1.at[i]-.39;h.q.b=S1.at[i]+.39;h.q.top=(S1.lv[i]+1)*BH}else h.q.a=h.q.b=-999;
     if(w>=0){const p=kid[w],f=p.face||1;made?h.g.position.set(p.x+f*.45,p.y+.45,.3):h.g.position.set(p.x+f*.75,p.y,.1);h.cube.scale.setScalar(made?.75:1);h.roll.position.y=.32;h.roll.rotation.z=-p.x/.32}
     else{h.g.position.set(v===3?S1.at[i]:PILE[i],v===3?S1.lv[i]*BH:0,0);h.cube.scale.setScalar(1)}
     h.cube.position.y=.33});
