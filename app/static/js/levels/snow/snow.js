@@ -345,7 +345,7 @@ const oldFoot=footfall;footfall=function(t,p=1){
 let swapT=0;
 const oldSwap=trySwap;trySwap=function(dt){
   if(!mine()||!solo)return oldSwap(dt);
-  if(run&&!together()){const who=me;oldSwap(dt);if(me!==who){v=0;trail=[];yx=P.x-LEAD}return}   // go to the other child where it stands
+  if(!together()){const who=me;oldSwap(dt);if(me!==who){v=0;trail=[];yx=P.x-LEAD}return}   // go to the other child where it stands
   if(wantSwap>0&&P.on){wantSwap=0;me=1-me;reach.reverse();swapT=1}};
 function lakeIce(){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');
   x.strokeStyle='#ffffff';x.fillStyle='#ffffff';
