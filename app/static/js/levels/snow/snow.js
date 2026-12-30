@@ -137,7 +137,7 @@ function igloo(x,z,r){const tones=['#f7fbff','#e3eef8','#d3e3f1'].map(c=>mat5(c,
   const t=r*.42,tun=add(new THREE.CylinderGeometry(t,t,r*.6,12,1,false,Math.PI/2,Math.PI),tones[1],x,0,z+r);tun.rotation.x=Math.PI/2;
   add(new THREE.TorusGeometry(t,.13,6,14,Math.PI),tones[0],x,0,z+r*1.3);
   add(new THREE.CircleGeometry(t*.8,16,0,Math.PI),new THREE.MeshBasicMaterial({color:'#ffb347'}),x,.02,z+r*1.31)}
-let waters=[],splash=0,foam=[];
+let waters=[],foam=[];
 function waterTex(base,rx,ry){const c=document.createElement('canvas'),q=c.getContext('2d');c.width=c.height=256;q.fillStyle=base;q.fillRect(0,0,256,256);
   for(let i=0;i<260;i++){const x=R(i)*256,y=R(i+300)*256,l=8+R(i+7)*34;q.strokeStyle=`rgba(${i%5?'150,215,245':'255,255,255'},${.1+R(i+11)*.35})`;q.lineWidth=.6+R(i+2)*2;
     for(const d of[-256,0]){q.beginPath();q.moveTo(x+d,y);q.quadraticCurveTo(x+d+l/2,y-3-R(i)*4,x+d+l,y);q.stroke()}}
@@ -277,7 +277,7 @@ function make(){
   blades=kids.map(k=>{const b=new THREE.Group();k.add(b);for(const z of[-.17,.17])add(B(.75,.07,.05),mat5('#dfe6ee',{shininess:120}),.05,.02,z,b);return b})}
 const chasing=()=>run&&P.x<YSTOP;
 let joined=false;
-const together=()=>run&&P.x<SL[1]+2;   // solo: both move as one from the yeti attack to the end of the slide
+const together=()=>run&&Math.max(P.x,F.x)<SL[1]+2;   // once either child is past the slide, stay separate   // solo: both move as one from the yeti attack to the end of the slide
 const oldBuild=build;build=function(n){blades.forEach(b=>b.visible=false);g=null;oldBuild(n);if(!mine())return;
   world.children.forEach(o=>{if(!coins.includes(o))o.visible=false});river.visible=false;make();reset();
 };
@@ -347,6 +347,21 @@ const oldSwap=trySwap;trySwap=function(dt){
   if(!mine()||!solo)return oldSwap(dt);
   if(!together()){const who=me;oldSwap(dt);if(me!==who){v=0;trail=[];yx=P.x-LEAD}return}   // go to the other child where it stands
   if(wantSwap>0&&P.on){wantSwap=0;me=1-me;reach.reverse();swapT=1}};
+// smooth, unbroken water sound: looping soft noise, only the volume changes
+let flowSnd;
+function loopNoise(type,freq,q){const n=ac.sampleRate*6,f=ac.sampleRate/2|0,raw=new Float32Array(n+f),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+  let last=0;for(let i=0;i<raw.length;i++){last=(last+.04*(Math.random()*2-1))/1.02;raw[i]=last*3.2}
+  for(let i=0;i<n;i++)d[i]=i<f?raw[i]*(i/f)+raw[n+i]*(1-i/f):raw[i];   // blend the ends so the loop can't be heard
+  const src=ac.createBufferSource(),b=ac.createBiquadFilter(),v=ac.createGain();src.buffer=buf;src.loop=true;b.type=type;b.frequency.value=freq;b.Q.value=q;v.gain.value=0;
+  src.connect(b).connect(v).connect(ac.destination);src.start(0,Math.random()*5);return{b,v}}
+setInterval(()=>{if(!ac||ac.state!=='running')return;
+  const on=mine()&&playing&&!(freeze>0)&&S.sound!==false,slide=on&&sliding(P),
+    near=on&&((P.x>80&&P.x<SL[0])||P.x>FINAL-10);
+  if(!flowSnd){if(!on)return;flowSnd={river:loopNoise('lowpass',700,.5),rush:loopNoise('bandpass',1100,.5)}}
+  const t=ac.currentTime,{river,rush}=flowSnd;
+  river.v.gain.setTargetAtTime(slide?.5:near?.4:0,t,.25);rush.v.gain.setTargetAtTime(slide?.7:near?.08:0,t,.2);
+  river.b.frequency.setTargetAtTime(550+Math.random()*350,t,.3);rush.b.frequency.setTargetAtTime((slide?1500:900)+Math.random()*500,t,.25);
+  if((slide||near)&&Math.random()<(slide?.35:.15)){const f=400+Math.random()*500;tone(f,.06,'sine',.025,f*1.8)}},100);
 function lakeIce(){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');
   x.strokeStyle='#ffffff';x.fillStyle='#ffffff';
   for(let i=0;i<16;i++){let px=R(i)*512,py=R(i+50)*512,an=R(i+9)*6.3;x.lineWidth=2.5;x.globalAlpha=.75;x.beginPath();x.moveTo(px,py);
@@ -430,10 +445,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     for(let i=0;i<sea.count;i++){const x=sea.getX(i),y=sea.getY(i);sea.setZ(i,Math.sin(x*.9+now*2)*.07+Math.cos(y*1.3+now*1.6)*.06)}
     sea.needsUpdate=true;waters[0].geometry.computeVertexNormals();
     flags.forEach(f=>{f.fire.visible=false;f.cloth.visible=false});   // no checkpoint fire or flag here
-    // water sound, running exactly as long as the player is sliding
-    splash-=dt;if(playing&&!(freeze>0)&&sliding(P)&&splash<=0&&S.sound!==false){splash=.1;
-      grit(.24,.16,'lowpass',900+Math.random()*500,.8);grit(.18,.07,'bandpass',2200+Math.random()*1800,1.2);
-      if(Math.random()<.4)tone(350+Math.random()*300,.07,'sine',.05,900)}
+
     bergsAfloat.forEach(({m,i})=>{const q=plats[i];if(!q)return;const on=[P,F].some(p=>p.x>q.a-.2&&p.x<q.b+.2&&Math.abs(p.y-q.top)<.25),j=on?1:.2;
       m.position.y=q.top+Math.sin(now*19+i)*.025*j;m.position.x=(q.a+q.b)/2+Math.sin(now*31+i)*.05*j;
       m.rotation.z=Math.sin(now*1.7+i)*.035+Math.sin(now*13)*.04*j;m.rotation.x=Math.sin(now*11+i)*.03*j});
