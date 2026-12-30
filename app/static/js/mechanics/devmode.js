@@ -4,6 +4,8 @@
 let on=false,fly=false,god=false,up=0,down=0,taps=0,timer=0,used=false,matePower=false;
 try{on=sessionStorage.getItem('dev')==='1'}catch{}
 const active=()=>on;
+// levels with their own dangers ask these, so a blocked death does not repeat its sound and shake
+window.devFlying=()=>on&&fly;window.devSafe=()=>on&&(fly||god);
 // the friend's phone is told, so both stay on the same checkpoint and map
 let key='';try{key=sessionStorage.getItem('devkey')||''}catch{}
 const tell=m=>{if(!solo&&key)send({t:'dev',level,key,...m})};
