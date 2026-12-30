@@ -47,6 +47,6 @@ function frame(ms){
   zoom+=(back-zoom)*(1-Math.exp(-dt*(back>zoom?12:2)));
   scene.fog.near=22+zoom;scene.fog.far=95+zoom;cam.position.set(camX,camY+(wide?4:6)+zoom*.35,base+zoom);cam.lookAt(camX,camY+1,0);
   sun.position.set(P.x+7,P.y+12,9);disc.position.set(camX+(level===1?-16:17),level===1?7:15,-46);sun.target.position.set(P.x,P.y,0);
-  if(playing||$('shop').hidden)gl.render(scene,cam);requestAnimationFrame(frame)}
+  if(playing||($('shop').hidden&&!$('prof').open))gl.render(scene,cam);requestAnimationFrame(frame)}
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();gl.setSize(innerWidth,innerHeight)});
 // music and effects are generated in the browser, so there are no audio files
