@@ -570,27 +570,52 @@ function shop(){const g=new THREE.Group();g.position.set(SHOP,0,-2.4);world.add(
   for(let i=0;i<8;i++){const f=food();f.position.set(-.95+(i%4)*.55,1.07+(i>3?.17:0),i>3?-.05:.3);g.add(f)}
   const c=document.createElement('canvas');c.width=256;c.height=76;const q=c.getContext('2d');q.fillStyle='#5a3418';q.fillRect(0,0,256,76);q.fillStyle='#ffe9b0';q.font='700 36px sans-serif';q.textAlign='center';q.fillText('FOOD  🪙 '+COST,128,52);
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.53),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));sign.position.set(0,2.05,.48);g.add(sign)}
-function dog([x,z],i){const g=new THREE.Group(),fur=i?'#2f2622':'#a9713c',light=i?'#8a6440':'#e2bd8a',dark='#140f0d';
+// fur painted in code: thousands of short hairs over the coat colour
+function coat(base,a,b){const c=document.createElement('canvas');c.width=c.height=256;const q=c.getContext('2d');q.fillStyle=base;q.fillRect(0,0,256,256);
+  for(let i=0;i<5200;i++){const x=Math.random()*256,y=Math.random()*256;q.strokeStyle=i%2?a:b;q.globalAlpha=.25+Math.random()*.4;q.lineWidth=1;q.beginPath();q.moveTo(x,y);q.lineTo(x-5-Math.random()*7,y+2+Math.random()*3);q.stroke()}
+  const t=new THREE.CanvasTexture(c);return new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:.012,roughness:.9})}
+function dog([x,z],i){const g=new THREE.Group(),dark='#140f0d';
+  const fur=i?coat('#3a2e28','#14100e','#6e5848'):coat('#b07a42','#6e4422','#e0b27a'),light=i?coat('#9a7048','#6a4a30','#c9a070'):coat('#e8c898','#c09a68','#fff0d4'),
+    saddle=i?coat('#1c1715','#000000','#3a302a'):coat('#4a3020','#1e120a','#8a5a32'),shine=new THREE.MeshStandardMaterial({color:'#0c0908',roughness:.2});
+  const add=(to,geo,m,px,py,pz,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(geo,typeof m==='string'?M(m):m);o.position.set(px,py,pz);o.scale.set(sx,sy,sz);o.castShadow=true;to.add(o);return o};
+  // a smooth tapered limb: a rod with rounded ends
+  const limb=(to,m,r1,r2,h,px,py)=>{add(to,rod(r1,r2,h),m,px,py,0);add(to,ball(),m,px,py+h/2,0,r1,r1,r1);add(to,ball(),m,px,py-h/2,0,r2,r2,r2)};
+  // tufts that break up the smooth outline of chest, neck, haunch and tail
+  const tuft=(to,m,px,py,pz,rx,ry,rz,n,len)=>{for(let k=0;k<n;k++){const u=k*2.4,v=Math.acos(1-2*(k+.5)/n),nx=Math.sin(v)*Math.cos(u),ny=Math.cos(v),nz=Math.sin(v)*Math.sin(u);
+    const o=add(to,new THREE.ConeGeometry(.018,len,4),m,px+nx*rx,py+ny*ry,pz+nz*rz);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(nx-1.4,ny*.5,nz).normalize());o.castShadow=false}};
   const body=joint(g,0,0,0);
-  part(body,ball(),fur,-.02,.55,0,.4,.21,.19);part(body,ball(),fur,.23,.58,0,.25,.27,.22);part(body,ball(),fur,-.3,.56,0,.22,.22,.2);
-  part(body,ball(),light,.3,.49,0,.18,.19,.17);part(body,ball(),light,0,.45,0,.32,.12,.15);
-  part(body,rod(.11,.16,.32),fur,.42,.74,0).rotation.z=-.75;
-  const collar=part(body,new THREE.TorusGeometry(.13,.028,8,20),'#c62828',.45,.77,0);collar.rotation.set(Math.PI/2,-.75,0);
-  part(body,ball(),'#f2c230',.56,.69,0,.04,.04,.04);
-  const head=joint(body,.54,.9,0);
-  part(head,ball(),fur,0,0,0,.18,.17,.16);part(head,rod(.07,.11,.22),light,.17,-.04,0).rotation.z=-Math.PI/2;
-  part(head,ball(),dark,.29,-.015,0,.045,.04,.055);
-  const jaw=joint(head,.06,-.09,0);part(jaw,ball(),light,.1,-.02,0,.13,.035,.075);part(jaw,ball(),'#e8707c',.14,.005,0,.09,.012,.045);
-  for(const t of[-.045,.045])part(head,new THREE.ConeGeometry(.014,.05,6),'#fffdf4',.22,-.1,t).rotation.z=Math.PI;
-  for(const s of[-1,1]){const ear=part(head,new THREE.ConeGeometry(.075,.2,10),fur,-.04,.18,s*.1,1,1,.55);ear.rotation.set(s*.25,0,.15);
-    part(head,ball(),'#f7f1e6',.135,.045,s*.085,.032,.032,.028);part(head,ball(),'#3a2008',.158,.045,s*.09,.02,.022,.018);part(head,ball(),'#ffffff',.176,.054,s*.092,.006,.006,.006);
-    part(head,ball(),dark,.13,.085,s*.085,.045,.012,.035)}
-  const legs=[];for(const[lx,s]of[[.27,1],[.27,-1],[-.3,1],[-.3,-1]]){const hip=joint(body,lx,.52,s*.13);
-    part(hip,ball(),fur,0,-.03,0,.09,.13,.07);part(hip,rod(.065,.045,.24),fur,0,-.14,0);
-    const knee=joint(hip,0,-.26,0);part(knee,rod(.044,.035,.22),light,0,-.1,0);part(knee,ball(),light,.035,-.22,0,.085,.042,.062);
-    for(const t of[-.03,0,.03])part(knee,ball(),dark,.11,-.23,t,.012,.01,.01);hip.knee=knee;legs.push(hip)}
-  const tail=joint(body,-.47,.64,0);let p=tail;for(let k=0;k<4;k++){const s=joint(p,k?-.1:0,0,0);s.rotation.z=k?-.22:-.5;part(s,rod(.045-k*.007,.052-k*.007,.13),k===3?light:fur,-.055,0,0).rotation.z=Math.PI/2;p=s}
-  g.position.set(x,0,z);g.scale.setScalar(1.08);world.add(g);
+  // body: a deep chest, a narrow waist and strong hips
+  add(body,ball(),fur,.22,.57,0,.26,.27,.2);add(body,ball(),fur,-.04,.58,0,.3,.19,.16);add(body,ball(),fur,-.3,.57,0,.21,.21,.18);
+  add(body,ball(),saddle,-.05,.66,0,.38,.13,.165);add(body,ball(),light,.31,.5,0,.18,.2,.16);add(body,ball(),light,0,.47,0,.3,.11,.12);
+  tuft(body,light,.34,.5,0,.15,.18,.14,46,.09);tuft(body,fur,-.32,.56,0,.2,.2,.17,44,.08);tuft(body,saddle,0,.66,0,.36,.12,.15,50,.07);
+  limb(body,fur,.1,.16,.26,.43,.74);body.children[body.children.length-3].rotation.z=-.75;tuft(body,fur,.42,.74,0,.12,.14,.13,36,.085);
+  const collar=add(body,new THREE.TorusGeometry(.128,.024,10,28),'#b71c1c',.47,.79,0);collar.rotation.set(Math.PI/2,-.75,0);
+  add(body,ball(),'#f2c230',.58,.71,0,.032,.038,.032);
+  const head=joint(body,.56,.93,0);
+  add(head,ball(),fur,0,0,0,.165,.155,.145);add(head,ball(),fur,.05,-.055,0,.13,.095,.125);
+  for(const s of[-1,1])add(head,ball(),light,.09,-.05,s*.07,.09,.065,.055);
+  limb(head,light,.052,.078,.19,0,0);{const m=head.children.slice(-3);m[0].position.set(.19,-.035,0);m[0].rotation.z=-Math.PI/2;m[1].position.set(.095,-.035,0);m[2].position.set(.285,-.035,0)}
+  add(head,ball(),saddle,.17,.005,0,.13,.035,.05);add(head,ball(),shine,.315,-.015,0,.043,.038,.055);
+  for(const s of[-1,1]){add(head,ball(),dark,.352,-.018,s*.024,.008,.011,.012);
+    for(let k=0;k<5;k++){const w=add(head,rod(.0016,.0016,.11),'#f4ead8',.23+k*.014,-.06-(k%2)*.012,s*.1);w.rotation.x=s*(1.25+k*.08);w.castShadow=false}
+    add(head,ball(),dark,.128,.038,s*.092,.038,.03,.022);add(head,ball(),'#5a3008',.14,.038,s*.103,.026,.023,.014);add(head,ball(),shine,.15,.038,s*.111,.014,.015,.008);add(head,ball(),'#ffffff',.158,.047,s*.116,.005,.005,.004);
+    add(head,ball(),fur,.125,.072,s*.094,.05,.016,.028).rotation.z=-.2;add(head,ball(),light,.12,.1,s*.07,.026,.016,.02);
+    const ear=joint(head,-.045,.11,s*.095);ear.rotation.set(s*.28,0,.12);
+    add(ear,new THREE.ConeGeometry(.07,.2,14),saddle,0,.08,0,.55,1,1);add(ear,new THREE.ConeGeometry(.045,.14,14),'#b5796a',.022,.065,0,.4,1,1)}
+  add(head,rod(.004,.004,.14),dark,.23,-.083,0).rotation.x=Math.PI/2;
+  const jaw=joint(head,.06,-.09,0);add(jaw,ball(),light,.1,-.025,0,.135,.032,.062);add(jaw,ball(),'#3a1012',.11,-.002,0,.11,.008,.052);add(jaw,ball(),'#e8707c',.16,.004,0,.085,.012,.038);
+  for(const t of[-.042,.042]){add(head,new THREE.ConeGeometry(.012,.05,8),'#fffdf4',.24,-.095,t).rotation.z=Math.PI;add(jaw,new THREE.ConeGeometry(.01,.035,8),'#fffdf4',.19,.01,t)}
+  for(let k=-3;k<=3;k++)add(head,ball(),'#fffdf4',.27-Math.abs(k)*.004,-.084,k*.011,.006,.009,.005);
+  const legs=[];for(const[lx,s]of[[.27,1],[.27,-1],[-.3,1],[-.3,-1]]){const rear=lx<0,hip=joint(body,lx,.52,s*.125);
+    add(hip,ball(),fur,rear?-.01:0,-.02,0,rear?.11:.08,rear?.15:.12,.065);limb(hip,fur,.056,.038,.24,0,-.14);
+    const knee=joint(hip,0,-.26,0);limb(knee,light,.038,.028,.2,0,-.1);
+    add(knee,ball(),light,.03,-.215,0,.08,.043,.062);
+    for(const t of[-.039,-.013,.013,.039]){add(knee,ball(),light,.09,-.228,t,.026,.022,.014);add(knee,new THREE.ConeGeometry(.007,.028,5),dark,.12,-.238,t).rotation.z=-1.9}
+    hip.knee=knee;legs.push(hip)}
+  const tail=joint(body,-.48,.65,0);let q=tail;for(let k=0;k<6;k++){const n=joint(q,k?-.075:0,0,0);n.rotation.z=k?-.16:-.45;
+    const r=.05-k*.006;add(n,rod(r*.85,r,.09),k>4?light:fur,-.038,0,0).rotation.z=Math.PI/2;tuft(n,k>4?light:fur,-.04,0,0,r,r,r,12,.085-k*.006);q=n}
+  window.TwinTrekCharacter.weld(g);   // merge the small pieces so phones do not lag
+  g.position.set(x,0,z);g.scale.setScalar(1.12);world.add(g);
   return{g,body,head,jaw,legs,tail,home:[x,z],tx:x,tz:z,x,z,r:0,mode:0,quiet:0,next:0,bark:0}}
 // sound, made in code like the rest of the game's sounds
 // a bark: two rough voices pushed hard, shaped by a mouth that opens and closes, plus breath
@@ -659,6 +684,7 @@ const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!dogs.length)re
     d.body.rotation.z=sit?.38:0;d.body.position.y=sit?-.12:0;
     d.legs.forEach((l,n)=>{const q=t*(run?15:8)+[0,Math.PI,Math.PI,0][n]+(run&&n>1?.8:0),rear=n>1;
       l.rotation.z=sit?(rear?1.25:-.38):go?Math.sin(q)*(run?.75:.42):0;l.knee.rotation.z=sit?(rear?-1.9:0):go?-Math.max(0,Math.cos(q))*.8:0});
+    d.body.scale.z=1+Math.sin(t*(run?14:sit?2.2:3.5)+i)*.022;   // breathing
     d.tail.rotation.y=Math.sin(t*(sit?11:4)+i)*(d.mode===1?.1:.5);
     d.head.rotation.z=d.mode===4?-.55+Math.sin(t*5)*.06:d.mode===2?-.15:Math.sin(t*1.7+i)*.08;d.head.rotation.y=d.mode===0?Math.sin(t*.9+i*2)*.35:0;
     d.jaw.rotation.z=d.mode===1?-.25-Math.abs(Math.sin(t*9))*.35:sit||run?-.2-Math.abs(Math.sin(t*7))*.1:0;
