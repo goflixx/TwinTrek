@@ -5,17 +5,19 @@
 const mine=()=>LEVELS[level].theme==='desert',host=()=>solo||!me;
 const IN=60,OUT=112,BLOCK=70,SLOT=75,LEDGE=[81,87],H=2.4,GAP=1.6,STAND=90,WALL=96.6,STONES=[93.6,95.6,97.6,99.6],DOOR=101.6,CHAIN=[104,107.6],SEAL=109.6;
 LEVELS[3].door=111.2;                        // the way out is the far side of the pyramid
+let upKey=0;for(const[ev,v]of[['keydown',1],['keyup',0]])addEventListener(ev,e=>{if(e.key===' '||e.key==='ArrowUp'||e.key==='w')upKey=v});
+window.TwinTrekUp=()=>upKey||$('j').classList.contains('held');
 let S,press=[0,0],sent=0,R=null,want=0,keyAt=0,climb=null,fade=1,lad=false,auto=false;
 const FOOT=LEDGE[0]-.55;                      // stand here to climb: close to the ladder, not inside the wall
 
 const shuffled=()=>{const a=[0,1,2,3];for(let i=3;i;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const fresh=()=>({bx:BLOCK,done:false,moving:false,rope:false,holder:-1,code:shuffled(),n:0,lock:false,pull:0,last:-1,open:false});
+const fresh=()=>({bx:BLOCK,done:false,seated:false,moving:false,rope:false,holder:-1,code:shuffled(),n:0,lock:false,pull:0,last:-1,open:false});
 const at=(p,x,r=.8,y=0)=>Math.abs(p.x-x)<r&&Math.abs(p.y-y)<.35;
 // the two characters by their own number, which stays the same when a solo player switches
 const byKid=()=>me?[F,P]:[P,F];
 // no bumping into each other at the face of the stone: there is room to stand side by side
 window.TwinTrekBeside=nx=>mine()&&!!S&&!S.done&&F.y<.2&&F.x>S.bx-GAP-.35&&F.x<S.bx-GAP+.15&&nx>S.bx-GAP-.75;
-window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!S.done&&y<2.2&&Math.abs(x-S.bx)<GAP)||(y<H-.3&&x>LEDGE[0]-.55&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
+window.TwinTrekBlocked=(x,y)=>mine()&&!!S&&((!(S.done&&R&&R.block.position.y<-1.9)&&y<2.2+(S.done&&R?R.block.position.y:0)&&Math.abs(x-S.bx)<GAP)||(y<H-.3&&x>LEDGE[0]-.55&&x<LEDGE[1]+.3)||(!S.lock&&Math.abs(x-DOOR)<.65)||(!S.open&&Math.abs(x-SEAL)<.65)||(!S.rope&&y>H-.4&&x>LEDGE[1]-.85&&x<LEDGE[1]));
 
 // ---------- painted stone and signs, made in code ----------
 const rnd2=i=>{const v=Math.sin(i*127.1)*43758.5453;return v-Math.floor(v)};
@@ -132,8 +134,9 @@ function make(){
 function run(dt){const who=byKid();
   // 1: shoulder to shoulder. The stone moves only while both lean on its face
   S.moving=false;
-  if(!S.done){const face=S.bx-GAP,both=solo?keys.r:keys.r&&want;
-    if(both&&who.every(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1)){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.done=true;sfx('win')}}}
+  if(S.seated&&!S.done&&(S.wait=(S.wait||0)+dt)>.6){S.done=true;sfx('box')}   // drops by itself, even if → is still held
+  if(!S.seated){const face=S.bx-GAP,both=solo?keys.r:keys.r&&want;
+    if(both&&who.every(p=>p.y<.2&&p.x>face-.6&&p.x<face+.1)){const d=.9*dt;S.bx+=d;S.moving=true;if(solo){F.x+=d;F.tx=F.x}if(S.bx>=SLOT){S.bx=SLOT;S.seated=true;sfx('win')}}}
   who.forEach((p,i)=>{if(!press[i])return;const other=who[1-i];
     // 2: the one on top lets the ladder down
     if(!S.rope&&p.y>H-.2&&Math.abs(p.x-LEDGE[0]-1.2)<1.1){S.rope=true;sfx('box')}
@@ -214,10 +217,10 @@ function solid(px,py,dt){
   if(!S.rope&&P.y>H-.4&&P.x>LEDGE[1]-.85&&P.x<LEDGE[1]){P.x=LEDGE[1]-.85;P.vx=0}
   // pulling yourself up from your friend's shoulders
   if(climb){climb.t+=dt/.8;const k=Math.min(1,climb.t);P.y=climb.y+(H-climb.y)*Math.min(1,k*1.4);P.x=climb.x+(LEDGE[0]+.25-climb.x)*Math.max(0,(k-.55)/.45);P.vx=P.vy=0;if(k===1)climb=null;return}
-  // the ladder: hold → (or tap the hand) to climb up, ← to climb down
+  // the ladder: hold → and ↑ together to climb up, ← to climb down
   if(lad&&Math.abs(px-FOOT)>.5)lad=false;
-  if(!lad&&S.rope&&keys.r&&py<.2&&px>FOOT-.3&&px<FOOT+.1){lad=true;auto=false}
-  if(lad){const dir=keys.l?-1:keys.r||auto?1:0;P.x=FOOT;P.y=Math.max(0,py+dir*1.3*dt);P.vx=P.vy=0;P.on=null;P.buf=0;
+  if(!lad&&S.rope&&keys.r&&window.TwinTrekUp()&&py<.2&&Math.abs(px-FOOT)<.7){lad=true;auto=false}
+  if(lad){const dir=keys.l?-1:keys.r&&window.TwinTrekUp()?1:0;P.x=FOOT;P.y=Math.max(0,py+dir*1.3*dt);P.vx=P.vy=0;P.on=null;P.buf=0;
     if(P.y>=H){P.y=H;P.x=LEDGE[0]+.15;lad=false}else if(dir<0&&P.y===0)lad=false;return}
   const inside=P.x>LEDGE[0]-.55&&P.x<LEDGE[1]+.3;
   if(inside&&P.y<H-.3){const left=px<(LEDGE[0]+LEDGE[1])/2;P.x=left?FOOT:LEDGE[1]+.3;P.vx=0}}
@@ -227,7 +230,6 @@ window.TwinTrekTask1={get S(){return S},get R(){return R}};
 const oldBuild=build;build=function(n){oldBuild(n);R=null;if(!mine())return;S=fresh();press=[0,0];sent=0;want=0;climb=null;lad=false;fade=1;R=make()};
 const oldAct=act;act=function(){if(!mine())return oldAct();if(!playing||freeze>0||climb)return;
   if(P.on&&P.on.t==='m'&&P.y>.9&&Math.abs(P.x-LEDGE[0])<1.2){climb={t:0,x:Math.min(P.x,FOOT+.1),y:P.y};sfx('box');return}   // hands reach the edge
-  if(S.rope&&P.y<H-.3&&Math.abs(P.x-FOOT)<.6){lad=true;auto=true;P.x=FOOT;sfx('box');return}
   if(host())press[me]=1;else send({t:'dtuse',level})};
 const oldStep=step;step=function(dt,t){if(!mine()||!R)return oldStep(dt,t);
   const n=performance.now();
@@ -241,7 +243,7 @@ const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventList
 
 // ---------- inside: deep shadow and firelight, with a lower, closer camera ----------
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
-  if(s===scene&&mine()&&R){const out=Math.max(0,Math.min(1,(camX-110)/6,(154-camX)/6),(camX-219)/7),k=(1-fade)*(1-out);   // bright on the desert run
+  if(s===scene&&mine()&&R){const out=Math.min(1,Math.max(0,Math.min(1,(camX-110)/6,(154-camX)/6),(camX-219)/7)),k=(1-fade)*(1-out);   // bright on the desert run
     sun.intensity*=1-.92*k;hemi.intensity*=1-.68*k;
     if(k>.01){c.position.y-=1.7*k;c.position.z*=1-.1*k}
     // look down a little while both shoulder the stone, so both are seen side by side
@@ -262,7 +264,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     // the torch sits in the holder's right hand
     if(S.holder>=0){const hand=kids[S.holder].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(R.torch.position);R.torch.position.y+=.2;
       R.torch.rotation.z=-byKid()[S.holder].face*.15;R.glow.position.set(R.torch.position.x,R.torch.position.y+.55,R.torch.position.z+.35)}}
-  if(s===scene)window.TwinTrekClose?.(c);
+  if(s===scene&&!(level===3&&P.x>241))window.TwinTrekClose?.(c);   // camel close-up: desert only, never at sea or on snow
   render(s,c)};
 })();
 
@@ -288,7 +290,7 @@ let vents=[],lava=null,fxLava=()=>{},beam=null,pits=[];
 const flat=(a,b)=>({a,b,top:0,t:'g'}),END=276;
 L.p.splice(0,L.p.length,...L.p.filter(q=>q.a<112).map(q=>Object.assign(q,{b:Math.min(q.b,112)})),flat(112,A),...span,flat(Z,END),
   ...L.p.filter(q=>q.b>END).map(q=>Object.assign(q,{a:Math.max(q.a,END)})));
-L.checks=L.checks.filter(c=>c.x<112).concat([RUN,START,173,186.5,204.7,222].map(x=>({x,y:0})));
+L.checks=L.checks.filter(c=>c.x<112).slice(0,1).concat([RUN,START,204.7].map(x=>({x,y:0})));
 const FIRST=L.checks.findIndex(c=>c.x===START);
 // the run: the temple wakes up. Spikes, flame jets, a swinging log, falling rocks
 const trap=(t,x,o)=>Object.assign({t,x,y:0},o);
@@ -490,14 +492,14 @@ function ladder(h){const l=new THREE.Group(),m=new THREE.MeshPhongMaterial({colo
 function props(){item=new THREE.Group();item.position.set(SPOT,0,-.85);
   for(let i=0;i<4;i++){const f=ladder(1.1);f.rotation.z=Math.PI/2;f.position.set(.55,.12+i*.11,(i%2)*.06);f.scale.x=.55;item.add(f)}
   const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.035,8,32,5.2),new THREE.MeshBasicMaterial({color:'#ffd45a'}));ring.position.set(0,1.3,.12);item.add(ring);world.add(item);
-  lean=ladder(TOP+.9);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.5,0,-.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.1);lean.visible=false;world.add(lean)}
+  lean=ladder(TOP);lean.scale.set(1.7,1,1.7);lean.position.set(WX-.77,0,.2);lean.rotation.set(0,-.95,0);lean.rotateX(-.09);lean.visible=false;world.add(lean)}
 const tell=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
 const share=()=>{send({t:'bag',level,bag});show();sfx('button')};
 // only the player who picked something up sees it in the bag
 Bag.add(()=>mine()&&bag.by===me&&!bag.placed?['🪜 Ladder']:[]);
 Bag.note(()=>mine()&&P.x>112?'🏺 Task 1 passed':'');
 const show=()=>Bag.show();
-const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='bag'&&m.level===level&&mine()){bag={by:bag.by<0||m.bag.by===0?m.bag.by:bag.by,placed:bag.placed||m.bag.placed};show()}})};
+const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='back'&&mine()&&bag.by>=0)send({t:'bag',level,bag});if(m.t==='bag'&&m.level===level&&mine()){bag={by:bag.by<0||m.bag.by===0?m.bag.by:bag.by,placed:bag.placed||m.bag.placed};show()}})};
 
 const oldBuild=build;build=function(n){swing=null;fly=0;skip=-1;oldBuild(n);if(!mine())return;make();bag={by:-1,placed:false};up=-1;props();who=me;
   gl.shadowMap.type=THREE.PCFSoftShadowMap;sun.shadow.radius=4;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});
@@ -505,7 +507,7 @@ const oldBuild=build;build=function(n){swing=null;fly=0;skip=-1;oldBuild(n);if(!
   blobs=[0,1].map(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.8),new THREE.MeshBasicMaterial({map:soft,transparent:true,depthWrite:false}));m.rotation.x=-1.5708;world.add(m);return m})};
 const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
     if(bag.by<0&&Math.abs(P.x-SPOT)<1.3&&P.y<1){if(Bag.full())return tell('Your bag is full');bag.by=me;share();tell('🪜 Ladder added to your bag');return}
-    if(P.x>WX-2.4){if(!bag.placed){if(bag.by!==me)return tell(bag.by<0?'You need the ladder to get over':'Your friend has the ladder');bag.placed=true;share();return}if(up<0){up=P.y;return}return}}
+    if(P.x>WX-2.4){if(!bag.placed){if(bag.by!==me)return tell(bag.by<0?'You need the ladder to get over':'Your friend has the ladder');bag.placed=true;share();return}return}}
   if(!mine()||P.x<START-1)return oldAct();if(!playing||freeze>0)return;swing?let_go():grab()};
 
 const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
@@ -547,10 +549,10 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
   lamps.forEach((l,i)=>{l.position.set(near[i].position.x,3.3,-3.8);l.intensity=camX>150&&camX<226?1.5+Math.sin(t*13+i*2)*.15:0});
   if(!playing||freeze>0)return;
   const foot=WX-.75;
-  if(up<0&&bag.placed&&P.buf>0&&Math.abs(P.x-foot)<.7){up=P.y;P.buf=0}
-  if(up>=0){up=Math.min(TOP,up+1.9*dt);Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});
+  if(up<0&&bag.placed&&keys.r&&window.TwinTrekUp()&&P.y<TOP-.3&&Math.abs(P.x-foot)<.7&&!window.TwinTrekAshore?.()){up=P.y;P.buf=0}
+  if(up>=0){const d=keys.l?-1:keys.r&&window.TwinTrekUp()?1:0;up=Math.max(0,Math.min(TOP,up+d*1.9*dt));Object.assign(P,{x:foot,y:up,vx:0,vy:0,on:null,coy:0});if(up<TOP)P.buf=0;if(d<0&&up===0)up=-1;
     }
-  else if(P.x>WX-.7){P.x=WX-.7;P.vx=0}
+  else if(P.x>WX-.7&&!window.TwinTrekAshore?.()){P.x=WX-.7;P.vx=0}
   if(swing){const s=swing,dir=keys.r-keys.l;// press → as it goes forward and ← as it comes back to build the swing
     s.w+=(-22/LEN*Math.sin(s.a)+dir*1.15*Math.cos(s.a)-s.w*.22)*dt;s.a=Math.max(-1.15,Math.min(1.15,s.a+s.w*dt));
     P.x=ropes[s.i].ax+Math.sin(s.a)*LEN;P.y=AY-Math.cos(s.a)*LEN-HAND;P.vx=P.vy=0;P.on=null;P.coy=0}
@@ -559,6 +561,7 @@ const oldStep=step;step=function(dt,t){if(!mine())return oldStep(dt,t);
 
 // one player falls, both go back to the last checkpoint together (never back into Task 1)
 const oldDie=die;die=function(){if(mine()&&(P.x>112||solo&&F.x>112))cpi=Math.max(cpi,FIRST-1);oldDie()};
+window.TwinTrekClimbReset=()=>{up=-1};
 const oldRestart=restart;restart=function(show){small.forEach(p=>{p.k=0;p.had=[false,false]});up=-1;from=-1;swing=null;fly=0;skip=-1;oldRestart(show)};
 
 const oldNext=next;next=function(n){const done=mine();oldNext(n);if(!done)return;
@@ -585,7 +588,9 @@ function stall(){const g=new THREE.Group();g.position.set(SHOP,window.TwinTrekDe
   for(let i=0;i<8;i++)box(.3,.08,1.3,i%2?'#f4ead6':'#c8372f',-1.05+i*.3,2.5,-.15);
   for(let i=0;i<14;i++){const a=fruit(.13);a.position.set(-.85+(i%7)*.28+(i>6?.1:0),1.1+(i>6?.17:0),i>6?-.05:.15);g.add(a)}
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.5),new THREE.MeshBasicMaterial({map:tex(256,76,q=>{q.fillStyle='#5a3418';q.fillRect(0,0,256,76);q.fillStyle='#ffe9b0';q.font='700 38px sans-serif';q.textAlign='center';q.fillText('🍎 = 🪙 '+COST,128,52)})}));
-  sign.position.set(0,2.05,.35);g.add(sign)}
+  sign.position.set(0,2.05,.35);g.add(sign);
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.85),new THREE.MeshBasicMaterial({map:tex(512,168,q=>{q.fillStyle='#8a5f34';q.fillRect(0,0,512,168);q.strokeStyle='#ffe9b0';q.lineWidth=8;q.strokeRect(10,10,492,148);q.fillStyle='#fff3cf';q.textAlign='center';q.font='700 42px sans-serif';q.fillText('Take an apple 🍎',256,70,460);q.fillText('Feed the camel, it is hungry!',256,128,460)})}));
+  board.position.set(0,3.15,-.1);g.add(board)}
 const count=()=>S.apples||0;
 Bag.add(()=>mine()&&count()?['🍎 Apple ×'+count()]:[]);
 Bag.use(item=>{if(!mine()||!item.startsWith('🍎'))return;held=!held;tell(held?'🍎 Apple in your hand. Go to a camel':'Apple put back');return true});
@@ -599,6 +604,13 @@ const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
 const oldBuild=build;build=function(n){held=false;pal=null;near=0;window.TwinTrekCalm=false;oldBuild(n);if(!mine())return;stall();
   apple=fruit(.14);apple.visible=false;world.add(apple);
   hearts=Array.from({length:8},()=>{const h=new THREE.Sprite(new THREE.SpriteMaterial({map:heart,transparent:true,depthWrite:false}));h.visible=false;world.add(h);return h})};
+// right arm held out with the apple on the palm; when eaten it travels to the camel's mouth
+window.TwinTrekHold=(i,apple,holding,q)=>{apple.visible=holding||!!q&&q.mode==='eat';if(!apple.visible)return;
+  const arm=kids[i].limbs[2];arm.rotation.set(-1.15,0,0);arm.joint.rotation.x=-.45;arm.updateWorldMatrix(true,true);
+  arm.fingers.getWorldPosition(apple.position);apple.position.y+=.13;apple.scale.setScalar(1);
+  if(q&&q.mode==='eat'){const k=Math.min(1,q.t/.7);apple.position.lerp({x:q.x-q.side*1.85*q.scale,y:q.y+.8*q.scale,z:q.z},k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,q.t-.8)/1.1));apple.visible=q.t<1.9}};
+const draw=gl.render.bind(gl);gl.render=(s,c)=>{if(s===scene&&mine()&&apple){const q=pal&&{mode:pal.mode,t:pal.t,side:pal.side,scale:pal.a.scale,x:pal.a.root.position.x,y:pal.a.root.position.y,z:pal.a.root.position.z};
+    window.TwinTrekHold(me,apple,held,q)}draw(s,c)};
 window.TwinTrekFeed={get pal(){return pal},get held(){return held},get apple(){return apple}};
 // pose the camel: walking, standing, or head down to eat
 function animate(dt,walking,dip){const a=pal.a;clock+=dt;
@@ -606,24 +618,25 @@ function animate(dt,walking,dip){const a=pal.a;clock+=dt;
 function walk(dt,x,z){const r=pal.a.root,dx=x-r.position.x,dz=z-r.position.z,d=Math.hypot(dx,dz),v=Math.min(d,3*dt);
   if(d<.05)return true;r.position.x+=dx/d*v;r.position.z+=dz/d*v;r.position.y=window.TwinTrekDesert.groundAt(r.position.x,r.position.z);r.rotation.y=Math.atan2(-dz,dx);return false}
 function camel(dt){
-  if(!pal&&held){const a=window.TwinTrekDesert.animals.find(a=>a.type==='camel'&&!a.fed&&Math.abs(a.root.position.x-P.x)<8);
-    if(a){a.held=true;a.root.visible=true;pal={a,mode:'come',t:0,side:a.root.position.x<P.x?-1:1,home:a.root.position.clone()}}}
+  // every apple calls a camel, fed before or not; a far one starts just off the screen and walks in
+  if(!pal&&held&&(P.x<58||P.x>228&&P.x<245)){const A=window.TwinTrekDesert,theirs=window.TwinTrekFriendCamel?.();
+    const a=A.animals.filter((a,i)=>a.type==='camel'&&i!==theirs).sort((a,b)=>Math.abs(a.root.position.x-P.x)-Math.abs(b.root.position.x-P.x))[0];
+    if(a){const home=a.root.position.clone(),side=home.x<P.x?-1:1;a.held=a.called=true;a.root.visible=true;
+      if(Math.abs(home.x-P.x)>10){const x=P.x+side*10;a.root.position.set(x,A.groundAt(x,-2),-2)}
+      pal={a,mode:'come',t:0,side,home}}}
   if(!pal)return;const{a}=pal,r=a.root;pal.t+=dt;
   const reach=1.85*a.scale+.45,x=P.x+pal.side*reach;
+  if(held&&(pal.mode==='go'||pal.mode==='thank')){pal.mode='come';pal.t=0}   // another apple: it turns back
   if((pal.mode==='come'||pal.mode==='love')&&(!held||Math.abs(P.x-r.position.x)>9)){pal.mode='go';pal.t=0}
   if(pal.mode==='come'){const there=walk(dt,x,-.15);animate(dt,!there,0);if(there){pal.mode='love';pal.t=0}}
   else if(pal.mode==='love'){if(Math.abs(r.position.x-x)>1){pal.mode='come';return}r.rotation.y=pal.side>0?Math.PI:0;animate(dt,false,pal.t*.12>.08?.08:pal.t*.12)}
   else if(pal.mode==='eat'){r.rotation.y=pal.side>0?Math.PI:0;animate(dt,false,pal.t*.8);if(pal.t>2){pal.mode='thank';pal.t=0;held=count()>0&&false;a.fed=true;sfx('win')}}
   else if(pal.mode==='thank'){animate(dt,false,0);if(pal.t>2.2){pal.mode='go';pal.t=0}}
-  else{const there=walk(dt,pal.home.x,pal.home.z);animate(dt,!there,0);if(there){a.rest=1;pal=null;held=false}}}
+  else{const there=walk(dt,pal.home.x,pal.home.z);animate(dt,!there,0);
+    if(there||Math.abs(r.position.x-P.x)>16){r.position.copy(pal.home);a.held=a.called=false;pal=null}}}
 const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!apple)return;camel(dt);
   const m=pal?.mode,feeding=m==='love'||m==='eat'||m==='thank';window.TwinTrekCalm=feeding;
   if(m==='love'&&!P.vx)P.face=pal.side;
-  // the apple sits in the right hand, then goes to the camel's mouth and is eaten bite by bite
-  apple.visible=held||m==='eat';
-  if(apple.visible){const hand=kids[me].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(apple.position);apple.position.y+=.05;apple.position.z+=.08;apple.scale.setScalar(1);
-    if(m==='eat'){const k=Math.min(1,pal.t/.7),mouth={x:pal.a.root.position.x-pal.side*1.85*pal.a.scale,y:pal.a.root.position.y+.8*pal.a.scale,z:pal.a.root.position.z};
-      apple.position.lerp(mouth,k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,pal.t-.8)/1.1));apple.visible=pal.t<1.9}}
   hearts.forEach((h,i)=>{h.visible=feeding;if(!feeding)return;const k=(t*(m==='love'?.45:.9)+i/8)%1;
     h.position.set(pal.a.root.position.x-pal.side*1.2+Math.sin(i*2.4+t)*.45,pal.a.root.position.y+1.6+k*1.7,pal.a.root.position.z+.3);h.scale.setScalar((m==='love'?.26:.4)*Math.sin(k*3.14)+.01)});
   near+=((held||feeding?1:0)-near)*(1-Math.exp(-dt*3))};
@@ -633,56 +646,209 @@ window.TwinTrekClose=c=>{if(!mine()||near<.01)return;const x=pal?(P.x+pal.a.root
   c.lookAt(camX+(x-camX)*near,camY+1+(y+1.2-camY-1)*near,0)};
 })();
 
-// Map 4 ending: stand on the last wall, parachute to the boat, sail away
+// Map 4 ending: climb, parachute to the boat, row to Bytecraft island, hug under the flag
 (()=>{
-const WX=251,TOP=4.6,BX=WX+10,SEA=.35,mine=()=>level===3;
+const WX=251,TOP=4.6,BX=WX+10,SEA=.35,GO=28,IX=BX+GO+6,mine=()=>level===3,FREE=6.5,GATE=IX+20,GY=.9;
 const cut=new THREE.Plane(new THREE.Vector3(-1,0,0),WX+3);   // the old land behind the wall is not drawn
-let g,boat,water,chute,mate,fly=0,sail=0,done=false;
+let tm=0,tf=0,goal=0,sent=0,snowOn=0,eye=null,at=null,hand=0,said='',box2,snow,g,boat,water,chute,mate,oars,fly=0,boarded=[false,false],off=0,v=0,land=0,done=false,stroke=[0,0],was=0;
 const M=c=>new THREE.MeshPhongMaterial({color:c,flatShading:true,shininess:8});
 function add(geo,c,x,y,z,p=g){const m=new THREE.Mesh(geo,typeof c==='string'?M(c):c);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
-const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
+const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Y=(a,b,h,n=8)=>new THREE.CylinderGeometry(a,b,h,n),R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
+const rod=(p,a,b,r,c)=>{const A=new THREE.Vector3(...a),Z=new THREE.Vector3(...b),d=Z.clone().sub(A),m=add(Y(r,r,d.length(),6),c,0,0,0,p);m.position.copy(A).add(Z).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return m};
+function palm(x,y,z,h,lean){const[geo,mat]=window.TwinTrekCrown(),leaf=mat.clone();leaf.clippingPlanes=null;
+  for(let i=0;i<11;i++){const k=i/11,px=x+lean*k*k,py=y+(i+.5)*h/11;add(Y(.16-k*.07,.19-k*.07,h/11*1.08),i%2?'#8d6a42':'#9c7a4e',px,py,z).rotation.z=-lean*2*k/h;add(Y(.2-k*.07,.2-k*.07,.07),'#5f4429',px,y+i*h/11+.05,z)}
+  add(geo,leaf,x+lean,y+h,z);for(let i=0;i<4;i++)add(new THREE.SphereGeometry(.14,8,6),'#6e4a22',x+lean+Math.cos(i*1.6)*.19,y+h-.2,z+Math.sin(i*1.6)*.19)}
+function rocks(n,x,w,y,z,d){for(let i=0;i<n;i++)add(new THREE.DodecahedronGeometry(.12+R(i+x)*(i%9?.25:.75)),['#8f7a66','#a98e70','#6f6256'][i%3],x+R(i+x+2)*w,y,z+R(i+x+3)*d).rotation.set(R(i)*3,R(i+2)*3,0)}
+function tufts(n,cx,cz,r,y){for(let i=0;i<n;i++){const a=R(i+7)*6.28,d=Math.sqrt(R(i+9))*r;for(let k=-1;k<=1;k++)add(new THREE.ConeGeometry(.04,.3+R(i+k+20)*.3,4),['#4f8a2a','#6aa336','#3d7424'][i%3],cx+Math.cos(a)*d+k*.07,y+.16,cz+Math.sin(a)*d*.6).rotation.z=-k*.45}}
+function hull(){   // a curved wooden hull, lofted plank by plank
+  const N=20,row=[[.82,1],[.55,.95],[.3,.82],[.08,.55],[-.08,.05]],tone=['#8a5630','#9b653a','#7a4826','#5c361c'];
+  const at=(i,j,s)=>{const t=i/N*2-1,w=Math.pow(Math.max(0,1-Math.pow(Math.abs(t),2.6)),.75),lift=Math.pow(Math.abs(t),3)*.55;return[t*2.7,row[j][0]+lift,s*row[j][1]*w*1.15]};
+  for(let j=0;j<4;j++){const pos=[];for(const s of[-1,1])for(let i=0;i<N;i++){const a=at(i,j,s),b=at(i+1,j,s),c=at(i,j+1,s),d=at(i+1,j+1,s);pos.push(...a,...c,...b,...b,...c,...d)}
+    const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));q.computeVertexNormals();add(q,new THREE.MeshPhongMaterial({color:tone[j],side:THREE.DoubleSide,flatShading:true}),0,0,0,boat)}
+  for(const s of[-1,1])for(let i=0;i<N;i++){rod(boat,at(i,0,s),at(i+1,0,s),.075,'#3f2412');rod(boat,at(i,2,s),at(i+1,2,s),.028,'#3f2412')}
+  for(let k=-2;k<=2;k++)add(B(.34,.08,1.7),'#b07c46',k*.85,.52,0,boat);                    // benches
+  for(let k=-4;k<=4;k++)add(B(4.3,.04,.17),k%2?'#8d5c34':'#99673c',0,.22,k*.19,boat)}
+function flag(x,y,z){add(Y(.45,.6,.3,12),'#7d8794',x,y+.1,z);add(new THREE.SphereGeometry(.5,14,8),'#f4f9ff',x,y+.22,z).scale.y=.3;
+  add(Y(.055,.085,4.6,12),new THREE.MeshPhongMaterial({color:'#c9ced6',shininess:90,specular:'#ffffff'}),x,y+2.3,z);add(new THREE.SphereGeometry(.13,12,10),new THREE.MeshPhongMaterial({color:'#e8b83a',shininess:100}),x,y+4.7,z);
+  add(Y(.012,.012,3.4,5),'#d8c8a0',x+.1,y+2.3,z+.05);
+  const c=document.createElement('canvas'),q=c.getContext('2d');c.width=640;c.height=360;const gr=q.createLinearGradient(0,0,640,360);gr.addColorStop(0,'#d4232f');gr.addColorStop(1,'#8e0f1c');q.fillStyle=gr;q.fillRect(0,0,640,360);
+  for(let i=0;i<360;i+=4){q.fillStyle='rgba(0,0,0,.07)';q.fillRect(0,i,640,1)}for(let i=0;i<640;i+=4){q.fillStyle='rgba(255,255,255,.05)';q.fillRect(i,0,1,360)}
+  q.strokeStyle='#ffd45a';q.lineWidth=14;q.strokeRect(20,20,600,320);q.lineWidth=3;q.strokeRect(38,38,564,284);q.fillStyle='#fff';q.textAlign='center';q.textBaseline='middle';q.shadowColor='rgba(0,0,0,.5)';q.shadowBlur=8;q.font='800 122px Georgia,serif';q.fillText('bytecraft',320,184,540);
+  const map=new THREE.CanvasTexture(c);map.anisotropy=4;add(new THREE.PlaneGeometry(2.7,1.5,36,14),new THREE.MeshPhongMaterial({map,side:THREE.DoubleSide,shininess:30,emissive:'#2a0508'}),x+1.42,y+3.8,z).name='flag'}
 function make(){
   scene.traverse(o=>{if(o.material&&!o.material.isShaderMaterial&&!kids.some(k=>k.getObjectById(o.id)))[].concat(o.material).forEach(m=>m.clippingPlanes=[cut])});
-  g=new THREE.Group();world.add(g);fly=sail=0;done=false;
-  water=add(new THREE.PlaneGeometry(140,90,60,40),new THREE.MeshPhongMaterial({color:'#1688a8',specular:'#bfefff',shininess:70,flatShading:true}),WX+72,SEA,-25);water.rotation.x=-Math.PI/2;
-  add(B(5,.6,70),'#e2c38c',WX+3,.15,-20).rotation.z=-.09;                  // beach
-  for(let i=0;i<40;i++)add(B(.5,.04,.7+R(i)),'#f4fbff',WX+5.6+R(i+1)*.7,SEA+.06,-38+i*1.3);  // foam
-  for(let i=0;i<90;i++){const x=i<45?WX+1+R(i)*4.5:WX-3+R(i)*2.5,z=i%2?2+R(i+3)*2:-3-R(i+4)*14;
-    add(new THREE.DodecahedronGeometry(.12+R(i+7)*(i%9?.25:.8)),['#8f7a66','#a98e70','#6f6256'][i%3],x,.35,z).rotation.set(R(i)*3,R(i+2)*3,0)}
-  // carved stone courses and battlements on the wall
+  g=new THREE.Group();world.add(g);boarded=[false,false];fly=off=v=land=0;done=false;
+  water=add(new THREE.PlaneGeometry(140,90,110,70),new THREE.ShaderMaterial({uniforms:{t:{value:0},bx:{value:BX},sp:{value:0}},
+    vertexShader:`uniform float t;varying vec3 w,n;
+      void main(){vec4 p=modelMatrix*vec4(position,1.);float y=0.,dx=0.,dz=0.;
+        for(int i=0;i<4;i++){float f=float(i),a=f*1.9+.3,k=.55*pow(1.65,f),h=.07*pow(.62,f);vec2 d=vec2(cos(a),sin(a));float q=dot(d,p.xz)*k+t*(1.1+f*.45);y+=sin(q)*h;dx+=cos(q)*h*k*d.x;dz+=cos(q)*h*k*d.y;}
+        p.y+=y;w=p.xyz;n=normalize(vec3(-dx,1.,-dz));gl_Position=projectionMatrix*viewMatrix*p;}`,
+    fragmentShader:`uniform float t,bx,sp;varying vec3 w,n;
+      float H(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+      float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1,0)),f.x),mix(H(i+vec2(0,1)),H(i+1.),f.x),f.y);}
+      void main(){vec3 m=normalize(n+vec3(N(w.xz*2.4+t*.7)-.5,0.,N(w.xz*2.4-t*.6+9.)-.5)*.55),v=normalize(cameraPosition-w),s=normalize(vec3(.35,.45,-.8));
+        float fr=pow(1.-max(dot(m,v),0.),4.),deep=smoothstep(256.,268.,w.x);vec3 c=mix(vec3(.16,.72,.68),vec3(.015,.24,.4),deep);
+        c=mix(c,vec3(.93,.82,.68),fr*.75);c+=vec3(1.,.86,.6)*pow(max(dot(reflect(-s,m),v),0.),240.)*.9;
+        float shore=smoothstep(2.6,0.,w.x-256.4+sin(t*1.4+w.z)*.35),behind=bx-2.4-w.x;
+        float wake=sp*step(0.,behind)*smoothstep(9.,0.,behind)*smoothstep(.35,0.,abs(abs(w.z)-.5-behind*.28));
+        float ring=smoothstep(.45,0.,abs(length((w.xz-vec2(bx,0.))/vec2(2.9,1.35))-1.));
+        float foam=clamp((shore+wake+ring*.7)*smoothstep(.35,.7,N(w.xz*4.+t)),0.,1.);
+        c=mix(c,vec3(.97),foam);c=mix(c,vec3(.93,.83,.7),smoothstep(45.,100.,distance(cameraPosition,w)));gl_FragColor=vec4(c,1.);}`}),WX+72,SEA,-25);
+  water.rotation.x=-Math.PI/2;
+  const bank=new THREE.Shape([[-.4,.005],[2,.46],[3,.46],[5,.1],[5,-.3],[-.4,-.3]].map(([x,y])=>new THREE.Vector2(x,y)));
+  add(new THREE.ExtrudeGeometry(bank,{depth:70,bevelEnabled:false}),'#e2c38c',WX,0,-55);
+  for(let i=0;i<70;i++)add(new THREE.SphereGeometry(.2+R(i)*.2,6,4),'#eefaff',WX+5.5+R(i+1)*.6,SEA,-38+i*.75).scale.set(.7,.15,1.8);
+  rocks(45,WX+1,4.5,.35,-17,14);rocks(30,WX+1,4.5,.35,2,2);rocks(30,WX-3,2.5,.35,-17,14);
   for(let row=0;row<9;row++)for(let k=0;k<12;k++){const z=-3-k*1.05-(row%2)*.5;add(B(.8,.47,1),['#b98f60','#a87f54','#c69c6c'][(row*5+k)%3],WX,.25+row*.5,z);if(row===8&&k%2)add(B(.8,.5,.6),'#b98f60',WX,4.75,z)}
-  for(const[x,z,h]of[[WX+2,-4,4.2],[WX+3.5,-9,5.2],[WX-4,-5,4.6],[WX+4,3,3.2]]){   // palms
-    for(let i=0;i<8;i++)add(new THREE.CylinderGeometry(.17-i*.01,.2-i*.01,h/8+.05,8),i%2?'#7a5232':'#8b603c',x+i*i*.012,(i+.5)*h/8,z);
-    for(let i=0;i<9;i++){const a=i*.7,l=new THREE.Group();l.position.set(x+.6,h,z);l.rotation.y=a;g.add(l);
-      add(new THREE.ConeGeometry(.3,2.1,4),i%2?'#3f7f2c':'#579a36',.9,-.15,0,l).rotation.z=-1.85}}
-  for(let i=0;i<9;i++)add(new THREE.ConeGeometry(7+R(i)*6,6+R(i+3)*7,7),i%2?'#8d7f9c':'#a08a92',WX+i*13,2,-62-R(i+5)*8);   // far hills
-  boat=new THREE.Group();boat.position.set(BX,SEA,0);g.add(boat);
-  const hull=add(new THREE.CylinderGeometry(1,.6,4.6,12,1,false,0,Math.PI),'#7a4a28',0,.45,0,boat);hull.rotation.z=Math.PI/2;hull.rotation.x=Math.PI;hull.scale.z=1.1;
-  add(B(4.4,.1,1.9),'#a9743f',0,.45,0,boat);
-  for(const z of[-1,1]){add(B(4.7,.14,.14),'#5c361c',0,.8,z,boat);for(let x=-2;x<=2;x+=.8)add(B(.1,.4,.1),'#5c361c',x,.6,z,boat)}
-  add(new THREE.CylinderGeometry(.08,.11,4,8),'#5c361c',.3,2.4,-.8,boat);
-  const s=add(new THREE.PlaneGeometry(1.9,2.6,6,1),new THREE.MeshPhongMaterial({color:'#f3e6c8',side:THREE.DoubleSide}),1.35,2.9,-.8,boat);
-  const a=s.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.cos(a.getX(i)*1.5)*.35);s.geometry.computeVertexNormals();
+  palm(WX+2,0,-4,4.2,.7);palm(WX+3.5,0,-9,5.2,-.6);palm(WX-4,0,-5,4.6,.5);
+  for(let i=0;i<9;i++)add(new THREE.ConeGeometry(7+R(i)*6,6+R(i+3)*7,7),i%2?'#8d7f9c':'#a08a92',WX+i*13,2,-62-R(i+5)*8);
+  // the snow land at the end of the map
+  const snowM=()=>new THREE.MeshPhongMaterial({color:'#f4f9ff',emissive:'#33404c',shininess:25,specular:'#9fc4e0'});
+  add(Y(6,7,.9,40),snowM(),IX,.25,-1.5).scale.z=.75;add(Y(16,18,.8,48),snowM(),IX+17,.25,-7).scale.z=.6;add(Y(3.8,4.6,.3,30),snowM(),IX+.6,.72,-2.2).scale.z=.65;
+  for(let i=0;i<46;i++){const x=IX+2+R(i+40)*28,z=-4.5-R(i+41)*10;add(new THREE.SphereGeometry(.5+R(i)*1.5,16,10),snowM(),x,.55,z-1.5).scale.y=.35}
+  for(let i=0;i<34;i++){const x=i<4?IX-3+i*2.4:IX+3+R(i+70)*26,z=i<4?-4.4-R(i)*.6:-3.5-R(i+71)*10,z2=1+R(i+72)*.7;
+    add(Y(.13*z2,.18*z2,.8*z2),'#5a3b26',x,.9,z);for(let t=0;t<4;t++){const r=(1-t*.19)*z2,y=1.2*z2+t*.55*z2+.5;add(new THREE.ConeGeometry(r,.85*z2,11),['#1f4d3a','#285c45'][i%2],x,y,z);add(new THREE.ConeGeometry(r*.66,.45*z2,11),snowM(),x,y+.24*z2,z)}}
+  for(let i=0;i<10;i++){const x=IX-12+i*7.5,h=9+R(i+3)*9,w=6+R(i)*5,z=-30-R(i+5)*9;add(new THREE.ConeGeometry(w,h,9),'#66788f',x,h/2-.5,z);add(new THREE.ConeGeometry(w*.45,h*.45,9),snowM(),x,h*.775-.45,z+.05)}
+  for(let i=0;i<22;i++){const x=IX-24+R(i+80)*19,z=i%2?3+R(i+81)*5:-6-R(i+82)*14;add(new THREE.CylinderGeometry(.3+R(i)*.8,.5+R(i)*.9,.16,7),snowM(),x,SEA+.09,z).rotation.y=R(i)*6}
+  for(let i=0;i<24;i++){const s=add(new THREE.DodecahedronGeometry(.18+R(i)*.3),snowM(),IX-5.5+R(i+9)*13,.62,i%2?1.5+R(i)*.9:-4.6);s.scale.y=.6}
+  // the little snow world you can walk in: a snowman, an igloo, and a lantern arch that leads on
+  const white=snowM();
+  for(const[r,y]of[[.6,1.4],[.43,2.25],[.3,2.9]])add(new THREE.SphereGeometry(r,16,12),white,IX+7,y,-2);
+  add(new THREE.ConeGeometry(.08,.4,8),'#f08a24',IX+7,2.92,-1.55).rotation.x=Math.PI/2;
+  for(const d of[-.11,.11])add(new THREE.SphereGeometry(.045,8,6),'#1c1c1c',IX+7+d,3.02,-1.72);
+  add(Y(.22,.22,.34,14),'#22262e',IX+7,3.3,-2);add(new THREE.TorusGeometry(.32,.08,8,20),'#c8242c',IX+7,2.62,-2).rotation.x=Math.PI/2;
+  for(const d of[-1,1])rod(g,[IX+7+d*.38,2.3,-2],[IX+7+d*1.05,2.75,-2],.035,'#5a3b26');
+  add(new THREE.SphereGeometry(1.7,18,10,0,6.29,0,1.571),new THREE.MeshPhongMaterial({color:'#dcebfa',flatShading:true}),IX+13,GY,-3.2);
+  add(new THREE.CircleGeometry(.62,16,0,Math.PI),'#24344a',IX+13,GY,-1.48);
+  for(const z of[-1.2,1.2])add(Y(.11,.14,3.2,10),'#6e4a28',GATE,GY+1.6,z);
+  add(B(.24,.24,2.8),'#6e4a28',GATE,GY+3.2,0);
+  for(const z of[-.6,0,.6])add(new THREE.SphereGeometry(.17,10,8),new THREE.MeshBasicMaterial({color:'#ffd978'}),GATE,GY+2.85,z);
+  // the boat: hull, mast, sail, ropes, rudder and two oars
+  boat=new THREE.Group();boat.position.set(BX,SEA,0);g.add(boat);hull();
+  rod(boat,[.4,.2,-.8],[.4,4.2,-.8],.09,'#5c361c');rod(boat,[.3,4,-.8],[2.4,3.8,-.8],.05,'#5c361c');
+  for(const end of[[-2.6,1.3,0],[2.6,1.3,0]])rod(boat,[.4,4.15,-.8],end,.012,'#d8c8a0');
+  const s=add(new THREE.PlaneGeometry(1.9,2.4,10,4),new THREE.MeshPhongMaterial({color:'#f3e6c8',side:THREE.DoubleSide}),1.4,2.65,-.8,boat),a=s.geometry.attributes.position;
+  for(let i=0;i<a.count;i++)a.setZ(i,Math.cos(a.getX(i)*1.6)*Math.cos(a.getY(i))*.45);s.geometry.computeVertexNormals();
+  rod(boat,[-2.5,1.2,0],[-3.2,-.1,0],.06,'#4a2c16');add(B(.5,.45,.06),'#7a4826',-3.15,.05,0,boat);
+  oars=[-1,1].map(d=>{const o=new THREE.Group();o.position.set(-.4,.95,d*1.1);boat.add(o);rod(o,[0,.25,-d*.6],[0,-.5,d*1.2],.045,'#c08c52');add(B(.34,.06,.6),'#a06c3a',0,-.55,d*1.35,o).rotation.x=d*.4;return o});
+  for(const[x,z]of[[1.5,.45],[1.95,-.4]]){add(Y(.26,.26,.6,12),'#8a5a2c',x,.6,z,boat);for(const y of[.4,.8])add(Y(.28,.28,.05,12),'#33291f',x,y,z,boat)}
+  add(B(.55,.45,.55),'#b98a4e',-1.9,.5,.35,boat);add(B(.6,.06,.1),'#5c361c',-1.9,.74,.35,boat);
+  for(let i=0;i<3;i++)add(new THREE.TorusGeometry(.26-i*.05,.035,6,20),'#cdb27a',-1.8,.28+i*.05,-.4,boat).rotation.x=Math.PI/2;
+  rod(boat,[2.55,1,0],[3.1,1.55,0],.09,'#4a2c16');add(new THREE.SphereGeometry(.17,10,8),'#e8b83a',3.15,1.6,0,boat);
+  rod(boat,[-2.45,1,0],[-2.45,1.75,0],.035,'#33291f');add(new THREE.SphereGeometry(.14,10,8),new THREE.MeshBasicMaterial({color:'#ffd978'}),-2.45,1.85,0,boat);
+  add(new THREE.ConeGeometry(.2,.16,8),'#33291f',-2.45,2.03,0,boat);
+  rod(boat,[2,.9,1],[2,.15,1.15],.04,'#565e66');add(new THREE.TorusGeometry(.22,.045,6,14,Math.PI),'#565e66',2,.35,1.15,boat).rotation.z=Math.PI;
+  add(new THREE.PlaneGeometry(.8,.35),new THREE.MeshPhongMaterial({color:'#c8242c',side:THREE.DoubleSide}),.82,4.4,-.8,boat);
+  {const p=[];for(let i=0;i<1100;i++)p.push((R(i)-.5)*36,R(i+1)*11,-9+R(i+2)*19);const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=32;const d=x.createRadialGradient(16,16,0,16,16,16);d.addColorStop(0,'#fff');d.addColorStop(.5,'rgba(255,255,255,.8)');d.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=d;x.fillRect(0,0,32,32);
+  snow=new THREE.Points(q,new THREE.PointsMaterial({map:new THREE.CanvasTexture(c),size:.3,transparent:true,depthWrite:false}));snow.visible=false;g.add(snow)}
   chute=new THREE.Group();world.add(chute);chute.visible=false;
   for(let i=0;i<8;i++)add(new THREE.SphereGeometry(1.1,3,6,i*Math.PI/4,Math.PI/4,0,1.2),new THREE.MeshPhongMaterial({color:i%2?'#e8473f':'#fff1d0',side:THREE.DoubleSide}),0,1.5,0,chute);
-  for(const x of[-.85,.85]){const r=add(B(.02,1.6,.02),'#333333',x/2,1.2,0,chute);r.rotation.z=-x*.6}
-  mate=chute.clone();mate.visible=false;world.add(mate);
-}
-const oldBuild=build;build=function(n){oldBuild(n);g=null;gl.localClippingEnabled=mine();if(mine())make()};
-const oldRestart=restart;restart=function(a){fly=sail=0;done=false;if(boat)boat.position.x=BX;oldRestart(a)};
-const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!g)return;
-  const a=water.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setZ(i,Math.sin(a.getX(i)*.8+t*1.8)*.09+Math.cos(a.getY(i)*.9+t*1.3)*.08);a.needsUpdate=true;
+  for(const x of[-.85,.85])add(B(.02,1.6,.02),'#333333',x/2,1.2,0,chute).rotation.z=-x*.6;
+  mate=chute.clone();mate.visible=false;world.add(mate)}
+function say(text){if(said===text)return;said=text;box2?.remove();box2=document.createElement('div');box2.textContent=text;
+  box2.style.cssText='position:fixed;top:17%;left:0;right:0;z-index:99;text-align:center;pointer-events:none;font:800 clamp(18px,4vw,30px) system-ui;color:#fff;text-shadow:0 2px 10px #000';document.body.append(box2);const d=box2;setTimeout(()=>d.remove(),3500)}
+const oldAct=act;act=function(){if(mine()&&fly===1&&(!land||Math.abs(P.x-GATE)<1.5)){hand=1;return}oldAct()};
+const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t!=='row'||m.level!==level)return;if(m.end){if(!me&&!done&&Math.abs(P.x-GATE)<1.5&&Math.abs(F.x-GATE)<1.5){done=true;playing=false;finish(level+1)}return}
+  if(m.p){tf=performance.now()/1000;stroke[1]=1}else goal=m.off})};
+const oldBuild=build;build=function(n){oldBuild(n);g=null;said='';box2?.remove();gl.localClippingEnabled=mine();if(!mine())return;make();
+  // nothing of the old ground lies under the sea; the snow land gets its own floor
+  plats=plats.filter(q=>q.a<WX).map(q=>q.b>WX+3?Object.assign(q,{b:WX+3}):q);
+  for(const[a,b,top]of[[WX+3,IX-3,SEA+.5],[IX-3,IX+24,GY]])plats.push({a,b,top,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()})};   // boat floor, then snow
+const oldRestart=restart;restart=function(a){boarded=[false,false];fly=off=v=land=tm=tf=goal=snowOn=hand=0;eye=null;said='';box2?.remove();done=false;if(boat)boat.position.x=BX;oldRestart(a)};
+const seat=i=>BX+(solo?(i?-1.3:.3):(i===me?me:1-me)?-1.3:.3);
+// snow starts as the boat nears the snow land and never stops
+function snowfall(dt,t){const m=BX+off+2;if(m>WX+14)snowOn=1;snow.visible=!!snowOn;if(!snowOn)return;snow.position.x=m;const s=snow.geometry.attributes.position;
+  for(let i=0;i<s.count;i++){let y=s.getY(i)-dt*(.55+i%7*.13);if(y<0)y+=11;let x=s.getX(i)+dt*(.25+Math.sin(t*1.3+i)*.45);if(x>18)x-=36;s.setXY(i,x,y)}s.needsUpdate=true}
+const oldStep=step;step=function(dt,t){
+  const rowing=mine()&&fly===1&&!land&&(solo||F.x>WX+5&&F.y<2),now=performance.now()/1000,jumped=P.buf>0;if(rowing)P.buf=0;
+  oldStep(dt,t);if(!mine()||!g)return;
+  const U=water.material.uniforms;U.t.value=t;U.bx.value=BX+off;U.sp.value=Math.min(1,v);
+  snowfall(dt,t);
   boat.position.y=SEA+Math.sin(t*1.7)*.07;chute.visible=mate.visible=false;if(!playing)return;
-  const seat=BX+(solo||me?-1:.2),deck=SEA+.5;
-  if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5&&P.buf>0){fly=.001;P.buf=0;sfx('box')}
-  if(fly){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
-    Object.assign(P,{x:x0+(seat+boat.position.x-BX-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
-    if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}}
-  if(!solo&&F.x>WX&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
-  if(solo&&fly===1){F.x=F.tx=P.x+1.2;F.y=P.y}
-  if(fly===1&&(solo||F.x>WX+5&&F.y<2)){sail+=dt;boat.position.x=BX+Math.max(0,sail-1)*2.2;
-    if(sail>8&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}}
+  // the friend's parachute shows only during the jump from the wall, never in the boat or on the snow
+  if(!land&&F.x>WX&&F.x<BX-2.5&&F.y>1.3){mate.visible=true;mate.position.set(F.x,F.y,0)}
+  const deck=SEA+.5,mine2=me,fx=seat(1-mine2),aboard=solo?boarded[0]&&boarded[1]:F.x>WX+5&&F.y<deck+.2;
+  if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me)+off;F.y=F.ty=deck;F.vy=0;F.face=1}
+  if(solo&&fly)wantSwap=0;
+  if(!fly&&P.y>=TOP-.05&&P.x>WX-1.5){say('Press jump to parachute to the boat');   // nobody waits for the friend
+    if(P.buf>0){P.buf=0;fly=.001;window.TwinTrekClimbReset();sfx('box')}}
+  if(!fly)return;
+    if(fly<1){fly=Math.min(1,fly+dt/3.5);const k=fly,x0=WX-.75;
+    Object.assign(P,{x:x0+(seat(mine2)+off-x0)*k,y:TOP+(deck-TOP)*k*k+Math.sin(k*Math.PI)*1.6,vx:0,vy:0,on:null,coy:0,buf:0,face:1});
+    if(k<1){chute.visible=true;chute.position.set(P.x,P.y,0);chute.rotation.z=Math.sin(t*3)*.08}
+      else if(solo){boarded[me]=true;if(!boarded[1-me]){const x=P.x,y=P.y;Object.assign(P,{x:F.x,y:F.y,vx:0,vy:0,on:null,buf:0});Object.assign(F,{x,y,tx:x,ty:y,vy:0,face:1});Object.assign(lastF,{x,y});reach.reverse();me=1-me;fly=0}}
+      return}
+  // the boat moves only while both players keep tapping the hand button
+  if(rowing&&hand){hand=0;tm=now;stroke[0]=1;sfx('box');send({t:'row',level,p:1})}
+  if(solo||!me){const go=rowing&&aboard&&now-tm<1.2&&(solo||now-tf<1.2);v+=((go?1.7:0)-v)*Math.min(1,dt*4);off=Math.min(GO,off+v*dt);if(!solo&&fly===1&&now-sent>.1){sent=now;send({t:'row',level,off})}}
+  else{const was=off;off+=(goal-off)*Math.min(1,dt*8);if(goal>=GO&&GO-off<.1)off=GO;v=(off-was)/Math.max(dt,.001)}
+  if(rowing&&off<GO)say(!aboard?'Wait for your friend in the boat':now-tm>1.2?'Tap ✋ again and again to row':!solo&&now-tf>1.2?'Your friend must tap ✋ too':'Rowing together!');
+  boat.position.x=BX+off;
+  if(!land){Object.assign(P,{x:seat(mine2)+off,y:deck,vx:0,vy:0,on:null,coy:0,face:1});
+    if(off>=GO&&aboard){say('Press jump to get off the boat');if(jumped){land=FREE;Object.assign(P,{x:IX+(mine2?-1.75:-1.15),y:GY+.4});if(solo){F.x=F.tx=IX+(mine2?-1.15:-1.75);F.y=F.ty=GY+.4;F.vy=0}sfx('box')}}}
+  else{   // on the snow: both walk and jump freely
+    P.x=Math.max(IX-2.8,Math.min(IX+23.5,P.x));
+    if(solo&&Math.abs(P.x-F.x)>1){const d=P.x-F.x;F.x+=Math.sign(d)*Math.min(Math.abs(d)-1,5*dt);F.tx=F.x;F.face=Math.sign(d)}
+    const here=p=>Math.abs(p.x-GATE)<1.5&&p.y<GY+.3;
+    say(here(P)&&here(F)?'Tap ✋ to go through the arch':here(P)||here(F)?'Both of you stand under the lantern arch':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
+    if(hand){hand=0;if(here(P)&&here(F)){if(solo||!me){if(!done){done=true;playing=false;finish(level+1)}}else send({t:'row',level,end:1})}}}
+  if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me)+off;F.y=F.ty=deck;F.vy=0;if(!fly&&P.x<WX)say('Now your other child: climb the ladder and jump')}
 };
+// the voyage: both phones show one boat, plus spray, gulls, icebergs, a real hop ashore and a livelier snow land
+let gv=0,gt=0,gl0=0,hop=null,was0=[0,0],spray,drop=[],next=0,gulls=[];
+const clock=()=>performance.now()/1000,bob=t=>Math.sin(t*1.7)*.07;
+const link2=connect;connect=function(...a){link2(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t!=='row'||m.off===undefined||m.level!==level)return;
+  const n=clock();gv=n-gt<1?(m.off-gl0)/Math.max(.05,n-gt):0;gl0=m.off;gt=n})};
+// the friend sits exactly in their seat on this screen's boat, not where the network last saw them
+const oldFollow=follow;follow=function(dt){oldFollow(dt);if(!mine()||!g||solo||land)return;
+  if(F.tx>WX+5&&F.tx<IX-3&&F.ty<SEA+.85){F.x=seat(1-me)+off;F.y=SEA+.5+bob(U0);F.face=1}};
+let U0=0;
+const splash=(x,y,z,n,p)=>{for(let i=0;i<n;i++){const k=next++%160;drop[k]={x,y,z,vx:(Math.random()-.5)*p,vy:.8+Math.random()*p,vz:(Math.random()-.5)*p,l:.9}}};
+function deco(){hop=null;drop=[];gulls=[];gv=gl0=0;
+  const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(new Array(480).fill(-99),3));
+  spray=new THREE.Points(q,new THREE.PointsMaterial({color:'#f4fdff',size:.14,transparent:true,opacity:.9,depthWrite:false}));spray.frustumCulled=false;g.add(spray);
+  for(let i=0;i<5;i++){const b=new THREE.Group();g.add(b);for(const d of[-1,1]){const w=new THREE.Group();b.add(w);add(B(.5,.03,.14),'#ffffff',d*.25,0,0,w)}add(B(.1,.08,.3),'#e8e8e8',0,0,0,b);gulls.push(b)}
+  for(let i=0;i<9;i++){const x=BX+13+i*2.6,z=-7-R(i+5)*9,r=.6+R(i)*1.3;add(new THREE.DodecahedronGeometry(r),'#dff3ff',x,SEA+r*.2,z).scale.y=.8+R(i+1);add(Y(r*1.3,r*1.4,.12,7),'#f4fbff',x,SEA+.05,z)}
+  for(let i=0;i<5;i++){add(B(.34,.12,2.2),i%2?'#8a5a32':'#9c6a3c',IX-4.5+i*.38,.78,0);if(i%2===0)for(const z of[-1.15,1.15])add(Y(.09,.09,1,8),'#5c3a20',IX-4.5+i*.38,.55,z)}
+  for(const[x,z]of[[3,-2.6],[4,-3],[10,-2.3],[17,-2.8]]){const X=IX+x;add(new THREE.SphereGeometry(.28,12,10),'#222a38',X,GY+.36,z).scale.y=1.35;
+    add(new THREE.SphereGeometry(.2,10,8),'#f6f8ff',X,GY+.32,z+.15).scale.y=1.4;add(new THREE.SphereGeometry(.17,10,8),'#222a38',X,GY+.82,z);add(new THREE.ConeGeometry(.06,.18,6),'#f39a2b',X,GY+.8,z+.22).rotation.x=Math.PI/2}
+  for(const x of[1,9,16]){add(Y(.05,.07,1.7,8),'#33291f',IX+x,GY+.85,-1.7);add(new THREE.SphereGeometry(.15,10,8),new THREE.MeshBasicMaterial({color:'#ffd978'}),IX+x,GY+1.8,-1.7)}
+}
+const build2=build;build=function(n){build2(n);if(mine()&&g)deco()};
+const step2=step;step=function(dt,t){const before=land,jump=P.buf>0;step2(dt,t);if(!mine()||!g||!spray)return;U0=t;
+  const y=SEA+bob(t),sea=fly===1&&!land;
+  if(!solo&&me&&!land&&clock()-gt<.4&&off<GO){const aim=Math.min(GO,gl0+gv*(clock()-gt));off+=(aim-off)*Math.min(1,dt*6);boat.position.x=BX+off}
+  boat.rotation.z=Math.sin(t*1.3)*.025+Math.min(v,1.7)*.012;
+  if(sea&&boarded){P.y=SEA+.5+bob(t)}
+  stroke.forEach((s,i)=>{if(s>was0[i])for(const z of[-2.5,2.5])splash(BX+off-.4,SEA+.1,z,9,1.4);was0[i]=s});
+  if(sea&&v>.4&&Math.random()<dt*30)splash(BX+off+3,SEA+.15,(Math.random()-.5),2,1.1);
+  if(!before&&land){hop={k:0,x:BX+off+(me?-1.3:.3),to:IX+(me?-1.75:-1.15)}}
+  if(hop){hop.k=Math.min(1,hop.k+dt/.8);const k=hop.k;P.x=hop.x+(hop.to-hop.x)*k;P.y=y+.5+(GY-y-.5)*k+Math.sin(k*Math.PI)*1.3;P.vx=P.vy=0;
+    if(k===1){splash(P.x,GY+.1,0,30,1.8);sfx('box');hop=null}}
+  const a=spray.geometry.attributes.position;drop.forEach((d,i)=>{d.l-=dt;d.vy-=6*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;a.setXYZ(i,d.x,d.l>0?d.y:-99,d.z)});a.needsUpdate=true;
+  gulls.forEach((b,i)=>{const r=t*.35+i*1.9;b.position.set(BX+off+Math.cos(r)*(4+i),3.6+i*.45+Math.sin(t+i)*.3,-5+Math.sin(r)*2);b.rotation.y=-r;
+    b.children[0].rotation.z=-(b.children[1].rotation.z=Math.sin(t*6+i)*.45)})};
+// offline: no switching from the first jump until both are on the snow, so nobody leaves their seat
+const oldTrySwap=trySwap;trySwap=function(dt){if(mine()&&solo&&!land&&(fly||boarded[0]||boarded[1])){wantSwap=0;return}oldTrySwap(dt)};
+window.TwinTrekAshore=()=>fly===1;   // past the wall: the wall no longer holds anyone back
+// one camera for both players: it always holds the two of them, never just one
+// no separate camera for the wall and sea: the normal camera follows all the way, at one angle
+// standing, rowing and hugging poses, set after the normal walk pose
+const render=gl.render.bind(gl);gl.render=(s,c)=>{
+  if(s===scene&&mine()&&g){const now=performance.now()/1000;
+    [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],climbing=p.y>.06&&p.y<TOP-.05&&Math.abs(p.x-(WX-.75))<.12,sit=!land&&p.x>WX+5&&p.x<IX-3&&p.y<1.2,hug=land>4.2&&land<FREE&&p.y<1.2;
+      const onTop=p.y>=TOP-.05&&Math.abs(p.x-(WX-.75))<.12;
+      if(onTop){const s=i?.75:-.75;k.position.set(WX+.582*s,4.95,-.35+.813*s);k.rotation.y=1.3}
+      if(climbing){const w=Math.sin(p.y*7.5),d=1.17-.09*p.y;k.position.x=WX-.813*d;k.position.z=-.35+.582*d;k.rotation.y=Math.PI-.95;k.body.rotation.set(.08,0,0);
+        k.limbs.forEach((l,n)=>{const d=n%2?-1:1;if(n<2){l.rotation.set(-.65-d*w*.55,0,0);l.joint.rotation.x=1.15+d*w*.7}else{l.rotation.set(-2.2+d*w*.65,0,-d*.06);l.joint.rotation.x=-.5-d*w*.4;l.fingers.rotation.x=-1.6}})}
+      else if(sit){const pull=stroke[i===me?0:1]>0?Math.sin(stroke[i===me?0:1]*Math.PI):0;k.rotation.y=1.5;k.body.rotation.set(.1+pull*.35,0,0);
+        k.limbs.forEach((l,n)=>{if(n<2){l.rotation.set(n%2?.18:-.18,0,0);l.joint.rotation.x=.1}else{l.rotation.set(-1.2+pull*.6,0,0);l.joint.rotation.x=-.4-pull*.9}})}
+      else if(hug){k.rotation.y=p.face*1.55;k.body.rotation.set(.14,0,0);
+        k.limbs.forEach((l,n)=>{if(n>=2){l.rotation.set(-1.45,0,n%2?-.5:.5);l.joint.rotation.x=-.9}else{l.rotation.set(0,0,0);l.joint.rotation.x=0}})}});
+    const q=Math.max(stroke[0],stroke[1]);oars.forEach((o,n)=>o.rotation.y=(n?-1:1)*Math.sin(q*Math.PI*2)*.55);
+    stroke=stroke.map(x=>Math.max(0,x-.035))}
+  render(s,c)};
 })();
 
 // Map 4: the friend never sinks into stone, both phones see the apple and camel,
@@ -695,11 +861,15 @@ let X=null,pal=null,sent=0,wasOn=false,near=0,clock=0;
 
 // ---------- 1. the friend stays outside walls, stones and doors ----------
 function keepOut(p,px){const{S,R}=T();if(!S||!R)return;
-  for(const[x,half,top,open]of[[R.bx,1.15,2.2,S.done],[DOOR,.65,4.6,S.lock],[SEAL,.65,4.6,S.open]])
+  for(const[x,half,top,open]of[[R.bx,1.15,2.2+(S.done?R.block.position.y:0),S.done&&R.block.position.y<-1.9],[DOOR,.65,4.6,S.lock],[SEAL,.65,4.6,S.open]])
     if(!open&&p.y<top&&Math.abs(p.x-x)<half)p.x=x+(px<x?-half:half);
   if(p.x>FOOT&&p.x<LEDGE[1]+.3&&p.y<H-.3){
     if(px>=LEDGE[0]&&px<=LEDGE[1])p.y=H;else p.x=px<(LEDGE[0]+LEDGE[1])/2?FOOT:LEDGE[1]+.3}}
 const oldFollow=follow;follow=function(dt){const px=F.x;oldFollow(dt);if(mine())keepOut(F,px)};
+
+const stoneStep=step;step=function(dt,t){stoneStep(dt,t);if(!mine()||!playing)return;const{S}=T();if(!S||S.done)return;
+  const face=S.bx-1.6,back=p=>{if(p.y<2.2&&p.x>face+.1&&p.x<LEDGE[0]-.55)p.x=face-.05};
+  back(P);if(solo){back(F);if(keys.r&&P.y<.2&&P.x>face-.6&&F.x<face-.35&&F.x>face-6){F.x=F.tx=face-.2;F.y=0}}};
 
 // ---------- 3. roof hatch and lowering ladder ----------
 function make(){const g=new THREE.Group();world.add(g);
@@ -739,15 +909,14 @@ function tellFriend(){const now=performance.now(),f=Feed(),q=f.pal,on=!!(q||f.he
   if(q){const r=q.a.root;Object.assign(m,{i:window.TwinTrekDesert.animals.indexOf(q.a),mode:q.mode,mt:q.t,side:q.side,x:r.position.x,y:r.position.y,z:r.position.z,ry:r.rotation.y})}
   send(m)}
 function mirror(dt,t){const m=pal,apple=X.apple;apple.visible=false;X.hearts.forEach(h=>h.visible=false);
+  const list=window.TwinTrekDesert.animals,now=m&&!gone?list[m.i]:null;
+  if(X.lent&&X.lent!==now&&X.lent!==Feed().pal?.a){X.lent.held=X.lent.called=false}X.lent=now;
   if(!m||gone)return;
-  const a=window.TwinTrekDesert.animals[m.i];
-  if(a){a.held=true;const r=a.root;r.visible=true;r.position.set(m.x,m.y,m.z);r.rotation.y=m.ry;clock+=dt;
+  const a=now;
+  if(a){a.held=a.called=true;const r=a.root;r.visible=true;r.position.set(m.x,m.y,m.z);r.rotation.y=m.ry;clock+=dt;
     const walking=m.mode==='come'||m.mode==='go',dip=m.mode==='love'?Math.min(.08,m.mt*.12):m.mode==='eat'?m.mt*.8:0;m.mt+=dt;
     a.pose(walking?{x0:0,x1:1e4,speed:1.6,rest:1,phase:0}:{x0:0,x1:0,speed:1,rest:4,phase:((1+Math.min(.5,dip)*4-clock)%10+10)%10,graze:dip>0},clock);
     if(m.mode==='thank')a.fed=true}
-  apple.visible=m.held||m.mode==='eat';
-  if(apple.visible){const hand=kids[1-me].limbs[2].fingers;hand.updateWorldMatrix(true,false);hand.getWorldPosition(apple.position);apple.position.y+=.05;apple.position.z+=.08;apple.scale.setScalar(1);
-    if(a&&m.mode==='eat'){const k=Math.min(1,m.mt/.7);apple.position.lerp({x:m.x-m.side*1.85*a.scale,y:m.y+.8*a.scale,z:m.z},k);apple.scale.setScalar(Math.max(.05,1-Math.max(0,m.mt-.8)/1.1));apple.visible=m.mt<1.9}}
   if(['love','eat','thank'].includes(m.mode)){window.TwinTrekCalm=true;
     X.hearts.forEach((h,i)=>{const k=(t*.6+i/6)%1;h.visible=true;h.position.set(m.x-m.side*1.2+Math.sin(i*2.4+t)*.45,m.y+1.6+k*1.7,m.z+.3);h.scale.setScalar(.35*Math.sin(k*3.14)+.01)})}}
 // one close-up for both phones: it frames both players and the camel
@@ -760,6 +929,9 @@ window.TwinTrekClose=c=>{if(!mine())return;const f=Feed(),q=f.pal,xs=[];
   c.position.x+=(X.fx-c.position.x)*near;c.position.y+=(X.fy+2.6-c.position.y)*near;c.position.z+=(X.fz-c.position.z)*near;
   c.lookAt(camX+(X.fx-camX)*near,camY+1+(X.fy+1.2-camY-1)*near,0)};
 
+window.TwinTrekFriendCamel=()=>pal&&pal.mode?pal.i:-1;
+const draw=gl.render.bind(gl);gl.render=(s,c)=>{if(s===scene&&mine()&&X){const a=pal&&!gone&&window.TwinTrekDesert.animals[pal.i];
+    window.TwinTrekHold(1-me,X.apple,!!(pal&&!gone&&pal.held),a&&{mode:pal.mode,t:pal.mt,side:pal.side,scale:a.scale,x:pal.x,y:pal.y,z:pal.z})}draw(s,c)};
 const oldBuild=build;build=function(n){pal=null;X=null;near=0;wasOn=false;oldBuild(n);if(!mine())return;make();
   X.apple=Feed().apple.clone();world.add(X.apple);
   const c=document.createElement('canvas');c.width=c.height=64;const q=c.getContext('2d');q.fillStyle='#ff3d6e';q.font='56px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('♥',32,34);
@@ -770,79 +942,3 @@ const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!X||!T().R)retu
 const oldConnect=connect;connect=function(...a){oldConnect(...a);pal=null;ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
   if(m.t==='camel'&&m.level===level&&mine())pal=m.held||m.mode?m:null})};
 })();
-
-// Take a bag item in your hand, put it down anywhere, pick it up again. Synced for both players.
-const Items=(()=>{
-const defs={},spawns=[],got={},taken=new Set();
-const label=k=>defs[k].icon+' '+defs[k].name;
-const WALL=251,drops=[];
-let hold=null,friend=null,mine3d=null,pal3d=null,auto=false,seq=0;
-const ICON={apple:'🍎',ladder:'🪜'};
-Bag.add(()=>Object.keys(got).filter(k=>got[k]>0).map(k=>label(k)+(got[k]>1?' ×'+got[k]:'')));
-// a ladder that is lying on the ground is not in the bag
-Bag.hide(i=>i.startsWith(ICON.ladder)&&drops.some(d=>d.kind==='ladder'&&d.by===me));
-const say=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;top:30%;left:0;right:0;z-index:99;text-align:center;font:700 18px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),1800)};
-const btn=document.createElement('button');
-btn.style.cssText='position:fixed;left:100px;bottom:158px;z-index:51;width:auto;min-width:0;margin:0;padding:8px 14px;border-radius:18px;border:1px solid #fff8;background:rgba(13,30,39,.8);color:#fff;font:700 13px system-ui';
-btn.hidden=true;document.body.append(btn);
-function model(kind){if(defs[kind]?.model)return defs[kind].model();const g=new THREE.Group();
-  const add=(geo,c,x,y)=>{const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:c,roughness:.6}));m.position.set(x,y,0);m.castShadow=true;g.add(m)};
-  if(defs[kind]){add(new THREE.BoxGeometry(.24,.24,.24),defs[kind].color||'#ffd45a',0,.14)}
-  else if(kind==='apple'){add(new THREE.SphereGeometry(.14,20,16),'#c81e24',0,.14);add(new THREE.CylinderGeometry(.012,.012,.09,6),'#5a3418',0,.3)}
-  else{for(const x of[-.18,.18])add(new THREE.BoxGeometry(.06,1.1,.06),'#8a5c30',x,.55);for(let y=.15;y<1.05;y+=.22)add(new THREE.BoxGeometry(.36,.05,.05),'#9a6a34',0,y)}
-  return g}
-const show=(d)=>{d.mesh=model(d.kind);d.mesh.position.set(d.x,d.y,.25);world.add(d.mesh)};
-function setHold(kind){hold=kind;if(mine3d)world.remove(mine3d);mine3d=null;
-  // the desert map already draws the apple in your hand
-  if(kind&&!(kind==='apple'&&level===3)){mine3d=model(kind);world.add(mine3d)}
-  btn.hidden=!kind;btn.textContent='⬇ Put down '+(defs[kind]?.icon||ICON[kind]||'');send({t:'hold',level,kind})}
-function friendHold(kind){friend=kind;if(pal3d)world.remove(pal3d);pal3d=null;if(kind){pal3d=model(kind);world.add(pal3d)}}
-document.addEventListener('click',e=>{const it=e.target.closest('[data-item]');if(!it||auto)return;
-  const text=it.dataset.item,kind=text.startsWith(ICON.apple)?'apple':text.startsWith(ICON.ladder)?'ladder':Object.keys(defs).find(k=>text===label(k)||text.startsWith(label(k)+' ×'));
-  if(kind)setHold(hold===kind?null:kind)},true);
-btn.onclick=()=>{if(!playing||!hold)return;
-  if(!P.on)return say('Stand on the ground first');
-  const d={id:me+'-'+(++seq)+'-'+Date.now(),by:me,kind:hold,x:P.x+P.face*.7,y:P.y};
-  if(defs[d.kind]){got[d.kind]--;Bag.show()}
-  if(d.kind==='apple'){
-    if(window.TwinTrekFeed?.held){const el=document.querySelector('[data-item^="'+ICON.apple+'"]');if(el){auto=true;el.click();auto=false}}
-    S.apples=Math.max(0,(S.apples||0)-1);save();Bag.show()}
-  drops.push(d);show(d);send({t:'drop',level,d:{id:d.id,by:d.by,kind:d.kind,x:d.x,y:d.y}});setHold(null);sfx('box')};
-const near=()=>drops.find(d=>(d.by===me||d.by<0)&&Math.abs(d.x-P.x)<1&&Math.abs(d.y-P.y)<1);
-const oldAct=act;act=function(){
-  if(playing&&freeze<=0){const d=near();
-    if(d){if(defs[d.kind]){if(!got[d.kind]&&Bag.full())return say('Your bag is full');got[d.kind]=(got[d.kind]||0)+1;Bag.show()}
-      if(d.by<0)taken.add(d.id);
-      if(d.kind==='apple'){if(!(S.apples>0)&&Bag.full())return say('Your bag is full');S.apples=(S.apples||0)+1;save();Bag.show()}
-      world.remove(d.mesh);drops.splice(drops.indexOf(d),1);send({t:'pick',level,id:d.id});sfx('button');return say((defs[d.kind]?.icon||ICON[d.kind])+' In your bag')}
-    if(level===3&&P.x>WALL-2.4){
-      if(drops.some(d=>d.kind==='ladder'&&d.by===me))return say('Pick up your ladder first');
-      if(hold==='ladder')setHold(null)}}
-  oldAct()};
-const give=()=>{const n=drops.filter(d=>d.kind==='apple'&&d.by===me).length;if(n){S.apples=(S.apples||0)+n;save()}drops.length=0};
-addEventListener('pagehide',give);
-const oldBuild=build;build=function(n){give();hold=friend=mine3d=pal3d=null;btn.hidden=true;oldBuild(n);
-  for(const k in got)delete got[k];taken.clear();
-  spawns.filter(s=>s.level===level).forEach(s=>{const d={...s};drops.push(d);show(d)})};
-const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
-  if(m.t==='back'){send({t:'hold',level,kind:hold});taken.forEach(id=>send({t:'pick',level,id}));drops.filter(d=>d.by===me).forEach(({mesh,...d})=>send({t:'drop',level,d}))}
-  if(m.level!==level)return;
-  if(m.t==='hold')friendHold(m.kind);
-  else if(m.t==='drop'&&!drops.some(d=>d.id===m.d.id)){const d={...m.d};drops.push(d);show(d);friendHold(null)}
-  else if(m.t==='pick'){if(String(m.id).startsWith('s'))taken.add(m.id);const i=drops.findIndex(d=>d.id===m.id);if(i>=0){world.remove(drops[i].mesh);drops.splice(i,1)}}})};
-const at=new THREE.Vector3();
-(function frame(){requestAnimationFrame(frame);
-  [[mine3d,me],[pal3d,1-me]].forEach(([o,i])=>{if(!o)return;const h=kids[i]?.limbs[2].fingers;if(!h)return;
-    h.updateWorldMatrix(true,false);h.getWorldPosition(at);o.position.set(at.x,at.y-(o.children.length>2?.5:.14),at.z+.12)})})();
-return{
-  define:(id,info)=>{defs[id]=info},
-  // map: 1 village, 2 jungle, 3 city, 4 desert
-  put:(map,kind,x,y=0)=>spawns.push({id:'s'+spawns.length,by:-1,kind,level:map-1,x,y})};
-})();
-// Add new items here.
-//   Items.define('id', {icon, name, color})        what the item is
-//   Items.put(map, 'id', x, y)                     where it lies (map 1 to 4, y = height)
-// Remove the // from the two lines below to try it near the start of Map 1.
-
-// Items.define('gem', {icon:'💎', name:'Gem', color:'#33c9ff'});
-// Items.put(1, 'gem', 5, 0);
