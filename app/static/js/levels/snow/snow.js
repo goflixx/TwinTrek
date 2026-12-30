@@ -277,7 +277,7 @@ function make(){
   blades=kids.map(k=>{const b=new THREE.Group();k.add(b);for(const z of[-.17,.17])add(B(.75,.07,.05),mat5('#dfe6ee',{shininess:120}),.05,.02,z,b);return b})}
 const chasing=()=>run&&P.x<YSTOP;
 let joined=false;
-const together=()=>run&&P.x>SL[0]+1&&P.x<SL[1]+2;   // solo: both move as one on the slide
+const together=()=>run&&P.x<SL[1]+2;   // solo: both move as one from the yeti attack to the end of the slide
 const oldBuild=build;build=function(n){blades.forEach(b=>b.visible=false);g=null;oldBuild(n);if(!mine())return;
   world.children.forEach(o=>{if(!coins.includes(o))o.visible=false});river.visible=false;make();reset();
 };
@@ -399,13 +399,17 @@ const oldStep=step;step=function(dt,t){
     if(!floes.some(q=>P.y<-.3&&nx>q.a-.25&&nx<q.b+.25&&!(x0>q.a-.25&&x0<q.b+.25)))P.x=nx;else P.x=x0;
     P.vx=v;P.face=1;
   }else v=Math.abs(P.vx||0);
-  if(solo&&together()&&!joined){F.x=F.tx=P.x-.9;F.y=F.ty=0;F.vy=0;trail=[]}   // the other child joins at the slide
+  if(solo&&together()){   // the other child walks the same path, so it jumps at the same places
+    if(!joined){F.x=F.tx=P.x-.9;F.y=F.ty=P.y;F.vy=0;trail=[[F.x,P.y]]}
+    while(trail.length&&trail[trail.length-1][0]>=P.x)trail.pop();
+    trail.push([P.x,P.y]);while(trail.length>2&&trail[1][0]<P.x-3)trail.shift();
+    const at=x=>{for(let i=trail.length-1;i>0;i--){const[a,ya]=trail[i-1],[b,yb]=trail[i];if(x>=a)return ya+(yb-ya)*Math.min(1,(x-a)/(b-a||1))}return trail[0][1]};
+    let goal=P.x-.9;
+    // never leave the waiting child over water or inside a stone or tree: stand beside the player instead
+    if(P.on&&Math.abs(P.vx)<.3&&at(goal)<.3&&(wet(goal)||OB.some(o=>HIGH[o.t]&&Math.abs(goal-o.x)<.9)))goal=P.x;
+    const fx=F.x+Math.max(-16*dt,Math.min(16*dt,goal-F.x)),y=at(fx);
+    Object.assign(F,{x:fx,tx:fx,y,ty:y,vy:0,face:P.face})}
   joined=solo&&together();
-  if(solo&&(!run||joined)){   // one player: the other child skates right behind, on the same path
-    trail.push([P.x,P.y]);if(trail.length>10)trail.shift();let[x,y]=trail[0];
-    const goalX=Math.min(x,P.x-(ice?.9:.6));for(const o of OB){const h={mound:.95,log:.7,stone:1,wall:1.15,tree:.95}[o.t];if(h&&Math.abs(goalX-o.x)<.9)y=Math.max(y,h)}
-    const goal=Math.min(x,P.x-(ice?.9:.6)),fx=F.x<goal-.3?Math.min(goal,F.x+16*dt):goal;
-    Object.assign(F,{x:fx,tx:fx,y,ty:y,vy:0,face:1})}
   if(chasing()&&!waiting&&see>=2.5){const back=solo?P.x:Math.min(P.x,F.x);
     yx=Math.min(YSTOP-2,Math.max(yx+(YV+(cpi>0?.2:0))*dt,back-LEAD));
     if(yx>P.x-1.3){if(safe)yx=P.x-LEAD;else{shake=.8;sfx('fall');return die()}}}
