@@ -74,17 +74,16 @@ const animate=(x,obj,f,reach=40)=>anim.push({x,obj,f,reach});
 const glowMat=(c,o,extra={})=>new THREE.MeshBasicMaterial(Object.assign({color:c,transparent:true,opacity:o,depthWrite:false},extra));
 const plain=(g,m,x,y,z,parent=world)=>{const q=new THREE.Mesh(g,m);q.position.set(x,y,z);parent.add(q);return q};
 
-window.TwinTrekCrown=()=>[crownGeo,crownMat];
 // ---------- palms: one shared crown, swaying as a whole ----------
 let crownGeo=null,crownMat=null;
 function makeCrown(){const pos=[],col=[],c=new THREE.Color(),P=(v,shade)=>{pos.push(...v);c.set(shade);col.push(c.r,c.g,c.b)};
-  for(let f=0;f<15;f++){const a=f*.42+hash(f)*.3,lift=.15+hash(f+5)*.95,len=2+hash(f+9)*.7,ca=Math.cos(a),sa=Math.sin(a),n=18;
+  for(let f=0;f<10;f++){const a=f*.628+hash(f)*.3,lift=.35+hash(f+5)*.75,len=2+hash(f+9)*.6,ca=Math.cos(a),sa=Math.sin(a),n=11;
     const spine=s=>[ca*len*s,lift*s*1.6-1.9*s*s,sa*len*s];
-    for(let i=0;i<n;i++){const s=i/n,p=spine(s),q=spine(s+1/n),w=.55*Math.sin(Math.PI*(s*.85+.12));
-      for(const d of[-1,1]){const tip=spine(s+.11);tip[0]-=sa*d*w;tip[2]+=ca*d*w;tip[1]-=w*.35;const shade=f%7===6?'#a98a3c':['#2f6420','#478326','#66a032'][(f+(i>>2))%3];P(p,'#8aa03e');P(q,shade);P(tip,shade)}}}
+    for(let i=0;i<n;i++){const s=i/n,p=spine(s),q=spine(s+1/n),w=.5*Math.sin(Math.PI*(s*.85+.12));
+      for(const d of[-1,1]){const tip=spine(s+.15);tip[0]-=sa*d*w;tip[2]+=ca*d*w;tip[1]-=w*.35;const shade=['#3f7a26','#56912e','#6ea638'][(f+i)%3];P(p,'#8aa03e');P(q,shade);P(tip,shade)}}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g}
 function palm(x,z,h,lean=.5){const y=ground(x,z)-.15,n=9;
-  for(let i=0;i<n;i++){const k=i/n;C(i%2?'#8d6a42':'#9c7a4e',.19-k*.08,h/n*1.08,x+lean*k*k,y+(i+.5)*h/n,z,'bark',{rz:-lean*2*k/h});C('#5f4429',.215-k*.08,.07,x+lean*k*k,y+i*h/n+.05,z,'bark')}
+  for(let i=0;i<n;i++){const k=i/n;C(i%2?'#8d6a42':'#9c7a4e',.19-k*.08,h/n*1.08,x+lean*k*k,y+(i+.5)*h/n,z,'bark',{rz:-lean*2*k/h})}
   const top=new THREE.Group();top.position.set(x+lean,y+h,z);world.add(top);
   const m=new THREE.Mesh(crownGeo,crownMat);m.castShadow=true;top.add(m);
   for(let i=0;i<3;i++)mesh(ball(.13),'#7a4e24',Math.cos(i*2.1)*.17,-.17,Math.sin(i*2.1)*.17,top);
@@ -430,4 +429,69 @@ art[3]=(()=>{const c=document.createElement('canvas'),g=c.getContext('2d');c.wid
   return c.toDataURL('image/jpeg',.9)})();
 window.TwinTrekDesert={level:L,regions:NAMES.map((name,i)=>({name,from:R[i],to:R[i+1]})),animals:Z.list,groundAt:ground};
 cards();
+})();
+
+// Map 4 extra detail: rocks, pebbles, grass, ruins, camp, flags, birds and blowing sand.
+// Repeated things are drawn as instances, so thousands of pieces cost only a few draw calls.
+(()=>{
+// open-air stretches only (not inside the pyramid, the bridge or the temple)
+const OPEN=[[-6,56],[116,150]];
+let group=null,birds=[],sand=null,flags=[];
+const R=n=>{const q=Math.sin(n*127.1)*43758.5453;return q-Math.floor(q)};
+const G=(x,z)=>window.TwinTrekDesert.groundAt(x,z);
+const std=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.95,flatShading:true},o));
+const spot=(i,near,far)=>{const[a,b]=OPEN[i%5<3?0:1],x=a+R(i+.3)*(b-a),front=i%6===0;
+  return[x,front?2.6+R(i+.7)*2.6:-(near+R(i+.9)*(far-near))]};
+function scatter(n,geo,colors,near,far,size,seed,lift=0,tilt=3){
+  const m=new THREE.InstancedMesh(geo,std('#ffffff'),n),o=new THREE.Object3D(),c=new THREE.Color();
+  for(let i=0;i<n;i++){const k=i+seed,[x,z]=spot(k,near,far),s=size*(.45+R(k+2)*1.1);
+    o.position.set(x,G(x,z)+s*lift,z);o.rotation.set((R(k+3)-.5)*tilt,R(k+4)*6.28,(R(k+5)-.5)*tilt);
+    o.scale.set(s,s*(.6+R(k+6)*.5),s);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,c.set(colors[i%colors.length]))}
+  m.frustumCulled=false;m.receiveShadow=true;group.add(m)}
+function add(geo,mat,x,y,z,parent=group){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),cyl=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,8);
+function ruin(x,z,n){const stone=[std('#c9a06a'),std('#b58a58'),std('#d6b07a')],y=G(x,z)-.15;
+  for(let row=0;row<4;row++)for(let k=0;k<6;k++){if(R(n+row*7+k)<row*.22)continue;
+    add(box(.82,.42,.6),stone[(row+k)%3],x+k*.85+(row%2)*.4,y+.22+row*.43,z).rotation.y=(R(n+k+row)-.5)*.12}}
+function camp(x,z){const y=G(x,z),wood=std('#7a5230');
+  const tent=add(new THREE.ConeGeometry(1.7,1.8,4),std('#b8543a'),x,y+.9,z);tent.rotation.y=.78;
+  add(new THREE.ConeGeometry(.45,1.1,3),std('#3a241a'),x,y+.5,z+1.05);
+  add(box(2.2,.04,1.3),std('#8c3b4a'),x+2.4,y+.04,z+.6);
+  for(let i=0;i<3;i++)add(box(.6,.55,.6),wood,x-2+i*.25,y+.28+(i===2?.55:0),z+(i%2)*.7).rotation.y=i*.4;
+  for(let i=0;i<5;i++)add(cyl(.05,.05,.8),wood,x+2.4,y+.12,z+.6).rotation.set(1.4,i*1.25,0);
+  const fire=add(new THREE.ConeGeometry(.22,.6,6),new THREE.MeshBasicMaterial({color:'#ffa02c'}),x+2.4,y+.42,z+.6);flags.push({o:fire,fire:1})}
+function flag(x,z,c){const y=G(x,z);add(cyl(.05,.07,3.4),std('#6e4a28'),x,y+1.7,z);
+  const g=new THREE.PlaneGeometry(1.3,.7,8,1);g.translate(.65,0,0);
+  flags.push({o:add(g,std(c,{side:THREE.DoubleSide}),x,y+3,z),x})}
+function make(){group=new THREE.Group();world.add(group);birds=[];flags=[];
+  const rock=new THREE.DodecahedronGeometry(1);
+  scatter(900,rock,['#b08a5e','#9c7650','#c8a574','#8a6a4c'],2.6,16,.07,10,.3);       // pebbles
+  scatter(140,rock,['#a87f56','#957050','#bd9566'],3.5,20,.38,2000,.25);              // rocks
+  scatter(30,rock,['#a06c48','#b88258'],14,30,1.5,4000,.3,.5);                        // boulders
+  const blade=new THREE.ConeGeometry(.12,1,3);blade.translate(0,.5,0);
+  scatter(700,blade,['#b9a050','#a58c3e','#cbb566','#8f8a3e'],2.6,14,.4,5000,0,.7);   // dry grass
+  scatter(120,cyl(.09,.14,1),['#6e5038','#86654a'],3,18,.55,7000,.08,3.1);            // fallen branches
+  ruin(8,-9,1);ruin(33,-12,40);ruin(124,-9,80);ruin(139,-13,120);
+  camp(20,-7);camp(132,-8);
+  [[2,-5,'#c8372f'],[27,-6,'#2f6f9a'],[47,-5,'#e8b83a'],[119,-5,'#c8372f'],[145,-6,'#2f6f9a']].forEach(([x,z,c])=>flag(x,z,c));
+  const wing=new THREE.BufferGeometry();wing.setAttribute('position',new THREE.Float32BufferAttribute([0,0,.14,0,0,-.14,.8,0,0],3));
+  const dark=new THREE.MeshBasicMaterial({color:'#3a2c26',side:THREE.DoubleSide});
+  for(let i=0;i<9;i++){const b=new THREE.Group(),l=new THREE.Mesh(wing,dark),r=new THREE.Mesh(wing,dark);r.scale.x=-1;b.add(l,r);group.add(b);birds.push({b,l,r,i})}
+  const p=new Float32Array(600*3);for(let i=0;i<600;i++)p.set([(R(i)-.5)*44,R(i+1)*3.5,(R(i+2)-.5)*14],i*3);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  sand=new THREE.Points(g,new THREE.PointsMaterial({color:'#f4ddaa',size:.05,transparent:true,opacity:.6,depthWrite:false}));sand.frustumCulled=false;group.add(sand)}
+const oldBuild=build;build=function(n){group=null;oldBuild(n);if(level===3)make()};
+let last=0;
+(function frame(ms){requestAnimationFrame(frame);const t=(ms||0)/1000,dt=Math.min(.05,t-last);last=t;
+  if(!group||level!==3)return;
+  birds.forEach(({b,l,r,i})=>{b.position.set(camX+((t*(1.2+i*.12)+i*7)%60)-30,7+(i%3)*.9+Math.sin(t+i)*.4,-12-i);
+    l.rotation.z=Math.sin(t*5+i)*.5;r.rotation.z=-l.rotation.z});
+  flags.forEach(f=>{if(f.fire){f.o.scale.y=1+Math.sin(t*13)*.18+Math.sin(t*23)*.08;return}
+    if(Math.abs(f.x-camX)>30)return;const a=f.o.geometry.attributes.position;
+    for(let i=0;i<a.count;i++){const x=a.getX(i);a.setZ(i,Math.sin(x*4-t*6+f.x)*.14*x)}a.needsUpdate=true});
+  // sand blows only in the open air
+  sand.visible=OPEN.some(([a,b])=>camX>a-8&&camX<b+8);
+  if(sand.visible){const a=sand.geometry.attributes.position;
+    for(let i=0;i<a.count;i++){let x=a.getX(i)+dt*(3+R(i)*2);if(x>22)x-=44;a.setX(i,x)}
+    a.needsUpdate=true;sand.position.set(camX,G(camX,0),0)}})();
 })();
