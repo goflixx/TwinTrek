@@ -3,7 +3,8 @@ const Bag=(()=>{
 const FREE=2,sources=[],info=[],uses=[];
 const slots=()=>Math.max(FREE,S.slots||FREE);
 const price=()=>100+50*(slots()-FREE);
-const items=()=>sources.flatMap(f=>f());
+const hidden=[];
+const items=()=>sources.flatMap(f=>f()).filter(i=>!hidden.some(h=>h(i)));
 // bottom left, in its own fixed spot: moving the arrow buttons does not move it
 const ui=document.createElement('div');ui.style.cssText='position:fixed;left:35px;bottom:148px;z-index:50;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:6px;font:600 11px system-ui;color:#fff;pointer-events:none';ui.hidden=true;
 const plain='min-width:0;width:auto;margin:0;box-shadow:none;background:rgba(13,30,39,.7);color:#fff;border:1px solid #ffffff66;pointer-events:auto;';
@@ -32,5 +33,5 @@ addEventListener('pointerdown',e=>{if(!ui.contains(e.target))list.hidden=true},t
 list.onclick=e=>{if(e.target.closest('[data-buy]'))return buy();
   const it=e.target.closest('[data-item]');if(it&&uses.some(f=>f(it.dataset.item)))list.hidden=true};
 setInterval(()=>{ui.hidden=!playing;if(ui.hidden)list.hidden=true},300);
-return{add:f=>sources.push(f),use:f=>uses.push(f),note:f=>info.push(f),full:()=>items().length>=slots(),show:()=>{if(!list.hidden)show()}};
+return{add:f=>sources.push(f),hide:f=>hidden.push(f),use:f=>uses.push(f),note:f=>info.push(f),full:()=>items().length>=slots(),show:()=>{if(!list.hidden)show()}};
 })();
