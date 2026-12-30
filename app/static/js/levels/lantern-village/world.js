@@ -7,7 +7,7 @@ const mine=()=>LEVELS[level].theme==='village',host=()=>solo||!me;
 THEMES.village=Object.assign({},THEMES.day,{top:'#5d9fd6',low:'#e8f4fb',fog:'#cfe3ea',grass:'#7cbc2c',water:'#2f8fc4'});
 // where things stand (same numbers on both devices)
 const TREES=[14,18,22],BASKET=25,SPOTS=[[-.85,3],[-.25,2.75],[.35,3.25],[.9,2.85]],DUCK_HOME=47,DUCKS=[],DOCK=57,BOAT=3.2,SAIL=17-BOAT-.2,END=139,BELLS=[85,89,93],SIZE=[1,2,0],PUMP=106,NEST=121,EGGS=134,SNAKES=[],PADDY=[[31,41],[100,110],[141,151]],ROOST=129.5,POSTS=[END+5,END+10];
-const fresh=()=>({pile:[0,0,0,0,0,0],carry:[-1,-1],roll:[0,0],shakes:0,apples:0,hold:[0,0],fall:[],picked:{},ducks:DUCKS.slice(),row:0,last:-1,lit:[0,0],bell:0,rang:[0,0,0],water:0,full:false,pumper:-1,egg:[0,0],eggs:0,done:false});
+const fresh=()=>({pile:[0,0,0,0,0,0],at:[0,0,0,0,0,0],carry:[-1,-1],roll:[0,0],shakes:0,apples:0,hold:[0,0],fall:[],picked:{},ducks:DUCKS.slice(),row:0,last:-1,lit:[0,0],bell:0,rang:[0,0,0],water:0,full:false,pumper:-1,egg:[0,0],eggs:0,done:false});
 let S1=fresh(),saved=fresh(),things=null,boat=null,sent1=0,cine=0,pending=null,timer=0;
 const add=(g,c,x,y,z,parent=world,glow)=>{const m=mesh(g,c,x,y,z,parent);if(glow)m.material.emissive.set(glow);return m};
 const group=(x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);world.add(g);return g};
@@ -413,38 +413,97 @@ function tasks(dt,t){
   const home=S1.ducks.filter(x=>x===DUCK_HOME).length;
   gates.forEach(g=>{const k=g.keys[0];g.open=k==='o'?S1.apples>=5:k==='q'?S1.ducks.every(x=>x===DUCK_HOME):k==='r'?S1.bell>=3:k==='s'?S1.full:S1.eggs>=2});
   if(boat){const goal=S1.row*SAIL,off=boat.off+Math.max(-dt*2,Math.min(dt*2,goal-boat.off));boat.d=off-boat.off;if(Math.abs(boat.d)>.5)boat.d=0;boat.off=off;boat.m.position.x=off}}
-// ---------- task 2: roll dry grass into 6 boxes, stack them, jump the wall ----------
-const PILE=[30.6,31.6,32.6,33.6,34.6,35.6],ROLL=3,DROP=48.5,HOLE=[39,40.2],PITS=[43.6,46.4],RAD=1.2,STEP=[50.4,51.25,52.1],STRAW='#d9b44a';
+// ---------- task 2: roll dry grass into 6 boxes, carry and stack them, jump the wall ----------
+const PILE=[30.6,31.6,32.6,33.6,34.6,35.6],ROLL=3,DROP=48.5,HOLE=[39,40.2],STEP=[50.4,51.25,52.1],STRAW=['#e6c35a','#cfa53e','#f0d88a','#a98232','#c9b060'];
 let hay=[],stairs=[],serpents=[],lastAt=[0,0];
 const block=(a,b,top)=>{const q={a,b,top,t:'g',off:0,d:0,dy:0,solid:true};plats.push(q);return q};
+// one mesh of many bent, tapering blades, some with seed heads
+function clump(parent,n,rx,rz,h,cols,seed){const pos=[],col=[],c=new THREE.Color();
+  const tri=(...v)=>{for(const p of v){pos.push(...p);col.push(c.r,c.g,c.b)}};
+  for(let i=0;i<n;i++){const r=k=>hash(seed+i*1.37+k),a=r(.1)*6.283,d=Math.sqrt(r(.2)),x=Math.cos(a)*d*rx,z=Math.sin(a)*d*rz,len=h*(.55+r(.3)*.6),lean=a+(r(.4)-.5)*2,bend=(.15+r(.5)*.55)*len,w=.008+r(.6)*.009,face=r(.7)*3.14;
+    c.set(cols[Math.floor(r(.8)*cols.length)]);
+    const at=k=>[x+Math.cos(lean)*bend*k*k,len*k*(1-.3*k*bend/len),z+Math.sin(lean)*bend*k*k],side=(p,s,k)=>[p[0]+Math.cos(face)*w*s*(1-k),p[1],p[2]+Math.sin(face)*w*s*(1-k)];
+    for(let k=0;k<3;k++){const u=k/3,v=(k+1)/3,p=at(u),q=at(v);tri(side(p,-1,u),side(p,1,u),side(q,1,v));tri(side(p,-1,u),side(q,1,v),side(q,-1,v))}
+    if(r(.9)>.78){const t=at(1);c.offsetHSL(0,0,.08);tri([t[0]-.022,t[1],t[2]],[t[0],t[1]+.09,t[2]],[t[0]+.022,t[1],t[2]]);tri([t[0]-.022,t[1],t[2]],[t[0]+.022,t[1],t[2]],[t[0],t[1]-.04,t[2]])}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:'#3a2c0c'}));parent.add(m);return m}
+const paint=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);return t};
+function straw(){return new THREE.MeshLambertMaterial({map:paint(128,128,q=>{q.fillStyle='#b8933c';q.fillRect(0,0,128,128);for(let i=0;i<900;i++){const x=hash(i)*128,y=hash(i+.3)*128;q.strokeStyle=STRAW[i%5];q.lineWidth=1+hash(i+.5);q.beginPath();q.moveTo(x,y);q.lineTo(x+8+hash(i+.7)*18,y+(hash(i+.9)-.5)*9);q.stroke()}})})}
+function bale(parent,w,h,d,m){add(box(w,h,d),'#d9b44a',0,0,0,parent).material=m;for(const x of[-w/4,w/4])add(box(.04,h+.02,d+.02),'#6e4a1e',x,0,0,parent);
+  const fuzz=clump(parent,90,w/2,d/2,.14,STRAW,w*9);fuzz.position.y=h/2}
+// a snake: one smooth skin rebuilt every frame along its path, with a head, eyes and forked tongue
+const RINGS=44,SIDES=10;
+function serpent(i){const base=i?'#8a5a2e':'#56702c',dark=i?'#2a140a':'#16240c',pale=i?'#e0b878':'#d6cf7a';
+  const skin=new THREE.MeshPhongMaterial({shininess:45,specular:'#555544',map:paint(512,128,(q,W,H)=>{q.fillStyle=base;q.fillRect(0,0,W,H);
+    q.fillStyle=pale;q.fillRect(0,H*.62,W,H*.26);                       // belly
+    for(let x=10;x<W;x+=42){for(const[c,s]of[[pale,1.35],[dark,1]]){q.fillStyle=c;q.beginPath();q.moveTo(x,H*.25-24*s);q.lineTo(x+17*s,H*.25);q.lineTo(x,H*.25+24*s);q.lineTo(x-17*s,H*.25);q.fill()}
+      q.fillStyle=dark;for(const y of[H*.04,H*.5]){q.beginPath();q.arc(x+21,y,6,0,7);q.fill()}}
+    q.strokeStyle='#00000055';for(let y=0,r=0;y<H;y+=6,r++)for(let x=(r%2)*4;x<W;x+=8){q.beginPath();q.arc(x,y,4.6,-1.3,1.3);q.stroke()}})});
+  const g=new THREE.BufferGeometry(),uv=[],idx=[],n=(RINGS)*(SIDES+1);
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(n*3),3));
+  for(let r=0;r<RINGS;r++)for(let s=0;s<=SIDES;s++){uv.push(r/(RINGS-1)*1.6,s/SIDES);if(r<RINGS-1&&s<SIDES){const a=r*(SIDES+1)+s,b=a+SIDES+1;idx.push(a,a+1,b,a+1,b+1,b)}}
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);skin.map.wrapS=THREE.RepeatWrapping;skin.side=THREE.DoubleSide;
+  const body=new THREE.Mesh(g,skin);body.frustumCulled=false;body.castShadow=true;world.add(body);
+  const head=group(0,0,0),part=(r,c,x,y,z,sx=1,sy=1,sz=1)=>{const m=add(ball(r),c,x,y,z,head);m.scale.set(sx,sy,sz);return m};
+  part(.14,base,.03,0,0,1.35,.66,1);part(.1,base,.17,-.008,0,1.25,.62,.95);part(.12,pale,.07,-.045,0,1.45,.35,.9);part(.08,dark,.02,.07,0,1.6,.25,.5);
+  for(const d of[-1,1]){part(.036,'#f2b51d',.13,.045,d*.095);part(.018,'#050505',.14,.048,d*.125,.45,1.5,.5);part(.007,'#ffffff',.153,.063,d*.13);part(.009,'#0a0a0a',.29,.012,d*.035)}
+  const tongue=new THREE.Group();tongue.position.set(.29,-.04,0);head.add(tongue);add(box(.16,.008,.014),'#c01830',.08,0,0,tongue);
+  for(const d of[-1,1])add(box(.09,.008,.01),'#c01830',.19,0,d*.022,tongue).rotation.y=-d*.5;
+  return{g,head,tongue,pts:[]}}
+// where each snake's nose is at time t: overlapping waves, so it roams all directions and never repeats a plain circle
+const roam=(i,t)=>i?{x:46+2.2*Math.sin(t*.47+2)+.8*Math.sin(t*1.21),z:1.25*Math.sin(t*.83+1)+.55*Math.sin(t*1.57)}
+  :{x:43.2+2.2*Math.sin(t*.53)+.8*Math.sin(t*1.13+4),z:1.25*Math.sin(t*.91+3)+.55*Math.sin(t*1.43+1)};
+// points every .065 along the path the head has just travelled, plus a slither
+function spine(i,now){const out=[roam(i,now)];let last=out[0],gone=0,t=now;
+  for(let k=0;k<400&&out.length<RINGS;k++){t-=.03;const p=roam(i,t),d=Math.hypot(p.x-last.x,p.z-last.z);gone+=d;
+    while(gone>=out.length*.065&&out.length<RINGS){const n=out.length,f=d?1-(gone-n*.065)/d:0,x=last.x+(p.x-last.x)*f,z=last.z+(p.z-last.z)*f,w=Math.sin(n*.34-now*9)*.11*Math.min(1,n/9)/(d||1);
+      out.push({x:x-(p.z-last.z)*w,z:z+(p.x-last.x)*w})}
+    last=p}
+  while(out.length<RINGS)out.push(out[out.length-1]);return out}
+function draw(s,i,now){const P2=s.pts=spine(i,now),pos=s.g.attributes.position,nor=s.g.attributes.normal;
+  for(let r=0;r<RINGS;r++){const a=P2[Math.max(0,r-1)],b=P2[Math.min(RINGS-1,r+1)],len=Math.hypot(a.x-b.x,a.z-b.z)||1,sx=-(a.z-b.z)/len,sz=(a.x-b.x)/len,u=r/(RINGS-1),
+      rad=Math.max(.006,(r<6?.085+r*.008:.135)*(u>.45?1-((u-.45)/.55)**1.6:1)),y=rad*.9+(r<9?(1-r/9)*.09:0);
+    for(let k=0;k<=SIDES;k++){const q=k/SIDES*6.283,c=Math.cos(q),h=Math.sin(q),v=r*(SIDES+1)+k;pos.setXYZ(v,P2[r].x+sx*c*rad,y+h*rad*.85,P2[r].z+sz*c*rad);nor.setXYZ(v,sx*c,h,sz*c)}}
+  pos.needsUpdate=nor.needsUpdate=true;
+  s.head.position.set(P2[0].x,.17,P2[0].z);s.head.rotation.y=Math.atan2(-(P2[0].z-P2[3].z),P2[0].x-P2[3].x);
+  s.tongue.visible=(now*1.7+i*.5)%1<.45;s.tongue.rotation.y=Math.sin(now*34)*.25}
 function grassSetup(){
   add(box(.8,2.15,2.6),'#b5825a',wallAt,1.08,0);add(box(1,.14,2.8),'#8f4a30',wallAt,2.2,0);block(wallAt-.4,wallAt+.4,2.27);
-  stairs=STEP.map(x=>({q:block(x-.4,x+.4,0),m:[0,1,2].map(n=>{const g=group(x,.35+n*.7,0);add(box(.78,.68,.9),STRAW,0,0,0,g);for(const dx of[-.2,.2])add(box(.07,.7,.92),'#8a5a20',dx,0,0,g);return g})}));
-  const tuft=(g,n,w,h,c)=>{for(let i=0;i<n;i++){const m=add(tube(.008,.03,h),c,(hash(i)-.5)*w,h/2,(hash(i+.3)-.5)*w,g);m.rotation.set((hash(i+.6)-.5)*.9,0,(hash(i+.9)-.5)*.9)}};
-  hay=PILE.map(x=>{const g=group(x,0,0),loose=new THREE.Group(),roll=new THREE.Group(),cube=new THREE.Group();g.add(loose,roll,cube);tuft(loose,26,.7,.5,STRAW);
-    const r=add(tube(.36,.36,.8),STRAW,0,0,0,roll);r.rotation.x=Math.PI/2;for(let i=0;i<3;i++)add(box(.7,.05,.05),'#8a5a20',0,0,.42,roll).rotation.z=i*1.05;
-    add(box(.7,.65,.8),STRAW,0,0,0,cube);for(const dx of[-.18,.18])add(box(.07,.67,.82),'#8a5a20',dx,0,0,cube);return{g,loose,roll,cube}});
-  // the hidden hole: it looks like more dry grass, only a shade darker
-  for(let x=HOLE[0]+.15;x<HOLE[1];x+=.3){const g=group(x,0,0);tuft(g,18,.55,.45,'#b8963c')}
-  serpents=PITS.map((x,i)=>Array.from({length:11},(_,n)=>{const m=add(ball(n?.17-n*.01:.21),n%2?'#c8a02a':i?'#5a2a20':'#2f5a24',x,.16,0);if(!n)for(const dz of[-.09,.09])add(ball(.045),'#ff2a1a',.15,.09,dz,m);return m}));
-  lastAt=[P.x,F.x]}
-const snakeAt=(i,n)=>{const d=i?-1:1,a=d*(shared()/1000*1.6-n*.2)+i*2;return{x:PITS[i]+Math.cos(a)*RAD,z:Math.sin(a)*RAD,r:-a-d*Math.PI/2}};
-const oldUse=use;use=function(who){const p=who===me?P:F;
-  if(S1.carry[who]<0){const i=PILE.findIndex((x,i)=>!S1.pile[i]&&near(p,x,.6));if(i>=0){S1.pile[i]=1;S1.carry[who]=i;S1.roll[who]=0;sfx('coin');return}}
+  const m=straw();
+  stairs=STEP.map(x=>({q:block(x-.4,x+.4,0),m:[0,1,2].map(n=>{const g=group(x,.35+n*.7,0);bale(g,.78,.68,.9,m);return g})}));
+  hay=PILE.map((x,i)=>{const g=group(x,0,0),loose=new THREE.Group(),roll=new THREE.Group(),cube=new THREE.Group();g.add(loose,roll,cube);
+    clump(loose,260,.45,.5,.62,STRAW,i*50);
+    const r=add(tube(.32,.32,.7),'#d9b44a',0,0,0,roll);r.rotation.x=Math.PI/2;r.material=m;clump(roll,70,.3,.3,.25,STRAW,i*7).position.y=.22;
+    bale(cube,.7,.66,.8,m);return{g,loose,roll,cube,q:block(0,0,.68)}});
+  // meadow of dry grass behind and in front of the path
+  for(let i=0;i<64;i++){const g=group(29.5+i*.32+hash(i)*.4,0,i%3?-1-hash(i+.5)*.8:.85+hash(i+.5)*.6);clump(g,55,.3,.25,i%3?.6:.34,STRAW,i*11)}
+  // the hidden hole: looks like more dry grass, a shade darker
+  for(let k=0;k<4;k++){const g=group(HOLE[0]+.15+k*.3,0,0);clump(g,110,.2,.55,.45,['#b8963c','#9c7c30','#c4a34c'],k*90)}
+  serpents=[0,1].map(serpent);lastAt=[P.x,F.x]}
+const oldUse=use;use=function(who){const p=who===me?P:F,i=S1.carry[who],low=p.y<.25;
+  if(i>=0){
+    if(S1.roll[who]<ROLL)return;                       // still rolling: walk forward
+    if(p.x>DROP&&p.x<wallAt){S1.pile[i]=2;S1.carry[who]=-1;sfx('button')}
+    else if(low){const x=p.x+(p.face||1)*.85;if(x>HOLE[0]-.4&&x<HOLE[1]+.4)return;S1.pile[i]=3;S1.at[i]=x;S1.carry[who]=-1;sfx('box')}
+    return}
+  if(low){let k=S1.pile.findIndex((v,k)=>v===3&&Math.abs(S1.at[k]-p.x)<1.05);
+    if(k>=0){S1.roll[who]=ROLL}else{k=PILE.findIndex((x,k)=>!S1.pile[k]&&Math.abs(p.x-x)<.6);if(k>=0)S1.roll[who]=0}
+    if(k>=0){S1.pile[k]=1;S1.carry[who]=k;sfx('coin');return}}
   oldUse(who)};
 const oldTasks=tasks;tasks=function(dt,t){oldTasks(dt,t);if(!hay.length)return;
-  const kid=[me?F:P,me?P:F];
-  if(host()&&playing)kid.forEach((p,w)=>{const i=S1.carry[w],moved=Math.abs(p.x-lastAt[w]);lastAt[w]=p.x;if(i<0)return;
-    if(moved<.5)S1.roll[w]=Math.min(ROLL,S1.roll[w]+moved);
-    if(S1.roll[w]>=ROLL&&p.x>DROP&&p.x<wallAt){S1.pile[i]=2;S1.carry[w]=-1;sfx('button')}});
+  const kid=[me?F:P,me?P:F],now=shared()/1000;
+  if(host()&&playing)kid.forEach((p,w)=>{const moved=Math.abs(p.x-lastAt[w]);lastAt[w]=p.x;if(S1.carry[w]>=0&&moved<.5)S1.roll[w]=Math.min(ROLL,S1.roll[w]+moved)});
   const done=S1.pile.filter(v=>v===2).length;
-  // three steps: 1, 2 and 3 boxes high
   stairs.forEach((c,k)=>{const h=Math.max(0,Math.min(k+1,done-k*(k+1)/2));c.q.solid=h>0;c.q.top=h*.7;c.m.forEach((m,n)=>m.visible=n<h)});
-  hay.forEach((h,i)=>{const w=S1.carry.indexOf(i),state=S1.pile[i],made=w>=0&&S1.roll[w]>=ROLL;h.g.visible=state!==2;
-    h.loose.visible=state===0;h.roll.visible=state===1&&!made;h.cube.visible=made;
-    if(w<0)h.g.position.set(PILE[i],0,0);else{const p=kid[w];h.g.position.set(p.x+(p.face||1)*.75,p.y+.36,.1);h.roll.rotation.z=-p.x/.36}});
-  serpents.forEach((body,i)=>body.forEach((m,n)=>{const s=snakeAt(i,n);m.position.set(s.x,.16+Math.sin(t*9-n)*.03,s.z);m.rotation.y=s.r}))};
-const holeOrBite=p=>(p.x>HOLE[0]&&p.x<HOLE[1]&&p.y<.2)||PITS.some((x,i)=>p.y<.45&&[0,2,4].some(n=>{const s=snakeAt(i,n);return Math.hypot(s.x-p.x,s.z)<.4}));
+  hay.forEach((h,i)=>{const w=S1.carry.indexOf(i),v=S1.pile[i],made=v===3||w>=0&&S1.roll[w]>=ROLL;h.g.visible=v!==2;
+    h.loose.visible=v===0;h.roll.visible=v===1&&!made;h.cube.visible=made;
+    h.q.solid=v===3;if(v===3){h.q.a=S1.at[i]-.36;h.q.b=S1.at[i]+.36}
+    if(w>=0){const p=kid[w],f=p.face||1;made?h.g.position.set(p.x+f*.45,p.y+.45,.3):h.g.position.set(p.x+f*.75,p.y,.1);h.cube.scale.setScalar(made?.75:1);h.roll.position.y=.32;h.roll.rotation.z=-p.x/.32}
+    else{h.g.position.set(v===3?S1.at[i]:PILE[i],0,0);h.cube.scale.setScalar(1)}
+    h.cube.position.y=.33});
+  serpents.forEach((s,i)=>draw(s,i,now))};
+// bitten only near the ground: jump over, or stand on a box and wait
+const holeOrBite=p=>(p.x>HOLE[0]&&p.x<HOLE[1]&&p.y<.2)||p.y<.42&&serpents.some(s=>[0,5,10,16,22].some(n=>s.pts[n]&&Math.hypot(s.pts[n].x-p.x,s.pts[n].z)<.34));
 const coil=i=>(shared()/1000+i*1.4)%3.4,crow=()=>shared()/1000%8; // 4.8s calm, 1.5s warning, 1.7s angry
 const oldHurts=hurts;
 hurts=function(p){if(oldHurts(p))return true;if(!mine())return false;
@@ -456,7 +515,7 @@ const oldMove=moveWorld;
 moveWorld=function(dt,t){oldMove(dt,t);if(mine())gates.forEach(g=>{g.clear=g.clear===undefined||g.k<g.clear?g.k:Math.min(g.k,g.clear+dt*.5);g.door.position.y=g.y;g.act(g.clear)});if(mine())tasks(dt,t)};
 // a fall after crossing keeps the boat on the far side
 const oldRestart=restart;
-restart=function(...a){oldRestart(...a);if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{pile:S1.pile.map(v=>v===2?2:0),carry:[-1,-1],roll:[0,0],shakes:S1.shakes,fall:[],picked:{},hold:[0,0],egg:[0,0],lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
+restart=function(...a){oldRestart(...a);if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{pile:S1.pile.map(v=>v>1?v:0),at:S1.at.slice(),carry:[-1,-1],roll:[0,0],shakes:S1.shakes,fall:[],picked:{},hold:[0,0],egg:[0,0],lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
 const next0=next;
 next=function(n){
   if(n!==1||!mine())return next0(n);
