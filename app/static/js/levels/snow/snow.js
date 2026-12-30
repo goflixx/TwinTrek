@@ -503,7 +503,12 @@ for(const e of['pointerup','pointerleave','pointercancel'])$('j').addEventListen
 addEventListener('keydown',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=true});
 addEventListener('keyup',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=false});
 addEventListener('blur',()=>upKey=false);
-let bagged=false;
+let bagged=false,inside=[0,0],doneAt=0;
+function purchase(){
+  if(!mine()||!playing||freeze>0||got[me]||T>0||P.x<SHOP-1.8||P.x>SHOP+2.2)return;
+  if(!paid){const c=Math.min(PRICE,S.coins);S.coins-=c;S.add-=c;paid=true;save();keep();hud()}
+  got[me]=true;sfx('coin');Bag.show()}
+$('a').addEventListener('pointerdown',purchase);addEventListener('keydown',e=>{if(e.key==='e')purchase()});
 let h,balloon,basket,skin,birds,packs,chutes,got=[false,false],up=[false,false],T=0,done=false,popped=false;
 const M=(c,o)=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
 const add=(geo,c,x,y,z,p=h)=>{const q=new THREE.Mesh(geo,M(c));q.position.set(x,y,z);q.castShadow=true;p.add(q);return q};
@@ -512,31 +517,70 @@ const group=(x,y,z,p=h)=>{const q=new THREE.Group();q.position.set(x,y,z);p.add(
 function sign(text,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=96;const q=c.getContext('2d');
   q.fillStyle='#b3261e';q.fillRect(0,0,512,96);q.fillStyle='#fff';q.font='bold 46px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText(text,256,50);
   const m=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.64),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));m.position.set(x,y,z);h.add(m)}
-const canopy=(x,y,z,c,p=h)=>{const q=group(x,y,z,p);
-  add(new THREE.SphereGeometry(1,12,6,0,Math.PI*2,0,Math.PI/2),c,0,2.3,0,q).scale.y=.7;
-  for(const d of[-.6,.6])add(Y(.015,.015,1.5,4),'#333333',d/2,1.65,0,q).rotation.z=-d*.55;return q};
+const canopy=(x,y,z,c,p=h)=>{const q=group(x,y,z,p),R2=1.5,N=14,pts=[];
+  for(let i=0;i<N;i++){const step=Math.PI*2/N,m=add(new THREE.SphereGeometry(R2,3,7,i*step,step,0,Math.PI*.42),i%2?c:'#f5f5f5',0,2.5,0,q);
+    m.material.side=THREE.DoubleSide;m.scale.y=.75;
+    const a=i*step,r=R2*Math.sin(Math.PI*.42),rim=2.5+R2*Math.cos(Math.PI*.42)*.75;
+    pts.push(new THREE.Vector3(-Math.cos(a)*r,rim,Math.sin(a)*r),new THREE.Vector3(i<N/2?.18:-.18,1.25,0))}
+  q.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:'#2b2b2b'})));
+  for(const e of[-.18,.18])add(B(.05,.4,.05),'#222222',e,1.1,0,q);
+  return q};
+function pack(c,x,y,z){const g=group(x,y,z);add(B(.28,.62,.46),c,0,0,0,g);add(B(.32,.16,.4),'#263238',-.01,.28,0,g);add(B(.06,.36,.3),'#263238',-.16,-.06,0,g);
+  for(const e of[-.17,.17]){add(B(.34,.06,.07),'#1c1c1c',.22,.24,e,g);add(B(.05,.5,.07),'#1c1c1c',.39,.01,e,g);add(B(.07,.08,.09),'#c9ced4',.41,.02,e,g)}
+  add(B(.05,.06,.42),'#1c1c1c',.4,-.14,0,g);add(Ball(.05),'#e53935',.2,-.28,.25,g);return g}
 function roof(w,d,rise,x,y,z){const sh=new THREE.Shape([[-w/2,0],[w/2,0],[0,rise]].map(p=>new THREE.Vector2(...p)));
   add(new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false}),'#7a3b2e',x,y,z-d/2);
   const len=Math.hypot(w/2,rise),a=Math.atan2(rise,w/2);   // snow lying on both slopes
   for(const k of[-1,1])add(B(len+.25,.18,d+.3),'#f4f9ff',x+k*w/4,y+rise/2+.1,z).rotation.z=-k*a}
 function win(x,y,z){add(B(.72,.72,.06),'#4a2f1b',x,y,z);add(B(.56,.56,.08),'#ffd978',x,y,z).material.emissive.set('#a87a20');
   add(B(.05,.56,.1),'#4a2f1b',x,y,z);add(B(.56,.05,.1),'#4a2f1b',x,y,z);add(B(.85,.12,.2),'#f4f9ff',x,y-.42,z+.06)}
-// four kinds of house: log cabin, two-storey, stone cottage, A-frame
-function house(x,z,i){const k=i%4,w=[3.2,2.8,3.6,3][k],H2=[1.8,3.4,1.7,.5][k],d=2.4,f=z+d/2+.04;
-  add(B(w,H2,d),['#8a5a32',['#4f7fa8','#d99a3d','#7a9a62'][i%3],'#8d949c','#8a5a32'][k],x,H2/2,z);
-  if(k===0)for(let y=.15;y<H2;y+=.3)add(Y(.14,.14,w+.3,7),'#a8743f',x,y,f-.08).rotation.z=Math.PI/2;
-  if(k===2)for(let n=0;n<24;n++)add(B(.42,.24,.08),n%3?'#a7afb8':'#6f7780',x-w/2+.3+(n%6)*.6,.2+(n/6|0)*.4,f-.03);
-  const rise=k===3?3.2:1.4;roof(w+.5,d+.4,rise,x,H2,z);
-  add(B(.7,1.15,.08),'#4a2f1b',x-w/4,.58,f+.05);add(Ball(.05),'#ffd24a',x-w/4+.22,.58,f+.12);
-  win(x+w/4,1,f+.05);if(k===1){win(x-w/4,2.4,f);win(x+w/4,2.4,f)}if(k===3)win(x,1.9,z+d/2+.22);
-  const cx=x+w/4,top=H2+rise;add(B(.4,1,.4),'#6b5a55',cx,top-.3,z);
-  for(let n=0;n<3;n++){const q=add(Ball(.22),'#dfe6ee',cx,top+.4,z);q.userData={x:cx,y:top+.35,o:n/3+i*.17};puffs.push(q)}}
-function person(x,z,i){const g=group(x,0,z),coat=['#c62828','#1565c0','#2e7d32','#6a1b9a','#ef6c00'][i%5];
-  const legs=[-.13,.13].map(dx=>{const l=group(dx,.55,0,g);add(B(.17,.55,.18),'#2b303a',0,-.27,0,l);return l});
-  add(Y(.22,.34,.7,10),coat,0,.9,0,g);add(Ball(.21),'#e0a878',0,1.45,0,g);add(Ball(.22),coat,0,1.55,-.03,g).scale.y=.6;add(Ball(.07),'#ffffff',0,1.72,0,g);
-  for(const e of[-.08,.08])add(Ball(.03),'#1b1b1b',e,1.47,.2,g);
-  const arms=[-1,1].map(d=>{const a=group(d*.27,1.18,0,g);add(B(.11,.55,.12),coat,0,-.25,0,a);return a});
-  people.push({g,legs,arms,x,i,walk:i%2===0})}
+function skin2(kind,col){const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d');q.fillStyle=col;q.fillRect(0,0,128,128);
+  const rows=kind==='stone'?6:8,rh=128/rows,bw=kind==='wood'?64:kind==='stone'?30:32;
+  for(let r=0;r<rows;r++)for(let x=-(r%2)*bw/2;x<128;x+=bw){q.fillStyle=`rgba(${(r+x)%3?0:255},${(r+x)%3?0:255},${(r+x)%3?0:255},.1)`;q.fillRect(x,r*rh,bw,rh);
+    q.strokeStyle=kind==='brick'?'#d8cfc4':'rgba(0,0,0,.45)';q.lineWidth=2;q.strokeRect(x,r*rh,bw,rh)}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+const wall=(w,a,d,kind,col,x,y,z)=>{const q=add(B(w,a,d),'#ffffff',x,y,z);q.material.map=skin2(kind,col);return q};
+// four kinds of house: log cabin, two-storey brick, stone cottage, A-frame. near ones get the fine detail
+function house(x,z,i,near){const k=i%4,w=[3.2,2.8,3.6,3][k],H2=[1.8,3.4,1.7,.6][k],d=2.4,f=z+d/2+.04,rise=k===3?3.2:1.4;
+  wall(w,H2,d,['wood','brick','stone','wood'][k],['#8a5a32','#a4513c','#858d96','#76492a'][k],x,H2/2,z);
+  if(k===0)for(let y=.15;y<H2;y+=.3)for(const e of[-1,1])add(Y(.14,.14,.4,8),'#a8743f',x+e*w/2,y,f-.1).rotation.x=Math.PI/2;
+  roof(w+.5,d+.4,rise,x,H2,z);
+  add(B(.86,1.3,.06),'#d9c3a0',x-w/4,.65,f);wall(.7,1.18,.08,'wood','#4a2f1b',x-w/4,.59,f+.03);add(Ball(.05),'#ffd24a',x-w/4+.22,.58,f+.12);
+  const ws=[[x+w/4,1]];if(k===1)ws.push([x-w/4,2.4],[x+w/4,2.4]);
+  for(const[wx,wy]of ws){win(wx,wy,f+.05);if(near)for(const e of[-1,1])add(B(.2,.74,.07),'#2f5d50',wx+e*.48,wy,f+.06)}
+  if(k===3)win(x,1.9,z+d/2+.22);
+  const cx=x+w/4,top=H2+rise;wall(.45,1.1,.45,'brick','#8d4636',cx,top-.3,z);add(B(.55,.14,.55),'#f4f9ff',cx,top+.3,z);
+  for(let n=0;n<3;n++){const q=add(Ball(.22),'#dfe6ee',cx,top+.5,z);q.userData={x:cx,y:top+.45,o:n/3+i*.17};puffs.push(q)}
+  if(!near)return;
+  wall(w+.16,.28,d+.16,'stone','#5f6670',x,.14,z);add(B(1,.14,.45),'#9aa2ab',x-w/4,.07,f+.22);
+  for(const e of[-1,1])add(B(.14,H2,.14),'#4a2f1b',x+e*w/2,H2/2,f);
+  for(let n=0;n<11;n++)add(new THREE.ConeGeometry(.045,.18+(n%3)*.1,5),'#cdeeff',x-w/2+n*w/10,H2-.12,z+d/2+.22).rotation.x=Math.PI;
+  add(B(.16,.22,.16),'#ffd978',x-w/4+.62,1.25,f+.08).material.emissive.set('#c89020');
+  for(let n=0;n<6;n++)add(Y(.11,.11,.4,8),'#9a6a3c',x+w/2+.25+(n%3)*.22,.11+(n/3|0)*.2,z+.9).rotation.x=Math.PI/2}
+function person(x,z,i){const g=group(x,0,z),coat=['#8e2b2b','#24508a','#2f6b45','#5b3a78','#b5651d'][i%5],skin=['#e8b48c','#c68a62','#f0c8a4'][i%3],
+    cyl=(a,b,len,c,y,p)=>add(Y(a,b,len,12),c,0,y,0,p),ball=(r,c,px,py,pz,sx=1,sy=1,sz=1,p=g)=>{const q=add(Ball(r),c,px,py,pz,p);q.scale.set(sx,sy,sz);q.material.flatShading=false;return q};
+  const legs=[-.12,.12].map(dx=>{const l=group(dx,.72,0,g);cyl(.095,.075,.66,'#2e3442',-.33,l);ball(.11,'#3a2517',0,-.66,.05,.9,.65,1.5,l);return l});
+  cyl(.2,i%3?.25:.34,.66,coat,1.02,g);ball(.22,coat,0,1.32,0,1.15,.55,.85);cyl(.245,.25,.07,'#2a1c12',.86,g);
+  for(let n=0;n<3;n++)ball(.022,'#e8d9a8',0,1.22-n*.12,.22+n*.008);
+  cyl(.08,.08,.1,skin,1.41,g);ball(.17,skin,0,1.6,0,.95,1.1,.95);
+  for(const e of[-1,1]){ball(.026,'#ffffff',e*.06,1.63,.15,1,.7,.6);ball(.014,'#2a1a10',e*.06,1.63,.168);ball(.04,'#3b2416',e*.06,1.675,.152,1,.25,.4);ball(.035,skin,e*.163,1.6,0,.5,1,.8)}
+  ball(.032,skin,0,1.585,.17,.8,1.2,1);ball(.045,'#8a3b36',0,1.53,.147,1,.25,.4);
+  ball(.175,['#3a2415','#141414','#8a8a8a'][i%3],0,1.64,-.045,1.03,1.05,.95);
+  ball(.18,coat,0,1.73,-.01,1,.62,1);add(new THREE.TorusGeometry(.165,.033,6,16),'#eee6d8',0,1.71,0,g).rotation.x=Math.PI/2;
+  add(new THREE.TorusGeometry(.1,.045,8,16),'#d9a21b',0,1.4,0,g).rotation.x=Math.PI/2;add(B(.1,.34,.05),'#d9a21b',.08,1.22,.21,g);
+  const arms=[-1,1].map(e=>{const a=group(e*.29,1.3,0,g);cyl(.075,.055,.56,coat,-.28,a);ball(.065,'#4a3222',0,-.6,0,1,1.2,1,a);return a});
+  g.scale.setScalar(i%4===3?.75:1);people.push({g,legs,arms,x,i,walk:i%2===0})}
+function factory(){const x=GOAL+1.5,z=-2.9,f=-1.38;
+  wall(7,4.6,3,'brick','#96503c',x,2.3,z);wall(7.2,.4,3.2,'stone','#59616b',x,.2,z);
+  for(let n=0;n<3;n++)roof(2.35,3.1,1,x-2.35+n*2.35,4.6,z);
+  for(const[dx,hh]of[[1.6,4],[2.9,3]]){const cx=x+dx;add(Y(.32,.42,hh,12),'#7d3d2f',cx,4.6+hh/2,z-.6);for(const y of[.3,.95])add(Y(.38,.38,.14,12),'#3b4048',cx,4.6+hh*y,z-.6);
+    for(let n=0;n<5;n++){const q=add(Ball(.4),'#cfd6de',cx,4.8+hh,z-.6);q.userData={x:cx,y:4.7+hh,o:n/5+dx};puffs.push(q)}}
+  add(B(2.3,2.5,.04),'#3b4048',GOAL,1.25,f);add(B(1.9,2.3,.04),'#2a0f06',GOAL,1.15,f+.03).material.emissive.set('#8a3208');
+  for(const e of[-1,1])add(B(.55,2.3,.08),'#4f5661',GOAL+e*1.45,1.15,f+.08);
+  for(const dx of[1.3,2.6,3.9])for(const y of[1.5,3.2])win(GOAL+dx,y,f+.04);win(GOAL,3.4,f+.04);
+  add(Y(.14,.14,7,10),'#b87333',x,4.15,f+.14).rotation.z=Math.PI/2;add(Y(.14,.14,4,10),'#b87333',x+3.2,2.1,f+.14);
+  add(new THREE.TorusGeometry(.3,.06,8,16),'#c62828',x+3.2,1.3,f+.32);
+  sign('HEAT FACTORY',GOAL,2.85,f+.2)}
 function tower(){
   add(B(3.6,H,2.4),'#8b98a8',TX,H/2,-2.2);
   for(let r=0;r<H*2;r++)for(let c=0;c<4;c++)if((r*7+c*3)%3)add(B(.8,.4,.08),(r+c)%2?'#a3afbd':'#748092',TX-1.3+c*.9+(r%2)*.1,r*.5+.25,-.98);
@@ -555,7 +599,7 @@ function make(){
   // parachute shop: everything is free
   for(const x of[-1.6,1.6])add(Y(.08,.08,2.6),'#6e4a28',SHOP+x,1.3,-1.6);
   add(B(3.4,.9,.8),'#8a5a32',SHOP,.45,-2);add(B(3.8,.18,1.8),'#f4f9ff',SHOP,2.7,-1.9);
-  ['#e53935','#1e88e5','#fdd835'].forEach((c,i)=>add(B(.6,.55,.45),c,SHOP-1+i,1.2,-1.9));
+  ['#e53935','#1e88e5','#fdd835'].forEach((c,i)=>pack(c,SHOP-1+i,1.22,-1.9).rotation.y=-Math.PI/2);
   sign('PARACHUTE: 10 COINS',SHOP,3.2,-1.2);
   // the big tower and its ladder
   people=[];puffs=[];tower();
@@ -582,19 +626,18 @@ function make(){
   const tex=new THREE.CanvasTexture(rc);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(24,1);
   const road=new THREE.Mesh(new THREE.PlaneGeometry(60,2.4),new THREE.MeshPhongMaterial({map:tex}));road.rotation.x=-Math.PI/2;road.position.set(LAND+2,.012,0);road.receiveShadow=true;h.add(road);
   for(const z of[-1.3,1.3])add(B(60,.1,.22),'#c9d3de',LAND+2,.03,z);
-  [-18,-12.5,-7,3.5,9,14.5,22].forEach((x,i)=>house(LAND+x,-4.4-(i%2)*1.5,i));
-  [-15,-9.5,-4,5.8,11.5,19,-21].forEach((x,i)=>person(LAND+x,-2.2-(i%3)*.4,i));
+  [-18,-12.5,-7,3.5,9,27].forEach((x,i)=>house(LAND+x,-4.4-(i%2)*1.5,i,true));
+  factory();
+  [-15,-9.5,-4,5.8,11.5,-21,1].forEach((x,i)=>person(LAND+x,-2.2-(i%3)*.4,i));
   for(const x of[-10,1,12]){add(Y(.07,.09,2.6,6),'#333a44',LAND+x,1.3,-1.8);add(Ball(.2),'#ffd978',LAND+x,2.7,-1.8).material.emissive.set('#c89020')}
-  for(const z of[-1.6,1.2])add(Y(.1,.1,3.4,8),'#8a5a32',GOAL,1.7,z);
-  sign('FINISH',GOAL,3.5,-.2);
-  for(let i=0;i<14;i++)house(LAND-30+i*4.6,-10-(i%3)*3,i+2);
+  for(let i=0;i<14;i++)house(LAND-30+i*4.6,-10-(i%3)*3,i+2,false);
   for(let i=0;i<20;i++)add(new THREE.ConeGeometry(.9,2.8,8),'#1f4a3c',LAND-28+i*3.3,1.4,-19-(i%3));
   plats.push({a:END-1,b:LAND+40,top:0,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
-  packs=[0,1].map(i=>add(B(.3,.55,.6),i?'#1e88e5':'#43a047',0,-50,0));
+  packs=[0,1].map(i=>pack(i?'#1e88e5':'#43a047',0,-50,0));
   if(!bagged&&typeof Bag!=='undefined'){bagged=true;Bag.add(()=>mine()&&got[me]&&T<DOWN?['🪂 Parachute']:[])}
   chutes=[0,1].map(i=>{const q=canopy(0,-50,0,i?'#1e88e5':'#fdd835');q.visible=false;return q});
 }
-function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;L.end=END;T=0;done=popped=false;
+function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;inside=[0,0];doneAt=0;L.end=END;T=0;done=popped=false;
   if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
 const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
@@ -609,9 +652,8 @@ const oldStep=step;step=function(dt,t){
   if(ride||up[me]||onFoot){P.buf=0;wantSwap=0}
   oldStep(dt,t);if(!live||!playing)return;
   const i=me,f=1-me,seat=k=>TX+(k?.5:-.5);
-  const buy=()=>{if(!paid){const c=Math.min(PRICE,S.coins);S.coins-=c;S.add-=c;paid=true;save();keep();hud()}sfx('coin')};
-  if(P.x>SHOP-1.2&&P.x<SHOP+2&&!got[i]){got[i]=true;buy();Bag.show()}
-  if(F.x>SHOP-1.2&&paid)got[f]=true;
+  if(!solo&&F.x>SHOP-1.2)got[f]=true;   // the other player buys on their own screen
+  if(!got[i]&&!T&&P.x>SHOP-1.8&&P.x<SHOP+2.2)say('Press the hand button to buy a parachute: 10 coins');
   if(!ride&&!walk){
     const near=!up[i]&&got[i]&&(hy[i]>0||Math.abs(P.x-LX)<.8&&P.y<.3);
     if(near&&upKey){hy[i]=Math.min(H,Math.max(.25,hy[i])+3*dt);if(hy[i]>=H){up[i]=true;hy[i]=0;sfx('box')}}
@@ -626,8 +668,11 @@ const oldStep=step;step=function(dt,t){
     if(up[0]&&up[1]){T=.001;sfx('win')}
     return}
   if(walk){
-    T+=dt;say(solo?'🏁 Walk both to the FINISH (switch to move your friend)':'🏁 Both walk to the FINISH');
-    if(!done&&Math.min(P.x,F.x)>GOAL-1.5&&(solo||!me)){done=true;playing=false;finish(level+1)}
+    T+=dt;say(inside[0]&&inside[1]?'🔥 Warm inside the heat factory':'🏭 Both walk into the heat factory');
+    for(const[p,n]of[[P,i],[F,f]]){if(!inside[n]&&p.x>GOAL-.5)inside[n]=T;if(inside[n]&&(solo||n===i)){hold(p,GOAL+1.3,0);p.on=plats[plats.length-1]}}
+    if(solo&&inside[me]&&!inside[1-me]){const x=P.x;Object.assign(P,{x:F.x,y:F.y,vx:0,vy:0});Object.assign(F,{x,y:0,tx:x,ty:0,vy:0});Object.assign(lastF,{x,y:0});reach.reverse();me=1-me}
+    if(inside[0]&&inside[1]&&!doneAt)doneAt=T;
+    if(!done&&doneAt&&T>doneAt+2&&(solo||!me)){done=true;playing=false;finish(level+1)}
     return}
   T+=dt;
   const k=Math.min(1,T/POP),bx=TX+40*k*k*(3-2*k),by=H+5*Math.min(1,T/4);
@@ -645,7 +690,8 @@ const oldIntro=window.TwinTrekIntro;window.TwinTrekIntro=x=>{x=oldIntro?oldIntro
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&h){const now=performance.now()/1000;
     [0,1].forEach(n=>{const p=n===me?P:F,k=kids[n],falling=T>=POP&&T<DOWN;
-      packs[n].visible=got[n]&&k.visible;packs[n].position.set(p.x-p.face*.3,p.y+.75,k.position.z);
+      packs[n].visible=got[n]&&k.visible&&!inside[n];packs[n].position.set(p.x-p.face*.3,p.y+.75,k.position.z);packs[n].rotation.y=p.face<0?Math.PI:0;
+      if(inside[n]){const e=Math.min(1,(T-inside[n])/1.2);k.position.x=GOAL;k.position.z=-2.6*e;k.rotation.y=Math.PI}
       chutes[n].visible=falling;chutes[n].position.set(p.x,p.y,k.position.z);chutes[n].rotation.z=Math.sin(now*2+n)*.12;
       if(!T&&p.x>LX-.3&&p.x<LX+.3&&p.y>.2&&p.y<H){k.rotation.y=Math.PI;   // climbing: hands and feet on the rungs
         k.limbs.forEach((l,m)=>l.rotation.x=(m<2?0:-2.5)+Math.sin(p.y*6+(m%2)*Math.PI)*.6)}});
