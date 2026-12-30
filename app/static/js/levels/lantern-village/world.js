@@ -477,7 +477,6 @@ function spine(s,o,now){const T=s.trail;if(!T.length||Math.hypot(T[0].x-o.x,T[0]
       out.push({x:last.x+(p.x-last.x)*f-(p.z-last.z)*w,z:last.z+(p.z-last.z)*f+(p.x-last.x)*w})}
     gone+=d;last=p}
   while(out.length<RINGS)out.push(out[out.length-1]);return out}
-const flash=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;inset:0;z-index:99;display:grid;place-items:center;pointer-events:none;background:#a0000055;font:800 34px system-ui;color:#fff;text-shadow:0 2px 8px #000';document.body.append(d);setTimeout(()=>d.remove(),900)};
 function draw(s,i,now,o){s.up+=((o.m===2?1:o.m===3?.5:0)-s.up)*.2;const P2=s.pts=spine(s,o,now),pos=s.g.attributes.position,nor=s.g.attributes.normal;
   for(let r=0;r<RINGS;r++){const a=P2[Math.max(0,r-1)],b=P2[Math.min(RINGS-1,r+1)],len=Math.hypot(a.x-b.x,a.z-b.z)||1,sx=-(a.z-b.z)/len,sz=(a.x-b.x)/len,u=r/(RINGS-1),
       rad=Math.max(.006,(r<6?.085+r*.008:.135)*(u>.45?1-((u-.45)/.55)**1.6:1)),y=rad*.9+(r<12?(1-r/12)*(.09+s.up*.45):0);
@@ -486,7 +485,7 @@ function draw(s,i,now,o){s.up+=((o.m===2?1:o.m===3?.5:0)-s.up)*.2;const P2=s.pts
   s.head.position.set(P2[0].x,.17+s.up*.45,P2[0].z);s.jaw.rotation.z=-s.up*1.1;s.head.rotation.y=Math.atan2(-(P2[0].z-P2[3].z),P2[0].x-P2[3].x);
   s.tongue.visible=o.m<2&&(now*1.7+i*.5)%1<.45;s.tongue.rotation.y=Math.sin(now*34)*.25}
 function grassSetup(){
-  add(box(.8,2.15,2.6),'#b5825a',wallAt,1.08,0);add(box(1,.14,2.8),'#8f4a30',wallAt,2.2,0);block(wallAt-.4,wallAt+.4,2.27);
+  add(box(.8,3.43,2.6),'#b5825a',wallAt,1.72,0);add(box(1,.14,2.8),'#8f4a30',wallAt,3.48,0);block(wallAt-.4,wallAt+.4,3.55);   // too high from 2 boxes, needs a stack of 3
   const m=straw();
   hay=PILE.map((x,i)=>{const g=group(x,0,0),loose=new THREE.Group(),roll=new THREE.Group(),cube=new THREE.Group();g.add(loose,roll,cube);
     clump(loose,260,.45,.5,.62,STRAW,i*50);
@@ -536,15 +535,16 @@ const oldTasks=tasks;tasks=function(dt,t){oldTasks(dt,t);if(!hay.length)return;
     const prey=kid.slice(0,2),hit=hunt(o,i,Math.min(dt,.05),prey);
     const fell=!hit&&kid.findIndex(p=>p.y<.2&&p.x>HOLE[0]+.1&&p.x<HOLE[1]-.1);
     if(hit||fell>=0){doom=performance.now()+800;freeze=.7;S1.bit++;S1.how=hit?'🐍 Snake bite!':'🕳️ Trap!';trapped=hit?null:kid[fell]}});
-  if(S1.bit>seen){flash(S1.how);tone(120,.4,'sawtooth',.2,50)}seen=S1.bit;
+  if(S1.bit>seen){tone(120,.4,'sawtooth',.2,50)}seen=S1.bit;
   if(trapped&&doom)trapped.y-=dt*2.2;
   serpents.forEach((s,i)=>draw(s,i,now,S1.snk[i]))};
 // death comes a moment after the bite or the fall, so you see what happened
 const holeOrBite=()=>{if(!doom||performance.now()<doom-150)return false;doom=0;trapped=null;return true};
-// the checkpoint past the cart is saved as soon as either child gets there, so nobody goes back to the dogs
+// once anyone is past the man with the cart, everyone restarts there, never back at the dogs
 const oldStep=step;step=function(dt,t){oldStep(dt,t);
-  if(mine()&&playing&&host()&&cpi<2&&S1.apples>=5){const p=[P,F].find(p=>p.x>=28.7&&p.x<36&&p.y>-.1&&p.y<1);
-    if(p){reached(2);send({t:'cp',level,i:cpi})}}};
+  if(mine()&&playing&&host()&&cpi<2&&[P,F].some(p=>p.x>=27.5)){reached(2);send({t:'cp',level,i:cpi})}};
+// no pop-up text anywhere in the game
+document.head.append(Object.assign(document.createElement('style'),{textContent:'body>div[style*="z-index: 99;"]{display:none!important}'}));
 const coil=i=>(shared()/1000+i*1.4)%3.4,crow=()=>shared()/1000%8; // 4.8s calm, 1.5s warning, 1.7s angry
 const oldHurts=hurts;
 hurts=function(p){if(oldHurts(p))return true;if(!mine())return false;
