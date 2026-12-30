@@ -7,7 +7,7 @@ const mine=()=>LEVELS[level].theme==='village',host=()=>solo||!me;
 THEMES.village=Object.assign({},THEMES.day,{top:'#5d9fd6',low:'#e8f4fb',fog:'#cfe3ea',grass:'#7cbc2c',water:'#2f8fc4'});
 // where things stand (same numbers on both devices)
 const TREES=[14,18,22],BASKET=25,SPOTS=[[-.85,3],[-.25,2.75],[.35,3.25],[.9,2.85]],DUCK_HOME=47,DUCKS=[],DOCK=57,BOAT=3.2,SAIL=17-BOAT-.2,END=139,BELLS=[85,89,93],SIZE=[1,2,0],PUMP=106,NEST=121,EGGS=134,SNAKES=[],PADDY=[[31,41],[100,110],[141,151]],ROOST=129.5,POSTS=[END+5,END+10];
-const fresh=()=>({snk:newSnakes(),bit:0,how:'',pile:[0,0,0,0,0,0],at:[0,0,0,0,0,0],lv:[0,0,0,0,0,0],carry:[-1,-1],roll:[0,0],shakes:0,apples:0,hold:[0,0],fall:[],picked:{},ducks:DUCKS.slice(),row:0,last:-1,lit:[0,0],bell:0,rang:[0,0,0],water:0,full:false,pumper:-1,egg:[0,0],eggs:0,done:false});
+const fresh=()=>({shut:false,snk:newSnakes(),bit:0,how:'',pile:[0,0,0,0,0,0],at:[0,0,0,0,0,0],lv:[0,0,0,0,0,0],carry:[-1,-1],roll:[0,0],shakes:0,apples:0,hold:[0,0],fall:[],picked:{},ducks:DUCKS.slice(),row:0,last:-1,lit:[0,0],bell:0,rang:[0,0,0],water:0,full:false,pumper:-1,egg:[0,0],eggs:0,done:false});
 let S1=fresh(),saved=fresh(),things=null,boat=null,sent1=0,cine=0,pending=null,timer=0;
 const add=(g,c,x,y,z,parent=world,glow)=>{const m=mesh(g,c,x,y,z,parent);if(glow)m.material.emissive.set(glow);return m};
 const group=(x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);world.add(g);return g};
@@ -411,7 +411,7 @@ function tasks(dt,t){
     if(!S1.done&&S1.lit.every(v=>v&&now-v<win)){S1.done=true;finish(level+1)}
     const state=JSON.stringify(S1);if(now-sent1>500||(now-sent1>100&&state!==lastState)){sent1=now;lastState=state;send({t:'st',s:S1,u:heard,at:performance.now()})}}
   const home=S1.ducks.filter(x=>x===DUCK_HOME).length;
-  gates.forEach(g=>{const k=g.keys[0];g.open=k==='o'?S1.apples>=5:k==='q'?S1.ducks.every(x=>x===DUCK_HOME):k==='r'?S1.bell>=3:k==='s'?S1.full:S1.eggs>=2});
+  gates.forEach(g=>{const k=g.keys[0];g.open=k==='o'?S1.apples>=5&&!S1.shut:k==='q'?S1.ducks.every(x=>x===DUCK_HOME):k==='r'?S1.bell>=3:k==='s'?S1.full:S1.eggs>=2});
   if(boat){const goal=S1.row*SAIL,off=boat.off+Math.max(-dt*2,Math.min(dt*2,goal-boat.off));boat.d=off-boat.off;if(Math.abs(boat.d)>.5)boat.d=0;boat.off=off;boat.m.position.x=off}}
 // ---------- task 2: roll dry grass into 6 boxes, carry and stack them, jump the wall ----------
 const PILE=[30.6,31.6,32.6,33.6,34.6,35.6],ROLL=3,BH=.68,HOLE=[39,40.2],STRAW=['#e6c35a','#cfa53e','#f0d88a','#a98232','#c9b060'];
@@ -457,7 +457,8 @@ function serpent(i){const base=i?'#8a5a2e':'#56702c',dark=i?'#2a140a':'#16240c',
 let doom=0,seen=0,trapped=null;
 function newSnakes(){return [43.2,46.4].map((x,i)=>({x,z:i?-1:1,m:4,t:1.5,gx:x,gz:0,up:0}))}
 function hunt(o,i,dt,kids){o.t-=dt;
-  const go=(x,z,v)=>{const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz);if(d>.05){const k=Math.min(1,v*dt/d);o.x+=dx*k;o.z+=dz*k}return d};
+  const go=(x,z,v)=>{const dx=x-o.x,dz=z-o.z,d=Math.hypot(dx,dz),sp=Math.min(v,d*5)/(d||1),k=1-Math.exp(-dt*(v>5?22:5));
+    o.vx=(o.vx||0)+(dx*sp-(o.vx||0))*k;o.vz=(o.vz||0)+(dz*sp-(o.vz||0))*k;o.x+=o.vx*dt;o.z+=o.vz*dt;return d};
   const prey=kids.filter(p=>p.x>40.3&&p.x<49.8&&Math.abs(p.x-o.x)<3.4).sort((a,b)=>Math.abs(a.x-o.x)-Math.abs(b.x-o.x))[0];
   if(o.m===2){if(o.t<=0){o.m=3;o.t=.22}return}
   if(o.m===3){go(o.gx,o.gz,7);const hit=kids.find(p=>p.y<.42&&Math.hypot(p.x-o.x,o.z)<.5);if(hit){o.m=4;o.t=3;return hit}if(o.t<=0){o.m=4;o.t=1.6;o.gz=o.z>0?-1.3:1.3}return}
@@ -468,29 +469,29 @@ function hunt(o,i,dt,kids){o.t-=dt;
     return}
   if(o.m||o.t<=0){o.m=0;o.t=1+Math.random()*1.5;o.gx=[43.2,46.4][i]+(Math.random()-.5)*5;o.gz=(Math.random()-.5)*3}
   go(o.gx,o.gz,1.2)}
-// the body follows the head's own trail, plus a slither
-function spine(s,o,now){const T=s.trail;if(!T.length||Math.hypot(T[0].x-o.x,T[0].z-o.z)>2){T.length=0;for(let k=0;k<60;k++)T.push({x:o.x+k*.065,z:o.z})}
-  if(Math.hypot(T[0].x-o.x,T[0].z-o.z)>.04){T.unshift({x:o.x,z:o.z});T.length=Math.min(T.length,200)}
-  const out=[{x:o.x,z:o.z}];let last=out[0],gone=0;
-  for(let k=0;k<T.length&&out.length<RINGS;k++){const p=T[k],d=Math.hypot(p.x-last.x,p.z-last.z);
-    while(d&&gone+d>=out.length*.065&&out.length<RINGS){const n=out.length,f=(n*.065-gone)/d,w=Math.sin(n*.34-now*9)*.11*Math.min(1,n/9)/d;
-      out.push({x:last.x+(p.x-last.x)*f-(p.z-last.z)*w,z:last.z+(p.z-last.z)*f+(p.x-last.x)*w})}
-    gone+=d;last=p}
-  while(out.length<RINGS)out.push(out[out.length-1]);return out}
+// each point is pulled along behind the one in front, so bends travel smoothly down the body
+function spine(s,o,now){const dt=Math.min(.05,Math.max(0,now-(s.at||now)));s.at=now;
+  let T=s.trail;if(!T.length||Math.hypot(T[0].x-o.x,T[0].z-o.z)>2){T.length=0;for(let k=0;k<RINGS;k++)T.push({x:o.x+k*.065,z:o.z});s.dist=0}
+  const e=1-Math.exp(-dt*16),hx=T[0].x+(o.x-T[0].x)*e,hz=T[0].z+(o.z-T[0].z)*e;s.dist+=Math.hypot(hx-T[0].x,hz-T[0].z);T[0].x=hx;T[0].z=hz;
+  for(let n=1;n<RINGS;n++){const a=T[n-1],p=T[n];let dx=p.x-a.x,dz=p.z-a.z,d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;
+    if(n>1){const q=T[n-2],sx=a.x-q.x,sz=a.z-q.z,l=Math.hypot(sx,sz)||1;dx+=(sx/l-dx)*.12;dz+=(sz/l-dz)*.12;d=Math.hypot(dx,dz)||1;dx/=d;dz/=d}   // stiffness: no kinks
+    p.x=a.x+dx*.065;p.z=a.z+dz*.065}
+  return T.map((p,n)=>{const a=T[Math.max(0,n-1)],b=T[Math.min(RINGS-1,n+1)],l=Math.hypot(a.x-b.x,a.z-b.z)||1,w=Math.sin(n*.3-s.dist*8-now*1.5)*.09*Math.min(1,n/10);
+    return{x:p.x-(a.z-b.z)/l*w,z:p.z+(a.x-b.x)/l*w}})}
 function draw(s,i,now,o){s.up+=((o.m===2?1:o.m===3?.5:0)-s.up)*.2;const P2=s.pts=spine(s,o,now),pos=s.g.attributes.position,nor=s.g.attributes.normal;
   for(let r=0;r<RINGS;r++){const a=P2[Math.max(0,r-1)],b=P2[Math.min(RINGS-1,r+1)],len=Math.hypot(a.x-b.x,a.z-b.z)||1,sx=-(a.z-b.z)/len,sz=(a.x-b.x)/len,u=r/(RINGS-1),
       rad=Math.max(.006,(r<6?.085+r*.008:.135)*(u>.45?1-((u-.45)/.55)**1.6:1)),y=rad*.9+(r<12?(1-r/12)*(.09+s.up*.45):0);
     for(let k=0;k<=SIDES;k++){const q=k/SIDES*6.283,c=Math.cos(q),h=Math.sin(q),v=r*(SIDES+1)+k;pos.setXYZ(v,P2[r].x+sx*c*rad,y+h*rad*.85,P2[r].z+sz*c*rad);nor.setXYZ(v,sx*c,h,sz*c)}}
   pos.needsUpdate=nor.needsUpdate=true;
-  s.head.position.set(P2[0].x,.17+s.up*.45,P2[0].z);s.jaw.rotation.z=-s.up*1.1;s.head.rotation.y=Math.atan2(-(P2[0].z-P2[3].z),P2[0].x-P2[3].x);
+  s.head.position.set(P2[0].x,.17+s.up*.45,P2[0].z);s.jaw.rotation.z=-s.up*1.1;s.head.rotation.y=Math.atan2(-(P2[0].z-P2[5].z),P2[0].x-P2[5].x);
   s.tongue.visible=o.m<2&&(now*1.7+i*.5)%1<.45;s.tongue.rotation.y=Math.sin(now*34)*.25}
 function grassSetup(){
-  add(box(.8,3.43,2.6),'#b5825a',wallAt,1.72,0);add(box(1,.14,2.8),'#8f4a30',wallAt,3.48,0);block(wallAt-.4,wallAt+.4,3.55);   // too high from 2 boxes, needs a stack of 3
+  add(box(.8,3.43,2.6),'#b5825a',wallAt,1.72,0);add(box(1,.14,2.8),'#8f4a30',wallAt,3.48,0);block(wallAt-.55,wallAt+.55,3.55);   // too high from 2 boxes, needs a stack of 3
   const m=straw();
   hay=PILE.map((x,i)=>{const g=group(x,0,0),loose=new THREE.Group(),roll=new THREE.Group(),cube=new THREE.Group();g.add(loose,roll,cube);
     clump(loose,260,.45,.5,.62,STRAW,i*50);
     const r=add(tube(.32,.32,.7),'#d9b44a',0,0,0,roll);r.rotation.x=Math.PI/2;r.material=m;clump(roll,70,.3,.3,.25,STRAW,i*7).position.y=.22;
-    bale(cube,.7,.66,.8,m,BAND[OWNER(i)]);add(box(.34,.09,.09),BAND[OWNER(i)],0,.5,.35,loose);add(box(.08,.2,.79),BAND[OWNER(i)],0,0,0,roll).rotation.z=.5;return{g,loose,roll,cube,q:block(-999,-999,.68)}});
+    bale(cube,.7,.66,.8,m);return{g,loose,roll,cube,q:block(-999,-999,.68)}});
   // thick dry grass behind and in front of the path (fewer blades on slow phones)
   for(let x=28.5,i=0;x<52;x+=1.9,i++){clump(group(x,0,-1.55),LOW?260:520,1.15,.6,.62,STRAW,i*61);clump(group(x+.7,0,1.25),LOW?150:300,1.1,.45,.32,STRAW,i*83+9)}
   // three show bales beside the road, only for looking at
@@ -501,8 +502,8 @@ function grassSetup(){
     disc(.6,'#9a6b42',.015);disc(.4,'#4a3020',.02);
     clump(g,130,.6,.7,.2,STRAW,777)}
   serpents=[0,1].map(serpent);doom=0;trapped=null;seen=0;lastAt=[P.x,F.x]}
-// three boxes each: piles 0-2 (blue) are player 1's, piles 3-5 (pink) are player 2's
-const OWNER=i=>i<3?0:1,BAND=['#2f7de1','#e8408a'];
+// three boxes each: piles 0-2 are player 1's, piles 3-5 are player 2's
+const OWNER=i=>i<3?0:1;
 // stacking by hand: a box goes on top of a column in front of you, or starts a new one beside it
 function spot(p){let x=Math.min(wallAt-.8,p.x+(p.face||1)*.85);
   const downs=S1.pile.map((v,k)=>k).filter(k=>S1.pile[k]===3);
@@ -528,7 +529,7 @@ const oldTasks=tasks;tasks=function(dt,t){oldTasks(dt,t);if(!hay.length)return;
   hay.forEach((h,i)=>{const w=S1.carry.indexOf(i),v=S1.pile[i],made=v===3||w>=0&&S1.roll[w]>=ROLL;h.g.visible=true;
     h.loose.visible=v===0;h.roll.visible=v===1&&!made;h.cube.visible=made;
     h.q.solid=v===3;if(v===3){h.q.a=S1.at[i]-.39;h.q.b=S1.at[i]+.39;h.q.top=(S1.lv[i]+1)*BH}else h.q.a=h.q.b=-999;
-    if(w>=0){const p=kid[w],f=p.face||1;made?h.g.position.set(p.x+f*.45,p.y+.45,.3):h.g.position.set(p.x+f*.75,p.y,.1);h.cube.scale.setScalar(made?.75:1);h.roll.position.y=.32;h.roll.rotation.z=-p.x/.32}
+    if(w>=0){const p=kid[w],f=p.face||1;const hx=x=>Math.abs(x-wallAt)<1&&p.y<3.4?(p.x<wallAt?Math.min(x,wallAt-.85):Math.max(x,wallAt+.85)):x;made?h.g.position.set(hx(p.x+f*.45),p.y+.45,.3):h.g.position.set(hx(p.x+f*.75),p.y,.1);h.cube.scale.setScalar(made?.75:1);h.roll.position.y=.32;h.roll.rotation.z=-p.x/.32}
     else{h.g.position.set(v===3?S1.at[i]:PILE[i],v===3?S1.lv[i]*BH:0,0);h.cube.scale.setScalar(1)}
     h.cube.position.y=.33});
   if(host()&&playing&&!doom)S1.snk.forEach((o,i)=>{
@@ -543,6 +544,11 @@ const holeOrBite=()=>{if(!doom||performance.now()<doom-150)return false;doom=0;t
 // once anyone is past the man with the cart, everyone restarts there, never back at the dogs
 const oldStep=step;step=function(dt,t){oldStep(dt,t);
   if(mine()&&playing&&host()&&cpi<2&&[P,F].some(p=>p.x>=27.5)){reached(2);send({t:'cp',level,i:cpi})}};
+const oldPass=step;step=function(dt,t){
+  if(mine()&&playing&&host()&&!S1.shut&&S1.apples>=5&&Math.min(P.x,F.x)>28.6)S1.shut=true;
+  oldPass(dt,t);if(!mine())return;
+  // the cart is solid: nobody can walk into it
+  for(const g of gates)if(g.keys[0]==='o'&&(g.clear??g.k)<.75){g.half=1;for(const p of[P,F])if(Math.abs(p.x-g.x)<1){p.x=g.x+(p.x<g.x?-1:1);p.vx=0;if(p===F)F.tx=F.x}}};
 // no pop-up text anywhere in the game
 document.head.append(Object.assign(document.createElement('style'),{textContent:'body>div[style*="z-index: 99;"]{display:none!important}'}));
 const coil=i=>(shared()/1000+i*1.4)%3.4,crow=()=>shared()/1000%8; // 4.8s calm, 1.5s warning, 1.7s angry
@@ -556,7 +562,7 @@ const oldMove=moveWorld;
 moveWorld=function(dt,t){oldMove(dt,t);if(mine())gates.forEach(g=>{g.clear=g.clear===undefined||g.k<g.clear?g.k:Math.min(g.k,g.clear+dt*.5);g.door.position.y=g.y;g.act(g.clear)});if(mine())tasks(dt,t)};
 // a fall after crossing keeps the boat on the far side
 const oldRestart=restart;
-restart=function(...a){oldRestart(...a);doom=0;trapped=null;if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{snk:newSnakes(),bit:S1.bit,how:S1.how,pile:S1.pile.map(v=>v>1?v:0),at:S1.at.slice(),lv:S1.lv.slice(),carry:[-1,-1],roll:[0,0],shakes:S1.shakes,fall:[],picked:{},hold:[0,0],egg:[0,0],lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
+restart=function(...a){oldRestart(...a);doom=0;trapped=null;if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{shut:S1.shut,snk:newSnakes(),bit:S1.bit,how:S1.how,pile:S1.pile.map(v=>v>1?v:0),at:S1.at.slice(),lv:S1.lv.slice(),carry:[-1,-1],roll:[0,0],shakes:S1.shakes,fall:[],picked:{},hold:[0,0],egg:[0,0],lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
 const next0=next;
 next=function(n){
   if(n!==1||!mine())return next0(n);
