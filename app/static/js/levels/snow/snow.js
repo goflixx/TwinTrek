@@ -1,9 +1,9 @@
 // Map 5: Frostbite Lake. Task 1 (co-op): hold the ice bridge for each other.
 // Task 2: skate across the breaking lake while the yeti chases.
 (()=>{
-const MAX=9.5,ACC=8,YV=7.2,LEAD=7.5,CHASE=22;   // walk first; the yeti attacks from here
+const MAX=9.5,ACC=8,YV=7.2,LEAD=7.5,CHASE=32;   // walk first; the yeti attacks from here
 const SL=[98,160];   // long sit-and-slide, after the small river
-const DEER=30;       // the yeti is eating here, beside the path
+const DEER=39,DZ=-3;       // the yeti is eating here, beside the path
 const L=course('Frostbite Lake','snow',k=>{
   k.ground(96,0);k.gap(3);k.ground(81);   // small river to jump at 90        // one crack, then a long unbroken run
   k.check(101.3);k.check(4);                          // half way, and just before the icebergs
@@ -40,13 +40,13 @@ function iceTex(){const c=document.createElement('canvas'),q=c.getContext('2d');
   q.strokeStyle='rgba(255,255,255,.75)';
   for(let i=0;i<22;i++){let x=R(i+9)*256,y=R(i+19)*256;q.lineWidth=.5+R(i)*1.4;q.beginPath();q.moveTo(x,y);for(let k=0;k<6;k++){x+=R(i*7+k)*44-22;y+=R(i*5+k+3)*44-22;q.lineTo(x,y)}q.stroke()}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(.16,.16);return t}
+const skew=z=>z*.35+Math.sin(z*.8)*1.1,riverA=q=>q.a===93,riverB=q=>q.b===90;
 function floe(q,n,ice,edge){   // one stretch of the frozen lake, shore to shore; its ragged ends are the cracks. top at y=0
   const pts=[],J=k=>R(n*13+k)*.55,Z0=-19.5,Z1=10,N=16;
-  for(let i=0;i<=N;i++)pts.push([q.b-J(i),Z0+(Z1-Z0)*i/N]);
-  for(let i=N;i>=0;i--)pts.push([q.a+J(i+40),Z0+(Z1-Z0)*i/N]);
+  for(let i=0;i<=N;i++){const z=Z0+(Z1-Z0)*i/N;pts.push([q.b-J(i)+(riverB(q)?skew(z):0),z])}
+  for(let i=N;i>=0;i--){const z=Z0+(Z1-Z0)*i/N;pts.push([q.a+J(i+40)+(riverA(q)?skew(z):0),z])}
   const s=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)));
-  add(new THREE.ExtrudeGeometry(s,{depth:.7,bevelEnabled:false}),[ice,edge],0,-.7,0).rotation.x=-Math.PI/2;
-  for(const x of[q.a+.3,q.b-.3])for(let i=0;i<9;i++)add(C(.08,.3+R(n+i)*.5,5),edge,x,-.8,-6+i*.9).rotation.x=Math.PI}
+  add(new THREE.ExtrudeGeometry(s,{depth:.7,bevelEnabled:false}),[ice,edge],0,-.7,0).rotation.x=-Math.PI/2;}
 // winter woodland: bare branching trees, birches and ragged spruces, joined into a few meshes so phones stay fast
 function forest(end){
   const parts={},up=new THREE.Vector3(0,1,0),m=new THREE.Matrix4(),q=new THREE.Quaternion();
@@ -120,6 +120,10 @@ function makeYeti(){const y=new THREE.Group(),skin=mat5('#5d7488',{flatShading:f
     const foot=arm?-1.15:-.95;ball(.27,skin,.12,foot,0,1.3,.65,1.1,low);
     for(const k of[-1,0,1])add(C(.05,.24,5),black,.5,foot-.06,k*.15,low).rotation.z=-1.9;
     return a});
+  const blood=mat5('#8e1418',{shininess:60}),stain=(x,h,z,r,p=y,sx=1,sy=1,sz=1)=>ball(r,blood,x,h,z,sx,sy,sz,p);
+  for(const[x,h,z,r]of[[1.66,2.9,.08,.09],[1.62,2.86,-.12,.08],[1.55,2.78,.16,.07],[1.45,3.02,.25,.06]])stain(x,h,z,r);
+  for(const[x,h,z,r]of[[1.12,2.55,.62,.17],[1.25,2.25,.4,.2],[.95,2.0,.85,.13],[1.3,2.6,.1,.14],[.55,2.45,1.12,.1]])stain(x,h,z,r,y,.7,1.5,.7);
+  stain(.34,-.08,0,.13,jaw,1,.6,1.4);y.limbs.slice(2).forEach(a=>stain(.2,-1.1,.12,.2,a.low,1.3,.8,1.1));
   y.puffs=Array.from({length:22},()=>add(new THREE.SphereGeometry(.22,6,5),mat5('#ffffff',{transparent:true,opacity:.7,depthWrite:false}),0,0,0,y));
   y.scale.setScalar(1.05);return y}
 // a dome of separate snow blocks, with a low entrance tunnel and warm light inside
@@ -228,7 +232,8 @@ function make(){
   add(B(.5,.35,3.4),white,L.door,3.55,-.7);for(const z of[-1.2,-.7,-.2])add(S(.17),new THREE.MeshBasicMaterial({color:'#ffd978'}),L.door,3.1,z);
   scenery(white);slide();lakeIce();broken();floating();wildlife();
   yeti=makeYeti();g.add(yeti);
-  const meal=animal('deer');meal.position.set(DEER+1.2,.35,-6);meal.rotation.set(1.45,.3,0);g.add(meal);
+  const meal=animal('deer');meal.position.set(DEER+1.2,.35,DZ);meal.rotation.set(1.45,.3,0);g.add(meal);
+  for(let i=0;i<9;i++){const d=add(S(.12+R(i)*.2),mat5('#8e1418'),DEER+.4+R(i+2)*1.4-.7,.02,DZ+R(i+5)*1.2-.6);d.scale.y=.08}
   ATK.forEach(a=>{a.rock=add(new THREE.DodecahedronGeometry(.6),mat5('#cfefff',{shininess:140,emissive:'#1b4a66'}),a.x,.45,0);});
   const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=32;const d=x.createRadialGradient(16,16,0,16,16,16);d.addColorStop(0,'#fff');d.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=d;x.fillRect(0,0,32,32);
   const map=new THREE.CanvasTexture(c);
@@ -281,14 +286,16 @@ function broken(){const rim=mat5('#eaf8ff',{emissive:'#24485c'}),slab=mat5('#bfe
 let bergsAfloat=[];
 function floating(){const top=mat5('#f6fcff',{emissive:'#2a3d4c'}),deep=mat5('#7fcbe8',{emissive:'#10394e',shininess:150});
   bergsAfloat=L.p.map((q,i)=>({q,i})).filter(o=>o.q.t==='s').map(({q,i})=>{const m=new THREE.Group(),w=q.b-q.a;m.position.x=(q.a+q.b)/2;g.add(m);
-    add(new THREE.CylinderGeometry(w/2,w/2+.15,.35,9),top,0,-.18,0,m).scale.z=1.7;
-    add(new THREE.CylinderGeometry(w/2+.1,w*.22,1.5,7),deep,0,-1.05,0,m).scale.z=1.6;
-    for(const[x,z,h]of[[-.9,-2.4,1.1],[.7,-2.7,.7]])add(C(.4,h,5),deep,x,h/2-.1,z,m);
+    const rough=(rt,rb,h,mt,y,n)=>{const geo=new THREE.CylinderGeometry(rt,rb,h,11,2),a=geo.attributes.position;
+      for(let k=0;k<a.count;k++){const vx=a.getX(k),vz=a.getZ(k),j=1+(R(Math.round(vx*9)*7+Math.round(vz*9)*13+i)-.5)*.28;a.setX(k,vx*j);a.setZ(k,vz*j)}
+      geo.computeVertexNormals();add(geo,mt,0,y,0,m).scale.z=1.7};
+    rough(w/2,w/2+.2,.4,top,-.2);rough(w/2+.1,w*.3,.6,deep,-.7);rough(w*.3,w*.12,.9,deep,-1.4);
+    for(let k=0;k<9;k++){const c=add(new THREE.DodecahedronGeometry(.16+R(i+k)*.22),top,(k/8-.5)*w*.85,.02,(k%2?1:-1)*(1.6+R(k+i)*.8),m);c.scale.y=.6;c.rotation.set(R(k),R(k+3)*6,0)}
     return{m,i}})}
-function slide(){const w=SL[1]-SL[0],x=(SL[0]+SL[1])/2,blue=mat5('#4fb8ea',{shininess:200,specular:'#ffffff'}),rail=mat5('#f3f8fc',{flatShading:false});
-  add(B(w,.05,2.6),blue,x,.03,0);
-  for(const z of[-1.5,1.5])add(new THREE.CylinderGeometry(.2,.2,w,8),rail,x,.15,z).rotation.z=Math.PI/2;
-  for(const z of[-1.5,1.5])add(C(.25,1.4,6),blue,SL[0],.7,z)}
+const bend=x=>x>SL[0]&&x<SL[1]?Math.sin((x-SL[0])/(SL[1]-SL[0])*Math.PI*5)*1.8:0;
+function slide(){const w=SL[1]-SL[0],x=(SL[0]+SL[1])/2,q=new THREE.PlaneGeometry(w,2.8,160,1).rotateX(-Math.PI/2),a=q.attributes.position;
+  for(let i=0;i<a.count;i++)a.setZ(i,a.getZ(i)+bend(x+a.getX(i)));q.computeVertexNormals();
+  add(q,mat5('#4fb8ea',{shininess:200,specular:'#ffffff',flatShading:false}),x,.04,0)}
 const sliding=p=>run&&p.x>SL[0]&&p.x<SL[1]&&p.y<.4;
 const oldHud=hud;hud=function(){oldHud();if(mine())$('hud').textContent=$('hud').textContent.replace(/ · ⚑ \d+\/\d+/,'')};
 // snow crunch while walking, blade swish while skating, long hiss while sliding
@@ -309,7 +316,9 @@ function lakeIce(){const c=document.createElement('canvas');c.width=c.height=512
     for(let k=0;k<7;k++){an+=R(i*9+k)-.5;px+=Math.cos(an)*30;py+=Math.sin(an)*30;x.lineTo(px,py)}x.stroke()}
   for(let i=0;i<220;i++){x.globalAlpha=.08+R(i)*.3;x.beginPath();x.arc(R(i+1)*512,R(i+2)*512,1+R(i+3)**4*26,0,7);x.fill()}
   const base=new THREE.CanvasTexture(c);
-  floes.forEach(q=>{if(q.a>=SHORE)return;const map=base.clone();map.needsUpdate=true;map.wrapS=THREE.RepeatWrapping;map.repeat.x=Math.max(1,Math.round((q.b-q.a)/24));const m=add(new THREE.PlaneGeometry(q.b-q.a-1.2,26),new THREE.MeshPhongMaterial({map,color:'#cfeeff',transparent:true,
+  floes.forEach(q=>{if(q.a>=SHORE)return;const map=base.clone();map.needsUpdate=true;map.wrapS=THREE.RepeatWrapping;map.repeat.x=Math.max(1,Math.round((q.b-q.a)/24));const geo=new THREE.PlaneGeometry(q.b-q.a-1.2,26,1,52),a=geo.attributes.position;
+    for(let i=0;i<a.count;i++){const lx=a.getX(i),z=-5.5-a.getY(i);if(lx<0?riverA(q):riverB(q))a.setX(i,lx+skew(z))}
+    const m=add(geo,new THREE.MeshPhongMaterial({map,color:'#cfeeff',transparent:true,
     depthWrite:false,shininess:200,specular:'#ffffff'}),(q.a+q.b)/2,.012,-5.5);m.rotation.x=-Math.PI/2})}
 const oldStep=step;step=function(dt,t){
   if(!mine()||!g)return oldStep(dt,t);
@@ -365,7 +374,9 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     snow.forEach((s,n)=>{s.position.x=camX;const p=s.geometry.attributes.position;
       for(let i=0;i<p.count;i++){let y=p.getY(i)-dt*(.8+n*.9+i%5*.15),x=p.getX(i)-dt*(.7+Math.sin(now+i)*.5);if(y<-1)y+=16;if(x<-23)x+=46;p.setXY(i,x,y)}p.needsUpdate=true});
     live(now,dt);
-    bergsAfloat.forEach(({m,i})=>{const q=plats[i];if(!q)return;m.position.y=q.top;m.rotation.z=Math.sin(now*1.7+i)*.035});
+    bergsAfloat.forEach(({m,i})=>{const q=plats[i];if(!q)return;const on=[P,F].some(p=>p.x>q.a-.2&&p.x<q.b+.2&&Math.abs(p.y-q.top)<.25),j=on?1:.2;
+      m.position.y=q.top+Math.sin(now*19+i)*.025*j;m.position.x=(q.a+q.b)/2+Math.sin(now*31+i)*.05*j;
+      m.rotation.z=Math.sin(now*1.7+i)*.035+Math.sin(now*13)*.04*j;m.rotation.x=Math.sin(now*11+i)*.03*j});
     // the yeti: galloping, leaping the gaps, and sinking once you reach the shore
     const gone5=run&&P.x>=FINAL-4,on=floes.some(q=>yx>q.a&&yx<q.b);
     aurora.forEach(s=>{s.position.x=camX;const p=s.geometry.attributes.position;
@@ -377,14 +388,20 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     if(throwing)yeti.limbs.slice(2).forEach(a=>a.rotation.z=2.6);   // both arms up to throw
     else if(run&&yx>P.x-4.5)yeti.limbs[2].rotation.z=1.2+Math.sin(now*14)*1.1;   // claw swipe when close
     yeti.limbs.forEach(a=>a.low.rotation.z=a.bend+(a.arm?1:-1)*Math.max(0,Math.sin(now*9+a.o*Math.PI+1.4))*.9);
+    if(run&&see>=2.5){   // weaves across the road and faces the way it is going
+      const inS=yx>SL[0]&&yx<SL[1];
+      yeti.position.z=inS?bend(yx):Math.sin(yx*.35)*1.6;
+      const slope=inS?(bend(yx+.2)-bend(yx-.2))/.4:Math.cos(yx*.35)*.56;yeti.rotation.y=-Math.atan(slope)*1.3;
+      if(inS){yeti.position.y=-.55;yeti.rotation.z=.25;yeti.limbs.forEach(a=>{a.rotation.z=a.arm?-.9:1.5;a.low.rotation.z=a.bend})}}
     yeti.puffs.forEach((q,i)=>{const k=(now*1.8+i/22)%1;q.visible=on;q.position.set(-.3-k*2.6,.15+Math.sin(k*3.14)*(.4+R(i)*.7),(R(i+9)-.5)*2.4);q.scale.setScalar(.4+k*1.3*R(i+3))});
     yeti.rotation.z=Math.sin(now*9)*.07;yeti.rotation.y=0;
     if(!run){   // crouched over its meal, head down and chewing
-      yeti.position.set(DEER-.9,-.3,-6);yeti.rotation.z=-.3+Math.sin(now*5)*.06;
+      yeti.position.set(DEER-.9,-.3,DZ);yeti.rotation.z=-.3+Math.sin(now*5)*.06;
       yeti.limbs.forEach(a=>a.rotation.z=a.arm?.5:0);yeti.puffs.forEach(q=>q.visible=false)}
     else if(see<2.5){   // looks up and roars, then runs onto the path behind the players
       const k=Math.max(0,(see-1)/1.5);
-      yeti.position.set(DEER-.9+(yx-DEER+.9)*k,0,-6*(1-k));yeti.rotation.z=0;yeti.rotation.y=see<1.8?Math.PI:0;
+      yeti.position.set(DEER-.9+(yx-DEER+.9)*k,0,DZ*(1-k)+Math.sin(k*Math.PI)*2);yeti.rotation.z=0;
+      yeti.rotation.y=see<1?0:see<1.8?(see-1)/.8*Math.PI:Math.PI*(1+Math.min(1,k*2));   // turns right round
       if(!k)yeti.limbs.forEach((a,n)=>a.rotation.z=n>1?2.6:0)}yeti.jaw.rotation.z=-.15-.35*Math.max(0,Math.sin(now*2.3));
     [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],skate=run&&p.x<FINAL;blades[i].visible=skate&&!sliding(p);
       if(!skate)return;const w=Math.sin(now*6+i*2),air=p.y>.1;k.body.rotation.set(.35,0,0);
@@ -395,9 +412,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
       if(!sliding(p))return;   // sitting: legs forward, arms back
       k.position.y-=.35;k.body.rotation.set(-.3,0,0);
       k.limbs.forEach((l,n)=>{if(n<2){l.rotation.set(.7,0,(n%2?-1:1)*.3);l.joint.rotation.x=.2}else{l.rotation.set(-1.5,0,0);l.joint.rotation.x=.15}})});
-    side+=((run?lean:0)-side)*Math.min(1,dt*10);
-    [0,1].forEach(i=>{const p=i===me?P:F,z=BROKEN.find(([a,b])=>p.x>a&&p.x<b),t=i===me||solo?side:z?z[2]:0,k=kids[i];
-      k.position.z+=t*(t<0?2:1.1);k.rotation.x=t*.22});
+    [0,1].forEach(i=>{const p=i===me?P:F;kids[i].position.z+=bend(p.x)});   // stay inside the winding slide
     if(shake>0){shake-=dt;c.position.x+=Math.sin(now*70)*shake*.25;c.position.y+=Math.cos(now*55)*shake*.2}
   }
   render(s,c)};
