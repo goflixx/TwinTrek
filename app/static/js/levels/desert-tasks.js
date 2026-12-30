@@ -290,7 +290,7 @@ let vents=[],lava=null,fxLava=()=>{},beam=null,pits=[];
 const flat=(a,b)=>({a,b,top:0,t:'g'}),END=276;
 L.p.splice(0,L.p.length,...L.p.filter(q=>q.a<112).map(q=>Object.assign(q,{b:Math.min(q.b,112)})),flat(112,A),...span,flat(Z,END),
   ...L.p.filter(q=>q.b>END).map(q=>Object.assign(q,{a:Math.max(q.a,END)})));
-L.checks=L.checks.filter(c=>c.x<112).slice(0,1).concat([RUN,START,204.7].map(x=>({x,y:0})));
+L.checks=L.checks.filter(c=>c.x<112).slice(0,1).concat([RUN,START].map(x=>({x,y:0})));
 const FIRST=L.checks.findIndex(c=>c.x===START);
 // the run: the temple wakes up. Spikes, flame jets, a swinging log, falling rocks
 const trap=(t,x,o)=>Object.assign({t,x,y:0},o);
@@ -790,9 +790,9 @@ const oldStep=step;step=function(dt,t){
   else{   // on the snow: both walk and jump freely
     P.x=Math.max(IX-2.8,Math.min(IX+23.5,P.x));
     if(solo&&Math.abs(P.x-F.x)>1){const d=P.x-F.x;F.x+=Math.sign(d)*Math.min(Math.abs(d)-1,5*dt);F.tx=F.x;F.face=Math.sign(d)}
-    const here=p=>Math.abs(p.x-GATE)<1.5&&p.y<GY+.3;
-    say(here(P)&&here(F)?'Tap ✋ to go through the arch':here(P)||here(F)?'Both of you stand under the lantern arch':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
-    if(hand){hand=0;if(here(P)&&here(F)){if(solo||!me){if(!done){done=true;playing=false;finish(level+1)}}else send({t:'row',level,end:1})}}}
+    const here=p=>p.x>=GATE;   // walking through the arch finishes the map
+    say(here(P)||here(F)?'Waiting for your friend to cross':'❄ Snow land ❄ Walk and play. The lantern arch leads on');
+    if(!done&&(solo?here(P):!me&&here(P)&&here(F))){done=true;playing=false;finish(level+1)}}
   if(solo&&!land&&boarded[1-me]){F.x=F.tx=seat(1-me)+off;F.y=F.ty=deck;F.vy=0;if(!fly&&P.x<WX)say('Now your other child: climb the ladder and jump')}
 };
 // the voyage: both phones show one boat, plus spray, gulls, icebergs, a real hop ashore and a livelier snow land
