@@ -2,9 +2,10 @@
 // Task 2: skate across the breaking lake while the yeti chases.
 (()=>{
 const MAX=9.5,ACC=8,YV=7.2,LEAD=7.5,CHASE=22;   // walk first; the yeti attacks from here
-const SL=[98,111];   // sit-and-slide chute
+const SL=[98,160];   // long sit-and-slide, after the small river
+const DEER=30;       // the yeti is eating here, beside the path
 const L=course('Frostbite Lake','snow',k=>{
-  k.ground(20,0);k.gap(2.1);k.ground(157.9);   // small crack, so it can be jumped on foot        // one crack, then a long unbroken run
+  k.ground(96,0);k.gap(3);k.ground(81);   // small river to jump at 90        // one crack, then a long unbroken run
   k.check(101.3);k.check(4);                          // half way, and just before the icebergs
   for(let i=0;i<5;i++){k.gap(2.1);k.stone(3.6,0,{vy:.18,ph:i*1.7})}   // floating icebergs: jump and balance
   k.gap(2.1);k.ground(18)});
@@ -13,10 +14,7 @@ THEMES.snow=Object.assign({},THEMES.day,{top:'#132a4e',low:'#8fb0d0',fog:'#9db8d
 const floes=L.p.filter(q=>q.t==='g'),SHORE=floes[floes.length-1].a,mine=()=>LEVELS[level]===L;
 const FINAL=174;   // where the ice ends and the yeti can't follow
 // [floe, distance from its start, kind]. mound and slush slow you, spike kills, icicle falls
-const OB=[['mound',4],['log',28],['mound',80],['spike',141]].map(([t,x])=>({t,x}));
-// icebergs floating in three of the cracks: one bobs, one drifts across your path, one bursts up as you arrive
-OB.push({t:'stone',x:76.5},{t:'wall',x:84});   // jump over these
-OB.push({t:'bob',x:41.1},{t:'drift',x:130},{t:'rise',x:152});
+const OB=[['mound',4],['log',28],['stone',55],['wall',67]].map(([t,x])=>({t,x}));
 const BERG=['bob','drift','rise'];
 function bergs(dt,t){for(const o of OB){if(!BERG.includes(o.t)||!o.m)continue;let z=0;
   if(o.t==='bob')o.h=.95+.3*Math.sin(t*1.8);
@@ -30,8 +28,8 @@ function berg(m,kind){const pale=mat5('#eefaff',{emissive:'#35536a',shininess:12
   if(kind==='bob'){add(C(.55,1.5,5),pale,-.1,-.75,0,m);add(C(.35,1,5),blue,.4,-.9,.5,m);add(C(.3,.8,4),pale,-.45,-.85,-.6,m)}
   else if(kind==='drift'){lump(pale,.7,0,-.55,0,1,.8,1.1);lump(blue,.35,.3,-.3,.4,1,.9,1)}
   else for(let i=0;i<5;i++)add(C(.22,1.1+(i%2)*.4,4),i%2?pale:blue,-.5+i*.25,-.55-(i%2?0:.2),(i%3-1)*.5,m)}
-let v=0,yx=0,run=false,g,snow,yeti,trail=[],shake=0,clock=0,blades=[],waiting=false,critters=[],whales=[],aurora=[],smoke=[],throwing=0;
-const ATK=[54,135,163].map(x=>({x,t:0}));   // where the yeti's ice boulders land
+let see=0,v=0,yx=0,run=false,g,snow,yeti,trail=[],shake=0,clock=0,blades=[],waiting=false,critters=[],whales=[],aurora=[],smoke=[],throwing=0;
+const ATK=[];   // the yeti no longer throws ice   // where the yeti's ice boulders land
 const R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
 const mat5=(c,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
 const add=(geo,m,x,y,z,p=g)=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);q.castShadow=q.receiveShadow=true;p.add(q);return q};
@@ -179,7 +177,7 @@ function orca(){const a=new THREE.Group(),black=mat5('#111a24',{flatShading:fals
   return a}
 function wildlife(){critters=[];whales=[];
   // [kind, x, z, how far it walks, speed, size]
-  [['bear',27,-10,6,.5,1.25],['bear',24,-9,6,.5,.65],['walrus',54,-9,0,0,1],['walrus',57.5,-11,0,0,.8],['seal',83,-7.5,0,0,1],['seal',86,-9,0,0,.85],
+  [['walrus',54,-9,0,0,1],['walrus',57.5,-11,0,0,.8],['seal',83,-7.5,0,0,1],['seal',86,-9,0,0,.85],
    ['deer',108,-14,7,.4,1],['deer',111,-16,6,.35,.9],['deer',105,-17,5,.3,.7],['fox',134,-8,8,1.3,1],['hare',163,-7,5,1.4,1],['hare',166,-8.5,4,1.1,.85]]
   .forEach(([kind,x,z,len,speed,size],i)=>{const m=animal(kind);m.scale.setScalar(size);g.add(m);critters.push({m,kind,x,z,len,speed,k:i*1.7})});
   const o=owl();g.add(o);critters.push({m:o,kind:'owl',k:0,x:70});
@@ -230,6 +228,7 @@ function make(){
   add(B(.5,.35,3.4),white,L.door,3.55,-.7);for(const z of[-1.2,-.7,-.2])add(S(.17),new THREE.MeshBasicMaterial({color:'#ffd978'}),L.door,3.1,z);
   scenery(white);slide();lakeIce();broken();floating();wildlife();
   yeti=makeYeti();g.add(yeti);
+  const meal=animal('deer');meal.position.set(DEER+1.2,.35,-6);meal.rotation.set(1.45,.3,0);g.add(meal);
   ATK.forEach(a=>{a.rock=add(new THREE.DodecahedronGeometry(.6),mat5('#cfefff',{shininess:140,emissive:'#1b4a66'}),a.x,.45,0);});
   const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=32;const d=x.createRadialGradient(16,16,0,16,16,16);d.addColorStop(0,'#fff');d.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=d;x.fillRect(0,0,32,32);
   const map=new THREE.CanvasTexture(c);
@@ -253,10 +252,10 @@ function attack(dt){
     if(k<1)a.rock.rotation.z-=dt*9;else if(!a.landed){a.landed=true;shake=Math.max(shake,.4)}
     if(a.landed&&!a.hit&&Math.abs(P.x-a.x)<.75&&P.y<.8){   // tripped: the yeti pounces closer
       sfx('fall');return true}}}
-function reset(){throwing=0;ATK.forEach(a=>{a.t=0;a.hit=a.landed=false;a.rock.visible=false});const c=L.checks[cpi];run=cpi>0;waiting=run;v=0;if(run&&solo)F.x=F.tx=P.x-.9;yx=(run?c.x:CHASE)-LEAD;trail=[];OB.forEach(o=>{o.hit=false;o.drop=0;if(!BERG.includes(o.t))o.m.position.y=o.t==='icicle'?5.6:0})}
+function reset(){see=cpi>0?9:0;throwing=0;ATK.forEach(a=>{a.t=0;a.hit=a.landed=false;a.rock.visible=false});const c=L.checks[cpi];run=cpi>0;waiting=run;v=0;if(run&&solo)F.x=F.tx=P.x-.9;yx=(run?c.x:CHASE)-LEAD;trail=[];OB.forEach(o=>{o.hit=false;o.drop=0;if(!BERG.includes(o.t))o.m.position.y=o.t==='icicle'?5.6:0})}
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine()&&g)reset()};
 // broken ice: one side has caved in, tilt the phone to skate on the other side. side -1 = tilt left, 1 = tilt right
-const BROKEN=[[60,69,-1],[87,96,1],[112,121,-1]];
+const BROKEN=[];   // no broken-ice water patches
 let lean=0,side=0,hopY=0,camBlend=0;
 addEventListener('deviceorientation',e=>{const a=screen.orientation?.angle??window.orientation??0,
   r=a===90?e.beta:a===270||a===-90?-e.beta:e.gamma;if(r!=null)lean=r<-12?-1:r>12?1:0});
@@ -291,6 +290,7 @@ function slide(){const w=SL[1]-SL[0],x=(SL[0]+SL[1])/2,blue=mat5('#4fb8ea',{shin
   for(const z of[-1.5,1.5])add(new THREE.CylinderGeometry(.2,.2,w,8),rail,x,.15,z).rotation.z=Math.PI/2;
   for(const z of[-1.5,1.5])add(C(.25,1.4,6),blue,SL[0],.7,z)}
 const sliding=p=>run&&p.x>SL[0]&&p.x<SL[1]&&p.y<.4;
+const oldHud=hud;hud=function(){oldHud();if(mine())$('hud').textContent=$('hud').textContent.replace(/ · ⚑ \d+\/\d+/,'')};
 // snow crunch while walking, blade swish while skating, long hiss while sliding
 const oldFoot=footfall;footfall=function(t,p=1){
   if(!mine())return oldFoot(t,p);
@@ -315,7 +315,7 @@ const oldStep=step;step=function(dt,t){
   if(!mine()||!g)return oldStep(dt,t);
   const x0=P.x,y0=P.y,live=playing&&!(freeze>0);
   // walk through the snow first, then the yeti roars and attacks
-  if(live&&!run&&P.x>CHASE){run=true;yx=P.x-LEAD;shake=.8;tone(130,.9,'sawtooth',.25,55);grit(.9,.4,'lowpass',500,1)}
+  if(live&&!run&&P.x>CHASE){run=true;see=0;yx=P.x-LEAD;shake=.8;tone(130,.9,'sawtooth',.25,55);grit(.9,.4,'lowpass',500,1)}
   if(sliding(P))P.buf=0;   // no jumping while sitting
   const ice=run&&P.x<FINAL;
   oldStep(dt,t);
@@ -325,6 +325,7 @@ const oldStep=step;step=function(dt,t){
   if(window.devFlying?.()){v=0;shake=0;waiting=false;trail=[];yx=P.x-LEAD;ATK.forEach(a=>{a.t=0;a.landed=false;a.rock.visible=false});return}
   const safe=window.devSafe?.(),fail=()=>{if(safe)return false;sfx('fall');die();return true};
   // after a checkpoint the yeti holds back until someone moves
+  if(run&&see<2.5){see+=dt;yx=(solo?P.x:Math.min(P.x,F.x))-LEAD}   // it gets up and comes over
   if(waiting&&(keys.l||keys.r||P.buf>0||P.y>.1||F.x>L.checks[cpi].x+1.5))waiting=false;
   if(P.y<-.75){if(fail())return;P.y=.5;P.vy=7}   // into the freezing water
   if(ice){   // skating: speed builds while you hold →, fades when you let go, ← brakes
@@ -350,7 +351,7 @@ const oldStep=step;step=function(dt,t){
     trail.push([P.x,P.y]);if(trail.length>10)trail.shift();const[x,y]=trail[0];
     const goal=Math.min(x,P.x-(ice?.9:.6)),fx=F.x<goal-.3?Math.min(goal,F.x+16*dt):goal;
     Object.assign(F,{x:fx,tx:fx,y,ty:y,vy:0,face:1})}
-  if(chasing()&&!waiting){const back=solo?P.x:Math.min(P.x,F.x);
+  if(chasing()&&!waiting&&see>=2.5){const back=solo?P.x:Math.min(P.x,F.x);
     yx=Math.max(yx+(YV+(cpi>0?.2:0))*dt,back-LEAD);
     if(yx>P.x-1.3){if(safe)yx=P.x-LEAD;else{shake=.8;sfx('fall');return die()}}}
 };
@@ -370,14 +371,21 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     aurora.forEach(s=>{s.position.x=camX;const p=s.geometry.attributes.position;
       for(let i=0;i<p.count;i++)p.setY(i,(i<61?3:-3)+Math.sin(i%61*.25+now*.7+s.ph)*1.8);p.needsUpdate=true});
     smoke.forEach(s=>{const k=(now*.25+s.k)%1;s.position.set(s.base+k*1.5,5+k*3,-7);s.scale.setScalar(.6+k*1.4)});
-    yeti.visible=run&&!window.devFlying?.();
+    yeti.visible=!window.devFlying?.();
     yeti.position.set(yx,gone5?Math.max(-4.5,yeti.position.y-dt*2.5):hopY+=((on?Math.abs(Math.sin(now*9))*.25:1.3)-hopY)*Math.min(1,dt*14),0);
     yeti.limbs.forEach(a=>a.rotation.z=Math.sin(now*9+a.o*Math.PI)*.75);
     if(throwing)yeti.limbs.slice(2).forEach(a=>a.rotation.z=2.6);   // both arms up to throw
     else if(run&&yx>P.x-4.5)yeti.limbs[2].rotation.z=1.2+Math.sin(now*14)*1.1;   // claw swipe when close
     yeti.limbs.forEach(a=>a.low.rotation.z=a.bend+(a.arm?1:-1)*Math.max(0,Math.sin(now*9+a.o*Math.PI+1.4))*.9);
     yeti.puffs.forEach((q,i)=>{const k=(now*1.8+i/22)%1;q.visible=on;q.position.set(-.3-k*2.6,.15+Math.sin(k*3.14)*(.4+R(i)*.7),(R(i+9)-.5)*2.4);q.scale.setScalar(.4+k*1.3*R(i+3))});
-    yeti.rotation.z=Math.sin(now*9)*.07;yeti.jaw.rotation.z=-.15-.35*Math.max(0,Math.sin(now*2.3));
+    yeti.rotation.z=Math.sin(now*9)*.07;yeti.rotation.y=0;
+    if(!run){   // crouched over its meal, head down and chewing
+      yeti.position.set(DEER-.9,-.3,-6);yeti.rotation.z=-.3+Math.sin(now*5)*.06;
+      yeti.limbs.forEach(a=>a.rotation.z=a.arm?.5:0);yeti.puffs.forEach(q=>q.visible=false)}
+    else if(see<2.5){   // looks up and roars, then runs onto the path behind the players
+      const k=Math.max(0,(see-1)/1.5);
+      yeti.position.set(DEER-.9+(yx-DEER+.9)*k,0,-6*(1-k));yeti.rotation.z=0;yeti.rotation.y=see<1.8?Math.PI:0;
+      if(!k)yeti.limbs.forEach((a,n)=>a.rotation.z=n>1?2.6:0)}yeti.jaw.rotation.z=-.15-.35*Math.max(0,Math.sin(now*2.3));
     [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],skate=run&&p.x<FINAL;blades[i].visible=skate&&!sliding(p);
       if(!skate)return;const w=Math.sin(now*6+i*2),air=p.y>.1;k.body.rotation.set(.35,0,0);
       k.limbs.forEach((l,n)=>{const d=n%2?-1:1;if(n<2){l.rotation.set(air?-.8:d*w*.6,0,air?0:d*.18);l.joint.rotation.x=air?1.3:.45}else{l.rotation.set(air?-2:-d*w*1,0,d*.25);l.joint.rotation.x=-.3}})});
