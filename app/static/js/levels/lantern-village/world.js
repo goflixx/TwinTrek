@@ -550,15 +550,18 @@ art[0]=(()=>{const c=document.createElement('canvas'),W=c.width=480,H=c.height=3
 build(0);cards();
 })();
 
-// ---------- Map 1, before the apple task: a food shop and two guard dogs ----------
+// ---------- Map 1, before and among the apple trees: a food shop and two guard dogs ----------
 (()=>{
-// food goes in the bag (one slot each). Tap it to hold it, then press ✋ beside a dog: it stays quiet for 1 minute
-const SHOP=1.5,COST=5,QUIET=60000,ZONE=[4.8,10.8],HOMES=[7.6,9.6],mine=()=>level===0;
-let dogs=[],held=false,hand=null;
+// Food goes in the bag (one slot each). Tap it to hold it: dogs hold back for 7 seconds. Press ✋ to feed (quiet for 1 minute).
+const SHOP=1.5,COST=5,QUIET=60000,WAIT=7000,CALM=5000,mine=()=>level===0;
+const MINX=3.5,MAXX=21.3,MINZ=-3.2,MAXZ=1.6,SEE=6;   // never past the last apple tree (x 22)
+const HOMES=[[8,-1.8],[17,-2.2]];
+let dogs=[],held=false,heldAt=0,friendAt=0,hand=null,calm=0,sent=0,toldAt=0;
 const say=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
-const M=c=>new THREE.MeshLambertMaterial({color:c});
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
 function part(g,geo,c,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,M(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;g.add(m);return m}
-const ball=()=>new THREE.SphereGeometry(1,14,10),box=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+const ball=()=>new THREE.SphereGeometry(1,20,14),box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),rod=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,12);
+const joint=(p,x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g};
 function food(){const g=new THREE.Group();part(g,ball(),'#a4512a',0,0,0,.14,.1,.1);part(g,box(.18,.04,.04),'#f4ead6',.19,0,0);part(g,ball(),'#f4ead6',.29,0,0,.045,.045,.045);return g}
 function shop(){const g=new THREE.Group();g.position.set(SHOP,0,-2.4);world.add(g);
   for(const x of[-1.2,1.2])for(const z of[-.5,.4])part(g,box(.12,2.4,.12),'#6e4a28',x,1.2,z);
@@ -567,38 +570,90 @@ function shop(){const g=new THREE.Group();g.position.set(SHOP,0,-2.4);world.add(
   for(let i=0;i<8;i++){const f=food();f.position.set(-.95+(i%4)*.55,1.07+(i>3?.17:0),i>3?-.05:.3);g.add(f)}
   const c=document.createElement('canvas');c.width=256;c.height=76;const q=c.getContext('2d');q.fillStyle='#5a3418';q.fillRect(0,0,256,76);q.fillStyle='#ffe9b0';q.font='700 36px sans-serif';q.textAlign='center';q.fillText('FOOD  🪙 '+COST,128,52);
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.53),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));sign.position.set(0,2.05,.48);g.add(sign)}
-function dog(x,i){const g=new THREE.Group(),fur=i?'#3b2f2a':'#9a6a3c',dark='#1d1512';
-  part(g,ball(),fur,0,.52,0,.46,.25,.22);part(g,ball(),fur,.26,.58,0,.24,.27,.23);
-  const head=new THREE.Group();head.position.set(.46,.82,0);g.add(head);
-  part(head,ball(),fur,0,0,0,.2,.18,.17);part(head,ball(),i?'#5a473c':'#c49362',.18,-.05,0,.14,.09,.1);part(head,ball(),dark,.31,-.04,0,.04,.04,.045);
-  for(const z of[-.11,.11]){part(head,new THREE.ConeGeometry(.07,.17,8),fur,-.03,.18,z);part(head,ball(),dark,.14,.05,z*.75,.025,.025,.025)}
-  const legs=[];for(const lx of[-.28,.28])for(const z of[-.13,.13]){const l=new THREE.Group();l.position.set(lx,.45,z);g.add(l);part(l,new THREE.CylinderGeometry(.06,.045,.42,8),fur,0,-.21,0);part(l,ball(),dark,.03,-.43,0,.08,.04,.06);legs.push(l)}
-  const tail=new THREE.Group();tail.position.set(-.43,.62,0);g.add(tail);part(tail,new THREE.CylinderGeometry(.025,.06,.4,8),fur,-.1,.15,0).rotation.z=.6;
-  g.position.set(x,0,0);g.rotation.y=Math.PI;world.add(g);return{g,head,legs,tail,home:x,quiet:0}}
-const count=()=>S.food||0;
+function dog([x,z],i){const g=new THREE.Group(),fur=i?'#2f2622':'#a9713c',light=i?'#8a6440':'#e2bd8a',dark='#140f0d';
+  const body=joint(g,0,0,0);
+  part(body,ball(),fur,-.02,.55,0,.4,.21,.19);part(body,ball(),fur,.23,.58,0,.25,.27,.22);part(body,ball(),fur,-.3,.56,0,.22,.22,.2);
+  part(body,ball(),light,.3,.49,0,.18,.19,.17);part(body,ball(),light,0,.45,0,.32,.12,.15);
+  part(body,rod(.11,.16,.32),fur,.42,.74,0).rotation.z=-.75;
+  const collar=part(body,new THREE.TorusGeometry(.13,.028,8,20),'#c62828',.45,.77,0);collar.rotation.set(Math.PI/2,-.75,0);
+  part(body,ball(),'#f2c230',.56,.69,0,.04,.04,.04);
+  const head=joint(body,.54,.9,0);
+  part(head,ball(),fur,0,0,0,.18,.17,.16);part(head,rod(.07,.11,.22),light,.17,-.04,0).rotation.z=-Math.PI/2;
+  part(head,ball(),dark,.29,-.015,0,.045,.04,.055);
+  const jaw=joint(head,.06,-.09,0);part(jaw,ball(),light,.1,-.02,0,.13,.035,.075);part(jaw,ball(),'#e8707c',.14,.005,0,.09,.012,.045);
+  for(const t of[-.045,.045])part(head,new THREE.ConeGeometry(.014,.05,6),'#fffdf4',.22,-.1,t).rotation.z=Math.PI;
+  for(const s of[-1,1]){const ear=part(head,new THREE.ConeGeometry(.075,.2,10),fur,-.04,.18,s*.1,1,1,.55);ear.rotation.set(s*.25,0,.15);
+    part(head,ball(),'#f7f1e6',.135,.045,s*.085,.032,.032,.028);part(head,ball(),'#3a2008',.158,.045,s*.09,.02,.022,.018);part(head,ball(),'#ffffff',.176,.054,s*.092,.006,.006,.006);
+    part(head,ball(),dark,.13,.085,s*.085,.045,.012,.035)}
+  const legs=[];for(const[lx,s]of[[.27,1],[.27,-1],[-.3,1],[-.3,-1]]){const hip=joint(body,lx,.52,s*.13);
+    part(hip,ball(),fur,0,-.03,0,.09,.13,.07);part(hip,rod(.065,.045,.24),fur,0,-.14,0);
+    const knee=joint(hip,0,-.26,0);part(knee,rod(.044,.035,.22),light,0,-.1,0);part(knee,ball(),light,.035,-.22,0,.085,.042,.062);
+    for(const t of[-.03,0,.03])part(knee,ball(),dark,.11,-.23,t,.012,.01,.01);hip.knee=knee;legs.push(hip)}
+  const tail=joint(body,-.47,.64,0);let p=tail;for(let k=0;k<4;k++){const s=joint(p,k?-.1:0,0,0);s.rotation.z=k?-.22:-.5;part(s,rod(.045-k*.007,.052-k*.007,.13),k===3?light:fur,-.055,0,0).rotation.z=Math.PI/2;p=s}
+  g.position.set(x,0,z);g.scale.setScalar(1.08);world.add(g);
+  return{g,body,head,jaw,legs,tail,home:[x,z],tx:x,tz:z,x,z,r:0,mode:0,quiet:0,next:0,bark:0}}
+// sound, made in code like the rest of the game's sounds
+function woof(v){tone(420,.11,'sawtooth',.22*v,190);tone(210,.12,'square',.1*v,110);grit(.09,.45*v,'bandpass',900,2)}
+function growl(v){tone(95,.5,'sawtooth',.12*v,75);grit(.45,.14*v,'lowpass',320,1)}
+// each character has its own food; it is never shared with the friend
+let stock=[0,0],owner=0;
+const count=()=>stock[me]||0;
+const hold=v=>{if(held===v)return;held=v;heldAt=performance.now();send({t:'holding',level,v})};
 Bag.add(()=>mine()?Array(count()).fill('🍖 Food'):[]);
-Bag.use(item=>{if(!mine()||!item.startsWith('🍖'))return;held=!held;say(held?'🍖 Food in your hand. Press ✋ near a dog':'Food put back');return true});
+Bag.use(item=>{if(!mine()||!item.startsWith('🍖'))return;hold(!held);say(held?'🍖 Feed the dog within 7 seconds':'Food put back');return true});
 function buy(){if(Bag.full())return say('Your bag is full');
   // a player with too few coins gets it free, so nobody is stuck at the start
   const cost=S.coins>=COST?COST:0;
-  S.coins-=cost;S.add-=cost;S.food=count()+1;sfx('coin');save();hud();Bag.show();say(cost?'🍖 Food added to your bag':'🍖 Free food added to your bag')}
+  S.coins-=cost;S.add-=cost;stock[me]=count()+1;sfx('coin');save();hud();Bag.show();say(cost?'🍖 Food added to your bag':'🍖 Free food added to your bag')}
+const feed=i=>{const d=dogs[i];if(d)d.quiet=performance.now()+QUIET};
 const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
-    if(held&&count()){const i=dogs.findIndex(d=>Math.abs(d.g.position.x-P.x)<2.2&&d.quiet<performance.now());
-      if(i>=0){dogs[i].quiet=performance.now()+QUIET;S.food=count()-1;held=false;save();Bag.show();sfx('button');send({t:'feed',level,i});say('🐶 Quiet for 1 minute');return}}
+    if(held&&count()){const i=dogs.findIndex(d=>Math.hypot(d.x-P.x,d.z)<2.3&&d.quiet<performance.now());
+      if(i>=0){feed(i);stock[me]=count()-1;hold(false);save();Bag.show();sfx('button');send({t:'feed',level,i});say('🐶 Quiet for 1 minute');return}}
     if(Math.abs(P.x-SHOP)<1.6&&P.y<1)return buy()}
   oldAct()};
-const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='feed'&&mine()&&m.level===level&&dogs[m.i])dogs[m.i].quiet=performance.now()+QUIET})};
-const oldBuild=build;build=function(n){dogs=[];held=false;hand=null;oldBuild(n);if(!mine())return;shop();dogs=HOMES.map(dog);hand=food();hand.visible=false;world.add(hand)};
-const oldRestart=restart;restart=function(a){oldRestart(a);dogs.forEach(d=>d.g.position.x=d.home)};
+const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(!mine()||m.level!==level)return;
+  if(m.t==='feed')feed(m.i);
+  else if(m.t==='holding')friendAt=m.v?performance.now():0;
+  else if(m.t==='dogs'&&!solo&&me)m.d.forEach(([x,z,r,mode],i)=>{if(dogs[i])Object.assign(dogs[i],{tx:x,tz:z,r,mode})})})};
+function reset(){calm=performance.now()+CALM;dogs.forEach(d=>{[d.x,d.z]=d.home;d.tx=d.x;d.tz=d.z;d.mode=0;d.next=0})}
+const oldBuild=build;build=function(n){stock=[0,0];dogs=[];held=false;friendAt=0;hand=null;oldBuild(n);if(!mine())return;shop();dogs=HOMES.map(dog);reset();hand=food();hand.visible=false;world.add(hand)};
+const oldRestart=restart;restart=function(a){oldRestart(a);held=false;friendAt=0;reset()};
+// the host decides where the dogs go, so both phones see the same thing
+function think(d,i,dt,now){
+  if(d.quiet>now){d.mode=3;return}
+  const kidsNow=[{p:P,at:held?heldAt:0},{p:F,at:solo?0:friendAt}].slice(0,solo?1:2);
+  const near=now<calm?null:kidsNow.filter(k=>k.p.x>MINX-1&&k.p.x<MAXX+.4&&k.p.y<2&&Math.hypot(k.p.x-d.x,d.z)<SEE).sort((a,b)=>Math.abs(a.p.x-d.x)-Math.abs(b.p.x-d.x))[0];
+  let gx,gz,speed,stop=.12;
+  if(near){const waiting=near.at&&now-near.at<WAIT;gx=near.p.x+(i?.25:-.25);gz=0;speed=waiting?1.6:2.7;stop=waiting?1.35:.12;d.mode=waiting?2:1}
+  else{if(now>d.next){d.next=now+1800+Math.random()*3000;d.gx=MINX+Math.random()*(MAXX-MINX);d.gz=MINZ+Math.random()*(MAXZ-MINZ)}gx=d.gx;gz=d.gz;speed=1.2;d.mode=0}
+  gx=Math.max(MINX,Math.min(MAXX,gx));const dx=gx-d.x,dz=gz-d.z,len=Math.hypot(dx,dz);
+  if(len>stop){const go=Math.min(len-stop,speed*dt);d.x+=dx/len*go;d.z+=dz/len*go;d.r=Math.atan2(-dz,dx)}
+  else{if(near)d.r=Math.atan2(-(0-d.z),near.p.x-d.x);else d.mode=4}}
 const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!dogs.length)return;
-  if(hand){hand.visible=held&&count()>0;if(hand.visible){const h=kids[me].limbs[2].fingers;h.updateWorldMatrix(true,false);h.getWorldPosition(hand.position);hand.position.z+=.1}}
-  const now=performance.now(),inZone=p=>p.x>ZONE[0]&&p.x<ZONE[1]&&p.y<2;
-  for(const d of dogs){const p=d.g.position,quiet=d.quiet>now;
-    const prey=quiet?null:[P,F].filter(inZone).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
-    const goal=prey?prey.x:d.home,dx=goal-p.x,go=Math.abs(dx)>.15;
-    if(go){p.x+=Math.sign(dx)*Math.min(Math.abs(dx),(prey?2.6:1.2)*dt);d.g.rotation.y=dx>0?0:Math.PI}
-    p.y=quiet?-.16:0;   // a fed dog sits down
-    d.legs.forEach((l,n)=>l.rotation.z=go?Math.sin(t*(prey?18:9)+(n%3?Math.PI:0))*.6:quiet?1.2:0);
-    d.tail.rotation.x=Math.sin(t*(quiet?10:3))*.5;d.head.rotation.z=prey?Math.sin(t*14)*.18:quiet?-.1:0;
-    if(playing&&freeze<=0&&!quiet&&inZone(P)&&P.y<.9&&Math.abs(P.x-p.x)<.6){say('🐶 The dog bit you! Feed it first');die();return}}};
+  const now=performance.now(),host=solo||!me;
+  // switching child on one phone: put the food away and show that child's own bag
+  if(owner!==me){owner=me;hold(false);Bag.show()}
+  if(held&&!count())hold(false);
+  if(hand){hand.visible=held;if(held){const h=kids[me].limbs[2].fingers;h.updateWorldMatrix(true,false);h.getWorldPosition(hand.position);hand.position.z+=.1}}
+  if(held&&now-heldAt>WAIT&&now-toldAt>5000&&dogs.some(d=>d.mode===1)){toldAt=now;say('🐶 Too late! The dog is attacking')}
+  dogs.forEach((d,i)=>{const ox=d.g.position.x,oz=d.g.position.z;
+    if(host){if(playing&&freeze<=0)think(d,i,dt,now);d.tx=d.x;d.tz=d.z}
+    else{const k=Math.min(1,dt*12);d.x+=(d.tx-d.x)*k;d.z+=(d.tz-d.z)*k}
+    const moved=Math.hypot(d.x-ox,d.z-oz)/Math.max(dt,.001),go=moved>.2,run=moved>2,sit=d.quiet>now;
+    d.g.position.set(d.x,go?Math.abs(Math.sin(t*(run?11:7)))*(run?.08:.025):0,d.z);
+    let turn=d.r-d.g.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));d.g.rotation.y+=turn*Math.min(1,dt*9);
+    d.body.rotation.z=sit?.38:0;d.body.position.y=sit?-.12:0;
+    d.legs.forEach((l,n)=>{const q=t*(run?15:8)+[0,Math.PI,Math.PI,0][n]+(run&&n>1?.8:0),rear=n>1;
+      l.rotation.z=sit?(rear?1.25:-.38):go?Math.sin(q)*(run?.75:.42):0;l.knee.rotation.z=sit?(rear?-1.9:0):go?-Math.max(0,Math.cos(q))*.8:0});
+    d.tail.rotation.y=Math.sin(t*(sit?11:4)+i)*(d.mode===1?.1:.5);
+    d.head.rotation.z=d.mode===4?-.55+Math.sin(t*5)*.06:d.mode===2?-.15:Math.sin(t*1.7+i)*.08;d.head.rotation.y=d.mode===0?Math.sin(t*.9+i*2)*.35:0;
+    d.jaw.rotation.z=d.mode===1?-.25-Math.abs(Math.sin(t*9))*.35:sit||run?-.2-Math.abs(Math.sin(t*7))*.1:0;
+    const loud=Math.max(0,1-Math.abs(d.x-P.x)/12);
+    if(playing&&loud&&now>d.bark&&!sit){
+      if(d.mode===1){woof(loud);setTimeout(()=>woof(loud*.8),170);d.bark=now+600+Math.random()*400}
+      else if(d.mode===2){growl(loud);d.bark=now+900}
+      else{if(Math.random()<.35)woof(loud*.45);d.bark=now+3500+Math.random()*3000}}
+    const safe=now<calm||sit||held&&now-heldAt<WAIT;
+    if(playing&&freeze<=0&&!safe&&P.y<.9&&Math.hypot(d.x-P.x,d.z)<.65){woof(1);say('🐶 The dog bit you!');calm=now+CALM;die()}});
+  if(host&&!solo&&now-sent>100){sent=now;send({t:'dogs',level,d:dogs.map(d=>[+d.x.toFixed(2),+d.z.toFixed(2),+d.r.toFixed(2),d.quiet>now?3:d.mode])})}};
 })();
