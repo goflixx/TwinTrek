@@ -556,7 +556,7 @@ build(0);cards();
 const SHOP=1.5,COST=5,QUIET=60000,WAIT=7000,CALM=5000,mine=()=>level===0;
 const MINX=3.5,MAXX=21.3,MINZ=-3.2,MAXZ=1.6,SEE=6;   // never past the last apple tree (x 22)
 const HOMES=[[8,-1.8],[17,-2.2]];
-let dogs=[],held=false,heldAt=0,friendAt=0,hand=null,calm=0,sent=0,toldAt=0;
+let dogs=[],held=false,heldAt=0,friendAt=0,hand=null,calm=0,sent=0;
 const say=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
 const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
 function part(g,geo,c,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,M(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;g.add(m);return m}
@@ -593,7 +593,13 @@ function dog([x,z],i){const g=new THREE.Group(),fur=i?'#2f2622':'#a9713c',light=
   g.position.set(x,0,z);g.scale.setScalar(1.08);world.add(g);
   return{g,body,head,jaw,legs,tail,home:[x,z],tx:x,tz:z,x,z,r:0,mode:0,quiet:0,next:0,bark:0}}
 // sound, made in code like the rest of the game's sounds
-function woof(v){tone(420,.11,'sawtooth',.22*v,190);tone(210,.12,'square',.1*v,110);grit(.09,.45*v,'bandpass',900,2)}
+// a bark: a rough voice that jumps up and drops, shaped like an open mouth, with a burst of breath
+function woof(v,p=1){try{ac.resume()}catch{}if(!ac||ac.state!=='running')return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();p*=.92+Math.random()*.16;
+  o.type='sawtooth';o.frequency.setValueAtTime(260*p,t);o.frequency.exponentialRampToValueAtTime(520*p,t+.035);o.frequency.exponentialRampToValueAtTime(170*p,t+.17);
+  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(Math.max(.002,.9*v),t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.19);
+  for(const[f,q]of[[650,4],[1400,6],[2600,8]]){const x=ac.createBiquadFilter();x.type='bandpass';x.frequency.value=f*p;x.Q.value=q;o.connect(x).connect(g)}
+  g.connect(ac.destination);o.start(t);o.stop(t+.2);grit(.1,.35*v,'bandpass',1100*p,1.5)}
+const barks=(v,n)=>{for(let k=0;k<n;k++)setTimeout(()=>woof(v,k%2?.9:1),k*230)};
 function growl(v){tone(95,.5,'sawtooth',.12*v,75);grit(.45,.14*v,'lowpass',320,1)}
 // each character has its own food; it is never shared with the friend
 let stock=[0,0],owner=0;
@@ -635,7 +641,6 @@ const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!dogs.length)re
   if(owner!==me){owner=me;hold(false);Bag.show()}
   if(held&&!count())hold(false);
   if(hand){hand.visible=held;if(held){const h=kids[me].limbs[2].fingers;h.updateWorldMatrix(true,false);h.getWorldPosition(hand.position);hand.position.z+=.1}}
-  if(held&&now-heldAt>WAIT&&now-toldAt>5000&&dogs.some(d=>d.mode===1)){toldAt=now;say('🐶 Too late! The dog is attacking')}
   dogs.forEach((d,i)=>{const ox=d.g.position.x,oz=d.g.position.z;
     if(host){if(playing&&freeze<=0)think(d,i,dt,now);d.tx=d.x;d.tz=d.z}
     else{const k=Math.min(1,dt*12);d.x+=(d.tx-d.x)*k;d.z+=(d.tz-d.z)*k}
@@ -650,10 +655,10 @@ const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!dogs.length)re
     d.jaw.rotation.z=d.mode===1?-.25-Math.abs(Math.sin(t*9))*.35:sit||run?-.2-Math.abs(Math.sin(t*7))*.1:0;
     const loud=Math.max(0,1-Math.abs(d.x-P.x)/12);
     if(playing&&loud&&now>d.bark&&!sit){
-      if(d.mode===1){woof(loud);setTimeout(()=>woof(loud*.8),170);d.bark=now+600+Math.random()*400}
-      else if(d.mode===2){growl(loud);d.bark=now+900}
-      else{if(Math.random()<.35)woof(loud*.45);d.bark=now+3500+Math.random()*3000}}
+      if(d.mode===1){barks(loud,3);d.bark=now+900+Math.random()*400}
+      else if(d.mode===2){growl(loud);barks(loud*.6,1);d.bark=now+1100}
+      else{barks(loud*.6,2);d.bark=now+2500+Math.random()*2500}}
     const safe=now<calm||sit||held&&now-heldAt<WAIT;
-    if(playing&&freeze<=0&&!safe&&P.y<.9&&Math.hypot(d.x-P.x,d.z)<.65){woof(1);say('🐶 The dog bit you!');calm=now+CALM;die()}});
+    if(playing&&freeze<=0&&!safe&&P.y<.9&&Math.hypot(d.x-P.x,d.z)<.65){barks(1,2);calm=now+CALM;die()}});
   if(host&&!solo&&now-sent>100){sent=now;send({t:'dogs',level,d:dogs.map(d=>[+d.x.toFixed(2),+d.z.toFixed(2),+d.r.toFixed(2),d.quiet>now?3:d.mode])})}};
 })();
