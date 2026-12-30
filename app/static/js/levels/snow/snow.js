@@ -12,10 +12,10 @@ L.noDoor=true;L.door=L.end-4;L.reach=3;window.TwinTrekLevels.push(L);
 THEMES.snow=Object.assign({},THEMES.day,{top:'#132a4e',low:'#8fb0d0',fog:'#9db8d2',sun:'#e8f1ff',power:.75,hemi:.75,under:'#6f8598'});
 const floes=L.p.filter(q=>q.t==='g'),SHORE=floes[floes.length-1].a,mine=()=>LEVELS[level]===L;
 // [floe, distance from its start, kind]. mound and slush slow you, spike kills, icicle falls
-const OB=[[0,10,'mound'],[1,3.5,'slush'],[1,9.5,'log'],[3,8.3,'crack'],[3,18,'icicle'],[5,9,'spike']]
+const OB=[[0,10,'mound'],[1,9.5,'log'],[3,8.3,'crack'],[5,11,'spike']]
   .map(([f,d,t])=>({t,x:floes[f].a+d}));
 let v=0,yx=0,run=false,g,snow,yeti,trail=[],shake=0,clock=0,blades=[],aurora=[],smoke=[],throwing=0;
-const ATK=[54,110,162].map(x=>({x,t:0}));   // where the yeti's ice boulders land
+const ATK=[54,111,162].map(x=>({x,t:0}));   // where the yeti's ice boulders land
 const R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
 const mat5=(c,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
 const add=(geo,m,x,y,z,p=g)=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);q.castShadow=q.receiveShadow=true;p.add(q);return q};
@@ -35,8 +35,49 @@ function floe(q,n,ice,edge){   // jagged broken slab seen from above, top at y=0
   const s=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)));
   add(new THREE.ExtrudeGeometry(s,{depth:.7,bevelEnabled:false}),[ice,edge],0,-.7,0).rotation.x=-Math.PI/2;
   for(const x of[q.a+.15,q.b-.15])for(let i=0;i<7;i++)add(C(.08,.3+R(n+i)*.5,5),edge,x,-.8,-3+i*.75).rotation.x=Math.PI}
-function pine(x,z,s,snowM){add(new THREE.CylinderGeometry(.12*s,.18*s,s,6),mat5('#4c362a'),x,s*.5,z);
-  for(let t=0;t<4;t++){const r=(1.25-t*.23)*s,y=(1.1+t*.62)*s;add(C(r,1.1*s,9),mat5(t%2?'#22473c':'#2b5446'),x,y,z);add(C(r*.68,.55*s,9),snowM,x,y+.3*s,z)}}
+// winter woodland: bare branching trees, birches and ragged spruces, joined into a few meshes so phones stay fast
+function forest(end){
+  const parts={},up=new THREE.Vector3(0,1,0),m=new THREE.Matrix4(),q=new THREE.Quaternion();
+  let n=0;const r=()=>R(++n*3.17);
+  const put=(col,geo,pos,quat,sc)=>{const g2=geo.index?geo.toNonIndexed():geo.clone();g2.applyMatrix4(m.compose(pos,quat,sc));(parts[col]||=[]).push(g2)};
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z),one=V(1,1,1);
+  const limb=new THREE.CylinderGeometry(.62,1,1,5,1,true).translate(0,.5,0),clump=new THREE.IcosahedronGeometry(1,0);
+  function branch(from,dir,len,rad,depth,bark){
+    q.setFromUnitVectors(up,dir);put(bark,limb,from,q,V(rad,len,rad));
+    const tip=from.clone().addScaledVector(dir,len);
+    if(depth<2&&Math.abs(dir.y)<.9)put('#f2f7fc',clump,from.clone().addScaledVector(dir,len*.6).add(V(0,rad,0)),q.identity(),V(len*.22,rad*.9,rad*1.8));   // snow lying on the branch
+    if(!depth)return;
+    for(let k=0;k<3;k++){const d=dir.clone().add(V(r()*1.8-.9,r()*.9-.2,r()*1.2-.6)).normalize();
+      branch(k?from.clone().addScaledVector(dir,len*(.45+r()*.5)):tip,d,len*(.6+r()*.2),rad*.55,depth-1,bark)}}
+  for(let i=0;i<84;i++){const x=-18+i*(end+44)/84+r()*3,z=-22-r()*10,h=.75+r()*.7,base=V(x,-.2,z),kind=r();
+    if(kind<.3)branch(base,V(r()*.2-.1,1,0).normalize(),2.1*h,.2*h,3,'#4a3b32');
+    else if(kind<.48){branch(base,V(r()*.16-.08,1,0).normalize(),2.9*h,.11*h,2,'#d9d6cc');   // birch
+      for(let k=0;k<4;k++)put('#33302c',limb,V(x,(.4+k*.6+r()*.2)*h,z),q.identity(),V(.115*h,.07,.115*h))}
+    else{put('#3d2d24',limb,base,q.identity(),V(.16*h,4.6*h,.16*h));   // ragged spruce with drooping boughs
+      for(let k=0;k<26;k++){const t=k/26,a=k*2.4+r(),len=(1.35-t*1.1)*h*(.7+r()*.6),dir=V(Math.cos(a),-.25-r()*.2,Math.sin(a)).normalize(),
+          mid=V(x,(.8+t*3.8)*h,z).addScaledVector(dir,len*.5);
+        q.setFromUnitVectors(V(1,0,0),dir);put(k%3?'#1f3a35':'#2c4a40',clump,mid,q,V(len*.62,.13*h,len*.28));
+        if(r()<.6)put('#e6eff6',clump,mid.clone().add(V(0,.13*h,0)),q,V(len*.42,.08*h,len*.2))}}
+    if(i%3==0)for(let k=0;k<4;k++)put('#e9f1f8',clump,V(x+r()*3-1.5,-.3,z+2+r()),q.identity(),V(.5+r()*.6,.3+r()*.3,.6))}
+  for(const[col,list]of Object.entries(parts)){const out=new THREE.BufferGeometry();
+    for(const a of['position','normal']){const d=new Float32Array(list.reduce((t,x)=>t+x.attributes[a].array.length,0));let o=0;
+      for(const x of list){d.set(x.attributes[a].array,o);o+=x.attributes[a].array.length}out.setAttribute(a,new THREE.BufferAttribute(d,3))}
+    add(out,mat5(col,{emissive:'#0c141d'}),0,0,0).castShadow=false}}
+// one continuous mountain range: layered noise gives ridges, shoulders and valleys instead of separate spikes
+function range(end){
+  const hash=(x,y)=>{const v=Math.sin(x*127.1+y*311.7)*43758.5453;return v-Math.floor(v)},
+    noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,a=u*u*(3-2*u),b=v*v*(3-2*v),
+      L1=(p,q,t)=>p+(q-p)*t;return L1(L1(hash(i,j),hash(i+1,j),a),L1(hash(i,j+1),hash(i+1,j+1),a),b)},
+    W=end+190,D=48,geo=new THREE.PlaneGeometry(W,D,Math.round(W/1.6),32).rotateX(-Math.PI/2),p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),t=(D/2-z)/D;let f=0,amp=1,fr=.035;
+    for(let o=0;o<5;o++){const v=noise(x*fr+o*9,z*fr);f+=(o<3?1-Math.abs(v*2-1):v)*amp;amp*=.5;fr*=2.1}
+    p.setY(i,Math.max(0,Math.pow(f/1.94,2.2)*34*Math.sin(Math.min(1,t*1.25)*Math.PI*.62)))}
+  geo.computeVertexNormals();
+  const nr=geo.attributes.normal,col=[],haze=new THREE.Color('#8fb0d0'),rock=new THREE.Color('#56667c'),snowC=new THREE.Color('#f2f7fd'),c=new THREE.Color();
+  for(let i=0;i<p.count;i++){const y=p.getY(i),cover=Math.min(1,Math.max(0,(nr.getY(i)-.5)*3.2+(y-12)*.03+noise(p.getX(i)*.4,p.getZ(i)*.4)-.5));
+    c.copy(rock).lerp(snowC,cover).lerp(haze,Math.max(.12,.8-y/11));col.push(c.r,c.g,c.b)}
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  add(geo,new THREE.MeshLambertMaterial({vertexColors:true,emissive:'#111c2b'}),end/2,-1.2,-58).castShadow=false}
 // a ball of body with shaggy fur strands that hang down and sweep back
 function furry(p,r,x,y,z,sx,sy,sz,n){
   const fur=mat5('#e4ebf0',{flatShading:false}),m=add(new THREE.SphereGeometry(r,18,14),fur,x,y,z,p);m.scale.set(sx,sy,sz);
@@ -69,15 +110,21 @@ function makeYeti(){const y=new THREE.Group(),skin=mat5('#5d7488',{flatShading:f
     return a});
   y.puffs=Array.from({length:22},()=>add(new THREE.SphereGeometry(.22,6,5),mat5('#ffffff',{transparent:true,opacity:.7,depthWrite:false}),0,0,0,y));
   y.scale.setScalar(1.05);return y}
+// a dome of separate snow blocks, with a low entrance tunnel and warm light inside
+function igloo(x,z,r){const tones=['#f7fbff','#e3eef8','#d3e3f1'].map(c=>mat5(c,{emissive:'#1b2836'}));
+  add(new THREE.SphereGeometry(r*.97,20,10,0,Math.PI*2,0,Math.PI/2),mat5('#8ea9c2'),x,0,z);   // shadow in the joints
+  for(let row=0;row<6;row++){const a=row*.235,n=Math.max(6,Math.round(20*Math.cos(a))),step=Math.PI*2/n;
+    for(let i=0;i<n;i++)add(new THREE.SphereGeometry(r,4,3,i*step+row*step/2,step*.93,Math.PI/2-a-.22,.21),tones[(i+row*2)%3],x,0,z)}
+  add(new THREE.SphereGeometry(r,16,4,0,Math.PI*2,0,.17),tones[0],x,0,z);
+  const t=r*.42,tun=add(new THREE.CylinderGeometry(t,t,r*.6,12,1,false,Math.PI/2,Math.PI),tones[1],x,0,z+r);tun.rotation.x=Math.PI/2;
+  add(new THREE.TorusGeometry(t,.13,6,14,Math.PI),tones[0],x,0,z+r*1.3);
+  add(new THREE.CircleGeometry(t*.8,16,0,Math.PI),new THREE.MeshBasicMaterial({color:'#ffb347'}),x,.02,z+r*1.31)}
 function scenery(snowM){
   aurora=[['#4dffb0',17,0],['#6ab8ff',21,2],['#b98bff',25,4]].map(([col,h,ph])=>{const q=new THREE.PlaneGeometry(90,6,60,1),
     s=new THREE.Mesh(q,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.22,depthWrite:false,fog:false,side:THREE.DoubleSide}));
     s.position.set(0,h,-55);s.ph=ph;g.add(s);return s});
   const wood=mat5('#6b4329'),lit=new THREE.MeshBasicMaterial({color:'#ffc866'});smoke=[];
-  for(const x of[-13,L.door+14]){for(let i=0;i<8;i++)add(new THREE.CylinderGeometry(.22,.22,4.6,8),wood,x,.22+i*.38,-7).rotation.z=Math.PI/2;
-    const roof=add(C(3.6,2,4),snowM,x,4.2,-7);roof.rotation.y=Math.PI/4;
-    for(const d of[-1.3,1.3])add(B(.8,.8,.1),lit,x+d,1.6,-6.7);add(B(.9,1.7,.1),mat5('#3a2416'),x,.85,-6.7);add(B(.5,1.3,.5),mat5('#66788c'),x+1.4,4.4,-7);
-    for(let i=0;i<7;i++){const s=add(S(.3),mat5('#cfd8e0',{transparent:true,opacity:.5}),x+1.4,5,-7);s.base=x+1.4;s.k=i/7;smoke.push(s)}}
+  for(const[x,z,r]of[[-9.3,-6,2.6],[-14.5,-9.5,2],[L.door+14,-7,2.7]])igloo(x,z,r);
   floes.slice(1,-1).forEach((q,n)=>{const x=q.b+2.5;   // frozen waterfall behind each gap
     for(let i=0;i<11;i++){const h=4+R(n*11+i)*5;add(C(.45,h,6),mat5('#bfe8fb',{transparent:true,opacity:.85,shininess:140}),x-2.5+i*.5,7-h/2,-19).rotation.x=Math.PI}
     add(B(7,1.6,2),snowM,x,7.4,-19.5)});
@@ -96,9 +143,8 @@ function make(){
   for(let i=0;i<260;i++){const x=-20+R(i)*(end+50),far=i%3;
     if(far)add(new THREE.CylinderGeometry(.4+R(i+1)*1.6,.6+R(i+1)*1.8,.18,6),i%2?ice:white,x,-.86,-7-R(i+2)*15).rotation.y=R(i+3)*6;
     else{const s=add(S(.5+R(i+4)*1.8),white,x,-.4,-21-R(i+5)*4);s.scale.y=.4}}
-  for(let i=0;i<90;i++)pine(-16+i*(end+40)/90+R(i)*2,-22-R(i+7)*9,.8+R(i+8),white);
-  for(let i=0;i<22;i++){const x=-25+i*13+R(i)*6,h=12+R(i+2)*13,w=8+R(i+3)*6,z=-42-R(i+4)*14;
-    add(C(w,h,7),rock,x,h/2-1,z);add(C(w*.46,h*.46,7),white,x,h*.77-1,z+.1)}
+  forest(end);range(end);
+  for(let i=0;i<30;i++){const d=add(S(3+R(i)*3),white,-20+i*9.5,-1,-33-R(i+2)*3);d.scale.y=.3}   // snow banks join trees to the hills
   OB.forEach((o,i)=>{o.hit=false;o.drop=0;const m=o.m=new THREE.Group();m.position.x=o.x;g.add(m);
     if(o.t==='mound'){for(const[x,r]of[[-.3,.42],[.25,.55],[.6,.3]])add(S(r),white,x,r*.45,0,m).scale.y=.85;add(new THREE.DodecahedronGeometry(.34),spike,0,.5,.4,m)}
     else if(o.t==='slush'){for(let k=0;k<14;k++)add(S(.28+R(k)*.2),mat5('#7d9cab'),-1.3+k*.2,0,-1+R(k+i)*2,m).scale.y=.25}
@@ -110,8 +156,7 @@ function make(){
     else{m.position.y=5.6;add(C(.45,2,6),spike,0,0,0,m).rotation.x=Math.PI;add(B(1.6,.6,1.2),white,0,1.2,0,m)}});
   for(const z of[-1.6,1])add(new THREE.CylinderGeometry(.16,.2,3.4,8),mat5('#6e4a28'),L.door,1.7,z-.4);   // exit arch
   add(B(.5,.35,3.4),white,L.door,3.55,-.7);for(const z of[-1.2,-.7,-.2])add(S(.17),new THREE.MeshBasicMaterial({color:'#ffd978'}),L.door,3.1,z);
-  for(let i=0;i<14;i++)pine(SHORE+9+R(i)*30,-6-R(i+1)*10,.7+R(i+2)*.6,white);
-  scenery(white);
+  scenery(white);lakeIce();broken();
   yeti=makeYeti();g.add(yeti);
   ATK.forEach(a=>{a.rock=add(new THREE.DodecahedronGeometry(.6),mat5('#cfefff',{shininess:140,emissive:'#1b4a66'}),a.x,.45,0);
     a.ring=add(new THREE.RingGeometry(.65,.95,24),new THREE.MeshBasicMaterial({color:'#ff2a14',transparent:true,depthWrite:false}),a.x,.04,0);a.ring.rotation.x=-Math.PI/2});
@@ -129,16 +174,36 @@ const oldBuild=build;build=function(n){blades.forEach(b=>b.visible=false);g=null
 function attack(dt){
   const lead=Math.max(P.x,solo?P.x:F.x);throwing=0;
   for(const a of ATK){
-    if(!a.t){if(a.x>lead&&a.x-lead<14){a.t=.001;sfx('fall');toast('The yeti is throwing ice. Jump!')}else continue}
+    if(!a.t){if(a.x>lead&&a.x-lead<14){a.t=.001;sfx('fall')}else continue}
     a.t+=dt;const k=Math.min(1,Math.max(0,(a.t-.35)/.7));
     if(a.t<.7)throwing=1;
     a.rock.visible=true;a.ring.visible=k<1;a.ring.material.opacity=.5+.5*Math.sin(a.t*18);
     a.rock.position.set(yx+(a.x-yx)*k,k<1?4*(1-k)+.45*k+Math.sin(k*Math.PI)*3:.45,0);
     if(k<1)a.rock.rotation.z-=dt*9;else if(!a.landed){a.landed=true;shake=Math.max(shake,.4)}
     if(a.landed&&!a.hit&&Math.abs(P.x-a.x)<.75&&P.y<.8){   // tripped: the yeti pounces closer
-      a.hit=true;v=2;shake=.7;yx=Math.max(yx,P.x-4);sfx('fall')}}}
+      sfx('fall');return true}}}
 function reset(){throwing=0;ATK.forEach(a=>{a.t=0;a.hit=a.landed=false;a.rock.visible=a.ring.visible=false});const c=L.checks[cpi];run=cpi>0;v=run?6:0;yx=(run?c.x:START)-LEAD;trail=[];OB.forEach(o=>{o.hit=false;o.drop=0;o.m.position.y=o.t==='icicle'?5.6:0})}
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine()&&g)reset()};
+// broken ice: one side has caved in, tilt the phone to skate on the other side. side -1 = tilt left, 1 = tilt right
+const BROKEN=[[60,65.7,-1],[90,95.7,1],[114,120.5,-1],[176,186,1]];
+let lean=0,side=0;
+addEventListener('deviceorientation',e=>{const a=screen.orientation?.angle??window.orientation??0,
+  r=a===90?e.beta:a===270||a===-90?-e.beta:e.gamma;if(r!=null)lean=r<-12?-1:r>12?1:0});
+addEventListener('pointerdown',()=>{window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{})},{once:true,capture:true});
+addEventListener('keydown',e=>{if(e.code==='KeyQ')lean=-1;if(e.code==='KeyE')lean=1});   // computer: hold Q or E
+addEventListener('keyup',e=>{if(e.code==='KeyQ'||e.code==='KeyE')lean=0});
+function broken(){const ice=mat5('#dff4ff'),sea=new THREE.MeshPhongMaterial({color:'#04121f',shininess:160,specular:'#6fb4e8'});
+  BROKEN.forEach(([a,b,sd],n)=>{const mid=sd<0?.9:-2.4,d=sd<0?2.6:3.6,q=add(new THREE.PlaneGeometry(b-a,d),sea,(a+b)/2,.025,mid);q.rotation.x=-Math.PI/2;
+    for(let i=0;i<22;i++){const c=add(new THREE.DodecahedronGeometry(.18+R(i+n)*.25),ice,a+(b-a)*i/21,.05,mid-sd*d/2+R(i*7)*.4-.2);c.scale.y=.5;c.rotation.y=i}
+    for(let i=0;i<5;i++)add(new THREE.CylinderGeometry(.3+R(i)*.3,.4+R(i)*.3,.12,5),ice,a+.8+R(i+n*5)*(b-a-1.6),.04,mid+R(i+3)-.5).rotation.y=i})}
+function lakeIce(){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');
+  x.strokeStyle='#ffffff';x.fillStyle='#ffffff';
+  for(let i=0;i<16;i++){let px=R(i)*512,py=R(i+50)*512,an=R(i+9)*6.3;x.lineWidth=2.5;x.globalAlpha=.75;x.beginPath();x.moveTo(px,py);
+    for(let k=0;k<7;k++){an+=R(i*9+k)-.5;px+=Math.cos(an)*30;py+=Math.sin(an)*30;x.lineTo(px,py)}x.stroke()}
+  for(let i=0;i<220;i++){x.globalAlpha=.08+R(i)*.3;x.beginPath();x.arc(R(i+1)*512,R(i+2)*512,1+R(i+3)**4*26,0,7);x.fill()}
+  const map=new THREE.CanvasTexture(c);
+  floes.forEach(q=>{if(q.a>=SHORE)return;const m=add(new THREE.PlaneGeometry(q.b-q.a-.8,5),new THREE.MeshPhongMaterial({map,color:'#cfeeff',transparent:true,
+    depthWrite:false,shininess:200,specular:'#ffffff'}),(q.a+q.b)/2,.012,-1);m.rotation.x=-Math.PI/2})}
 const oldStep=step;step=function(dt,t){
   if(!mine()||!g)return oldStep(dt,t);
   const x0=P.x,y0=P.y,live=playing&&!(freeze>0);if(solo)wantSwap=0;
@@ -153,14 +218,14 @@ const oldStep=step;step=function(dt,t){
     const d=keys.r-keys.l;
     v=d>0?Math.min(MAX,v+ACC*dt):d<0?Math.max(0,v-14*dt):v+(Math.min(v,4)-v)*dt*.8;
     for(const o of OB){const near=Math.abs(P.x-o.x);
-      if(o.t==='slush'){if(near<1.5&&P.y<.15)v=Math.min(v,4.8)}
-      else if(o.t==='spike'){if(near<.65&&P.y<.75)return die()}
+      if(o.t==='spike'){if(near<.65&&P.y<.75)return die()}
       else if(o.t==='crack'){if(near<.8&&P.y<.15){sfx('fall');return die()}}
-      else if(o.t==='mound'||o.t==='log'){if(!o.hit&&near<.7&&P.y<.7){o.hit=true;v=2.5;shake=.5;sfx('fall')}}
+      else if(o.t==='mound'||o.t==='log'){if(near<.7&&P.y<.7){sfx('fall');return die()}}
       else{if(!o.drop&&o.x-P.x<8&&o.x>P.x)o.drop=.01;
         if(o.drop){o.drop+=dt;o.m.position.y=Math.max(.9,5.6-14*Math.max(0,o.drop-.35)**2);
-          if(!o.hit&&near<.7&&P.y<o.m.position.y+.8){o.hit=true;v=2;shake=.6;sfx('fall')}}}}
-    attack(dt);
+          if(near<.7&&P.y<o.m.position.y+.8){sfx('fall');return die()}}}}
+    if(attack(dt))return die();
+    if(P.y<.15&&BROKEN.some(([a,b,sd])=>P.x>a&&P.x<b&&lean!==sd)){sfx('fall');return die()}
     const nx=x0+v*dt;
     if(!floes.some(q=>P.y<-.3&&nx>q.a-.25&&nx<q.b+.25&&!(x0>q.a-.25&&x0<q.b+.25)))P.x=nx;else P.x=x0;
     P.vx=v;P.face=1;
@@ -197,6 +262,9 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],skate=run&&p.x<SHORE+1;blades[i].visible=p.x<SHORE+1;
       if(!skate)return;const w=Math.sin(now*6+i*2),air=p.y>.1;k.body.rotation.set(.35,0,0);
       k.limbs.forEach((l,n)=>{const d=n%2?-1:1;if(n<2){l.rotation.set(air?-.8:d*w*.6,0,air?0:d*.18);l.joint.rotation.x=air?1.3:.45}else{l.rotation.set(air?-2:-d*w*1,0,d*.25);l.joint.rotation.x=-.3}})});
+    side+=((run?lean:0)-side)*Math.min(1,dt*10);
+    [0,1].forEach(i=>{const p=i===me?P:F,z=BROKEN.find(([a,b])=>p.x>a&&p.x<b),t=i===me||solo?side:z?z[2]:0,k=kids[i];
+      k.position.z+=t*(t<0?2:1.1);k.rotation.x=t*.22});
     if(shake>0){shake-=dt;c.position.x+=Math.sin(now*70)*shake*.25;c.position.y+=Math.cos(now*55)*shake*.2}
   }
   render(s,c)};
