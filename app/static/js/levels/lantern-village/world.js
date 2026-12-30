@@ -1,12 +1,13 @@
 // Map 1 only: village scenery and tasks. Loaded after game.js.
 (()=>{
 const L=LEVELS[0];L.theme='village';
-const wallAt=53;L.gates.find(g=>g.keys[0]==='q').x=wallAt;L.checks[3].x=55.7;
+const wallAt=53;L.gates=L.gates.filter(g=>g.keys[0]!=='q');   // no ladder gate: the wall is climbed on grass boxes
+L.checks[3].x=55.7;
 const mine=()=>LEVELS[level].theme==='village',host=()=>solo||!me;
 THEMES.village=Object.assign({},THEMES.day,{top:'#5d9fd6',low:'#e8f4fb',fog:'#cfe3ea',grass:'#7cbc2c',water:'#2f8fc4'});
 // where things stand (same numbers on both devices)
-const TREES=[14,18,22],BASKET=25,SPOTS=[[-.85,3],[-.25,2.75],[.35,3.25],[.9,2.85]],DUCK_HOME=47,DUCKS=[30,35,40],DOCK=57,BOAT=3.2,SAIL=17-BOAT-.2,END=139,BELLS=[85,89,93],SIZE=[1,2,0],PUMP=106,NEST=121,EGGS=134,SNAKES=[43],PADDY=[[31,41],[100,110],[141,151]],ROOST=129.5,POSTS=[END+5,END+10];
-const fresh=()=>({shakes:0,apples:0,hold:[0,0],fall:[],picked:{},ducks:DUCKS.slice(),row:0,last:-1,lit:[0,0],bell:0,rang:[0,0,0],water:0,full:false,pumper:-1,egg:[0,0],eggs:0,done:false});
+const TREES=[14,18,22],BASKET=25,SPOTS=[[-.85,3],[-.25,2.75],[.35,3.25],[.9,2.85]],DUCK_HOME=47,DUCKS=[],DOCK=57,BOAT=3.2,SAIL=17-BOAT-.2,END=139,BELLS=[85,89,93],SIZE=[1,2,0],PUMP=106,NEST=121,EGGS=134,SNAKES=[],PADDY=[[31,41],[100,110],[141,151]],ROOST=129.5,POSTS=[END+5,END+10];
+const fresh=()=>({pile:[0,0,0,0,0,0],carry:[-1,-1],roll:[0,0],shakes:0,apples:0,hold:[0,0],fall:[],picked:{},ducks:DUCKS.slice(),row:0,last:-1,lit:[0,0],bell:0,rang:[0,0,0],water:0,full:false,pumper:-1,egg:[0,0],eggs:0,done:false});
 let S1=fresh(),saved=fresh(),things=null,boat=null,sent1=0,cine=0,pending=null,timer=0;
 const add=(g,c,x,y,z,parent=world,glow)=>{const m=mesh(g,c,x,y,z,parent);if(glow)m.material.emissive.set(glow);return m};
 const group=(x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);world.add(g);return g};
@@ -306,10 +307,7 @@ function extras(){
   things.tree=TREES.flatMap(x=>SPOTS.map(([dx,y])=>apple(world,x+dx,y,-1)));
   for(let i=0;i<8;i++)things.apples.push(apple(world,0,-9,0));
   things.held=[apple(world,0,-9,.45),apple(world,0,-9,.45)];
-  // duck pond with stones and reeds
-  const pond=shine(new THREE.CircleGeometry(1.8,48),'#2f8fc4',DUCK_HOME,.03,-1.6,world,{shininess:120,specular:'#dff6ff',transparent:true,opacity:.9});pond.rotation.x=-Math.PI/2;pond.material=water;
-  for(let i=0;i<22;i++){const a=i*.2856;shine(lump(.17,1,.3,i%4+2),'#98a096',DUCK_HOME+Math.cos(a)*1.85,.05,-1.6+Math.sin(a)*1.85,world).scale.y=.6}
-  for(let i=0;i<14;i++)shine(tube(.012,.025,.6+hash(i)*.5),'#4f8a2a',DUCK_HOME-1.5+hash(i+.2)*3,.35,-3.1-hash(i+.4)*.4,world);
+  grassSetup();
   for(const x of DUCKS)things.ducks.push(duck(x));
   village();
   // lake edges, a rowing boat
@@ -415,9 +413,42 @@ function tasks(dt,t){
   const home=S1.ducks.filter(x=>x===DUCK_HOME).length;
   gates.forEach(g=>{const k=g.keys[0];g.open=k==='o'?S1.apples>=5:k==='q'?S1.ducks.every(x=>x===DUCK_HOME):k==='r'?S1.bell>=3:k==='s'?S1.full:S1.eggs>=2});
   if(boat){const goal=S1.row*SAIL,off=boat.off+Math.max(-dt*2,Math.min(dt*2,goal-boat.off));boat.d=off-boat.off;if(Math.abs(boat.d)>.5)boat.d=0;boat.off=off;boat.m.position.x=off}}
+// ---------- task 2: roll dry grass into 6 boxes, stack them, jump the wall ----------
+const PILE=[30.6,31.6,32.6,33.6,34.6,35.6],ROLL=3,DROP=48.5,HOLE=[39,40.2],PITS=[43.6,46.4],RAD=1.2,STEP=[50.4,51.25,52.1],STRAW='#d9b44a';
+let hay=[],stairs=[],serpents=[],lastAt=[0,0];
+const block=(a,b,top)=>{const q={a,b,top,t:'g',off:0,d:0,dy:0,solid:true};plats.push(q);return q};
+function grassSetup(){
+  add(box(.8,2.15,2.6),'#b5825a',wallAt,1.08,0);add(box(1,.14,2.8),'#8f4a30',wallAt,2.2,0);block(wallAt-.4,wallAt+.4,2.27);
+  stairs=STEP.map(x=>({q:block(x-.4,x+.4,0),m:[0,1,2].map(n=>{const g=group(x,.35+n*.7,0);add(box(.78,.68,.9),STRAW,0,0,0,g);for(const dx of[-.2,.2])add(box(.07,.7,.92),'#8a5a20',dx,0,0,g);return g})}));
+  const tuft=(g,n,w,h,c)=>{for(let i=0;i<n;i++){const m=add(tube(.008,.03,h),c,(hash(i)-.5)*w,h/2,(hash(i+.3)-.5)*w,g);m.rotation.set((hash(i+.6)-.5)*.9,0,(hash(i+.9)-.5)*.9)}};
+  hay=PILE.map(x=>{const g=group(x,0,0),loose=new THREE.Group(),roll=new THREE.Group(),cube=new THREE.Group();g.add(loose,roll,cube);tuft(loose,26,.7,.5,STRAW);
+    const r=add(tube(.36,.36,.8),STRAW,0,0,0,roll);r.rotation.x=Math.PI/2;for(let i=0;i<3;i++)add(box(.7,.05,.05),'#8a5a20',0,0,.42,roll).rotation.z=i*1.05;
+    add(box(.7,.65,.8),STRAW,0,0,0,cube);for(const dx of[-.18,.18])add(box(.07,.67,.82),'#8a5a20',dx,0,0,cube);return{g,loose,roll,cube}});
+  // the hidden hole: it looks like more dry grass, only a shade darker
+  for(let x=HOLE[0]+.15;x<HOLE[1];x+=.3){const g=group(x,0,0);tuft(g,18,.55,.45,'#b8963c')}
+  serpents=PITS.map((x,i)=>Array.from({length:11},(_,n)=>{const m=add(ball(n?.17-n*.01:.21),n%2?'#c8a02a':i?'#5a2a20':'#2f5a24',x,.16,0);if(!n)for(const dz of[-.09,.09])add(ball(.045),'#ff2a1a',.15,.09,dz,m);return m}));
+  lastAt=[P.x,F.x]}
+const snakeAt=(i,n)=>{const d=i?-1:1,a=d*(shared()/1000*1.6-n*.2)+i*2;return{x:PITS[i]+Math.cos(a)*RAD,z:Math.sin(a)*RAD,r:-a-d*Math.PI/2}};
+const oldUse=use;use=function(who){const p=who===me?P:F;
+  if(S1.carry[who]<0){const i=PILE.findIndex((x,i)=>!S1.pile[i]&&near(p,x,.6));if(i>=0){S1.pile[i]=1;S1.carry[who]=i;S1.roll[who]=0;sfx('coin');return}}
+  oldUse(who)};
+const oldTasks=tasks;tasks=function(dt,t){oldTasks(dt,t);if(!hay.length)return;
+  const kid=[me?F:P,me?P:F];
+  if(host()&&playing)kid.forEach((p,w)=>{const i=S1.carry[w],moved=Math.abs(p.x-lastAt[w]);lastAt[w]=p.x;if(i<0)return;
+    if(moved<.5)S1.roll[w]=Math.min(ROLL,S1.roll[w]+moved);
+    if(S1.roll[w]>=ROLL&&p.x>DROP&&p.x<wallAt){S1.pile[i]=2;S1.carry[w]=-1;sfx('button')}});
+  const done=S1.pile.filter(v=>v===2).length;
+  // three steps: 1, 2 and 3 boxes high
+  stairs.forEach((c,k)=>{const h=Math.max(0,Math.min(k+1,done-k*(k+1)/2));c.q.solid=h>0;c.q.top=h*.7;c.m.forEach((m,n)=>m.visible=n<h)});
+  hay.forEach((h,i)=>{const w=S1.carry.indexOf(i),state=S1.pile[i],made=w>=0&&S1.roll[w]>=ROLL;h.g.visible=state!==2;
+    h.loose.visible=state===0;h.roll.visible=state===1&&!made;h.cube.visible=made;
+    if(w<0)h.g.position.set(PILE[i],0,0);else{const p=kid[w];h.g.position.set(p.x+(p.face||1)*.75,p.y+.36,.1);h.roll.rotation.z=-p.x/.36}});
+  serpents.forEach((body,i)=>body.forEach((m,n)=>{const s=snakeAt(i,n);m.position.set(s.x,.16+Math.sin(t*9-n)*.03,s.z);m.rotation.y=s.r}))};
+const holeOrBite=p=>(p.x>HOLE[0]&&p.x<HOLE[1]&&p.y<.2)||PITS.some((x,i)=>p.y<.45&&[0,2,4].some(n=>{const s=snakeAt(i,n);return Math.hypot(s.x-p.x,s.z)<.4}));
 const coil=i=>(shared()/1000+i*1.4)%3.4,crow=()=>shared()/1000%8; // 4.8s calm, 1.5s warning, 1.7s angry
 const oldHurts=hurts;
 hurts=function(p){if(oldHurts(p))return true;if(!mine())return false;
+  if(holeOrBite(p))return true;
   const moved=p.px!==undefined&&Math.hypot(p.x-p.px,p.y-p.py)>.008&&Math.hypot(p.x-p.px,p.y-p.py)<.8;p.px=p.x;p.py=p.y;
   if(moved&&crow()>6.75&&p.x>124.4&&p.x<136.5){p.px=undefined;return true}
   return SNAKES.some((x,i)=>{const c=x-charge(i);return p.x>c-1.05&&p.x<c+.6&&p.y<.75})};
@@ -425,7 +456,7 @@ const oldMove=moveWorld;
 moveWorld=function(dt,t){oldMove(dt,t);if(mine())gates.forEach(g=>{g.clear=g.clear===undefined||g.k<g.clear?g.k:Math.min(g.k,g.clear+dt*.5);g.door.position.y=g.y;g.act(g.clear)});if(mine())tasks(dt,t)};
 // a fall after crossing keeps the boat on the far side
 const oldRestart=restart;
-restart=function(...a){oldRestart(...a);if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{shakes:S1.shakes,fall:[],picked:{},hold:[0,0],egg:[0,0],lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
+restart=function(...a){oldRestart(...a);if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{pile:S1.pile.map(v=>v===2?2:0),carry:[-1,-1],roll:[0,0],shakes:S1.shakes,fall:[],picked:{},hold:[0,0],egg:[0,0],lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
 const next0=next;
 next=function(n){
   if(n!==1||!mine())return next0(n);
