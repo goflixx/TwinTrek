@@ -276,6 +276,8 @@ function make(){
   blades.forEach(b=>b.parent?.remove(b));
   blades=kids.map(k=>{const b=new THREE.Group();k.add(b);for(const z of[-.17,.17])add(B(.75,.07,.05),mat5('#dfe6ee',{shininess:120}),.05,.02,z,b);return b})}
 const chasing=()=>run&&P.x<YSTOP;
+let joined=false;
+const together=()=>run&&P.x>SL[0]+1&&P.x<SL[1]+2;   // solo: both move as one on the slide
 const oldBuild=build;build=function(n){blades.forEach(b=>b.visible=false);g=null;oldBuild(n);if(!mine())return;
   world.children.forEach(o=>{if(!coins.includes(o))o.visible=false});river.visible=false;make();reset();
 };
@@ -290,7 +292,7 @@ function attack(dt){
     if(k<1)a.rock.rotation.z-=dt*9;else if(!a.landed){a.landed=true;shake=Math.max(shake,.4)}
     if(a.landed&&!a.hit&&Math.abs(P.x-a.x)<.75&&P.y<.8){   // tripped: the yeti pounces closer
       sfx('fall');return true}}}
-function reset(){see=cpi>0?9:0;throwing=0;ATK.forEach(a=>{a.t=0;a.hit=a.landed=false;a.rock.visible=false});const c=L.checks[cpi];run=cpi>0;waiting=run;v=0;if(run&&solo)F.x=F.tx=P.x-.9;yx=(run?c.x:CHASE)-LEAD;trail=[];OB.forEach(o=>{o.hit=false;o.drop=0;if(!BERG.includes(o.t))o.m.position.y=o.t==='icicle'?5.6:0})}
+function reset(){joined=false;see=cpi>0?9:0;throwing=0;ATK.forEach(a=>{a.t=0;a.hit=a.landed=false;a.rock.visible=false});const c=L.checks[cpi];run=cpi>0;waiting=run;v=0;if(run&&solo)F.x=F.tx=P.x-.9;yx=(run?c.x:CHASE)-LEAD;trail=[];OB.forEach(o=>{o.hit=false;o.drop=0;if(!BERG.includes(o.t))o.m.position.y=o.t==='icicle'?5.6:0})}
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine()&&g)reset()};
 // broken ice: one side has caved in, tilt the phone to skate on the other side. side -1 = tilt left, 1 = tilt right
 const BROKEN=[];   // no broken-ice water patches
@@ -343,7 +345,7 @@ const oldFoot=footfall;footfall=function(t,p=1){
 let swapT=0;
 const oldSwap=trySwap;trySwap=function(dt){
   if(!mine()||!solo)return oldSwap(dt);
-  if(run){const who=me;oldSwap(dt);if(me!==who){v=0;trail=[];yx=P.x-LEAD}return}   // go to the other child where it stands
+  if(run&&!together()){const who=me;oldSwap(dt);if(me!==who){v=0;trail=[];yx=P.x-LEAD}return}   // go to the other child where it stands
   if(wantSwap>0&&P.on){wantSwap=0;me=1-me;reach.reverse();swapT=1}};
 function lakeIce(){const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');
   x.strokeStyle='#ffffff';x.fillStyle='#ffffff';
@@ -376,7 +378,7 @@ const oldStep=step;step=function(dt,t){
   if(waiting&&(keys.l||keys.r||P.buf>0||P.y>.1||F.x>L.checks[cpi].x+1.5))waiting=false;
   if(P.y<-.75){if(fail())return;P.y=.5;P.vy=7}   // into the freezing water
   const wet=x=>!plats.some(q=>x>q.a+q.off-.15&&x<q.b+q.off+.15);
-  if(((P.on&&P.on.t!=='m'&&wet(P.x))||(solo&&run&&!F.vy&&F.y<.4&&wet(F.x))||(solo&&F.y<-.75))&&fail())return;
+  if(((P.on&&P.on.t!=='m'&&wet(P.x))||(solo&&run&&!together()&&!F.vy&&F.y<.4&&wet(F.x))||(solo&&F.y<-.75))&&fail())return;
   const HIGH={mound:.75,log:.7,stone:.85,wall:1,tree:.8};
   for(const o of OB){const h=HIGH[o.t];if(h&&Math.abs(P.x-o.x)<(o.t==='wall'?.55:.8)&&P.y<h&&fail())return}
   if(ice){   // skating: speed builds while you hold →, fades when you let go, ← brakes
@@ -397,7 +399,9 @@ const oldStep=step;step=function(dt,t){
     if(!floes.some(q=>P.y<-.3&&nx>q.a-.25&&nx<q.b+.25&&!(x0>q.a-.25&&x0<q.b+.25)))P.x=nx;else P.x=x0;
     P.vx=v;P.face=1;
   }else v=Math.abs(P.vx||0);
-  if(solo&&!run){   // one player: the other child skates right behind, on the same path
+  if(solo&&together()&&!joined){F.x=F.tx=P.x-.9;F.y=F.ty=0;F.vy=0;trail=[]}   // the other child joins at the slide
+  joined=solo&&together();
+  if(solo&&(!run||joined)){   // one player: the other child skates right behind, on the same path
     trail.push([P.x,P.y]);if(trail.length>10)trail.shift();let[x,y]=trail[0];
     const goalX=Math.min(x,P.x-(ice?.9:.6));for(const o of OB){const h={mound:.95,log:.7,stone:1,wall:1.15,tree:.95}[o.t];if(h&&Math.abs(goalX-o.x)<.9)y=Math.max(y,h)}
     const goal=Math.min(x,P.x-(ice?.9:.6)),fx=F.x<goal-.3?Math.min(goal,F.x+16*dt):goal;
