@@ -16,8 +16,11 @@
 
     <string name="offline_mode_notice">Offline mode: Solo Mode is ready. Online features need internet.</string>
     <string name="internet_required_feature">Internet connection required for this feature.</string>
-    <string name="back_online_prompt">Back online. Connect to sync progress and use online features.</string>
-    <string name="connect_online">Connect</string>
+    <string name="coming_online">Coming online…</string>
+    <string name="online_after_level">You are back online. We will connect when you leave this level.</string>
+    <string name="maintenance_title">ByteCraft Server Under Maintenance</string>
+    <string name="maintenance_message">Please wait and come back some time later. TwinTrek will connect automatically when the server is ready.</string>
+    <string name="play_offline">Play offline</string>
 
     <string name="exit_title">Leave TwinTrek?</string>
     <string name="exit_message">Are you sure you want to close the game?</string>
