@@ -12,7 +12,7 @@ L.p.push({a:367,b:376,top:4,t:'g'});   // desert landing, must stay last
 L.end=376;L.door=370;L.reach=2.5;L.doorY=4;
 L.checks.push({x:166.2,y:H+.8},{x:194,y:H},{x:213.4,y:TALL},{x:233.4,y:END_Y},{x:263.8,y:END_Y});
 L.boxes.push({x:204,y:TOPR});
-let V=null,vy=0,falling=false,told=0,was=false,fell=0,tip=-1,cur=-1,win=0,sat=0,plank=null,hit=9,planks=[],power=13.6,cv=0,slip=0;
+let V=null,vy=0,falling=false,told=0,was=false,fell=0,tip=-1,cur=-1,win=0,sat=0,plank=null,hit=9,planks=[],power=13.6,cv=0,slip=0,ffell=0,hitAt=-1e9;
 const M=(c,w,h,d,x,y,z=0)=>{const m=new THREE.Mesh(box(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);world.add(m);return m};
 // Mangalore tiles: rows of curved terracotta
 const tiles=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#8f3520';g.fillRect(0,0,128,128);
@@ -66,7 +66,8 @@ const oldBuild=build;build=function(n){oldBuild(n);V=null;vy=fell=0;tip=1;fallin
   const log=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,1.15,14),new THREE.MeshLambertMaterial({color:'#7a5230'}));log.rotation.x=Math.PI/2;log.position.set(MID,H+.22,0);world.add(log);
   for(const z of[-.62,.62]){M('#59616c',.16,.55,.1,MID,H+.27,z);M('#59616c',.5,.07,.2,MID,H+.04,z)}
   };
-const WALLS=[[195.6,197.75,H+1.4],[212,215,TALL],[224.5,226.75,8],[232.1,241,END_Y]];
+// a box keeps a visible gap from any wall that stands higher than it
+const clear=b=>{if(b.by>=0)return;for(const q of plats)if(q.t==='g'&&!q.see&&Math.min(q.top,q.top+(q.slant||0))>b.y+.4&&b.x>q.a-.58&&b.x<q.b+.58)b.x=b.x<(q.a+q.b)/2?q.a-.58:q.b+.58};
 const R0=280.6,R1=370,HAND=1.35,SAND=4,rope=x=>END_Y+HAND+(SAND+.25-END_Y)*(x-R0)/(R1-R0);
 const onRope=p=>p.x>=R0&&p.x<R1&&Math.abs(p.y+HAND-rope(p.x))<.5;
 // extra character on every house: domes, temple towers, water tanks and arches, all set behind the path
@@ -130,7 +131,9 @@ const ropeDraw=gl.render;gl.render=(sc,cam)=>{if(sc===scene&&level===2&&V&&sky){
 const onDeck=(p,x)=>Math.abs(p.x-x)<.55&&p.y>H-.1&&p.y<H+1.05;
 const boost=()=>{P.vy=power;P.on=null;P.coy=P.buf=0;win=sat=0;sfx('box')};
 // both go together: the rider's jump must be within about 0.2s of the friend landing. Height only, the player steers. Solo gets longer to swap
-function stomp(v){power=v;hit=0;tip=1;sfx('box');if(sat>0&&!P.on&&P.vy>0)boost();else win=solo?1.4:.2}
+const lift=top=>Math.min(13.6,Math.max(9,9+(top-H-1.65)*4.5));
+function stomp(v){const now=performance.now();if(now-hitAt<900){if(win>0)power=Math.max(power,v);return}hitAt=now;
+  power=v;hit=0;tip=1;window.cityPlay?.('plank',.5);if(sat>0&&!P.on)boost();else win=solo?1.4:.5}
 const oldPulled=window.leverPulled;window.leverPulled=m=>{if(!m.stomp)return oldPulled(m);if(m.level===level)stomp(m.v)};
 const moveDesert=moveWorld;moveWorld=function(dt,t){moveDesert(dt,t);if(level===2&&V)window.TwinTrekDesertAnimals.update(performance.now()/1000,P.x)};
 const oldStep=step;step=function(dt,t){
@@ -139,30 +142,31 @@ const oldStep=step;step=function(dt,t){
   if(playing&&freeze<=0&&c.by<0){
     // walking into the box pushes it; off the roof edge it drops
     if(!falling&&dir&&P.on&&Math.abs(P.y-c.y)<.3&&(c.x-P.x)*dir>0&&Math.abs(c.x-P.x)<.8){
-      c.x+=dir*1.1*dt;if(c.y<H+1)c.x=Math.max(194.1,Math.min(211.6,c.x));P.pushing=moved=true;
+      c.x+=dir*1.1*dt;if(c.y<H+1)c.x=Math.max(194.1,Math.min(211.42,c.x));P.pushing=moved=true;
       if(c.y>H+1&&(c.x<BA-.35||c.x>BB+.35))falling=true}
     if(falling){vy-=22*dt;c.y+=vy*dt;moved=true;if(c.y<=H){c.y=H;vy=0;falling=false;sfx('box')}}
   }else{vy=0;falling=false}
-  const now=performance.now();
+  clear(c);const now=performance.now();
   if((moved&&now-told>50)||(was&&!moved)){told=now;send({t:'box',level,i:0,x:c.x,y:c.y,by:c.by})}was=moved;
   // after the stomp, the rider must press jump in time, then steer forward onto the roof
-  sat=P.on&&onDeck(P,SEAT)?.22:Math.max(0,sat-dt);
+  sat=P.on&&onDeck(P,SEAT)?.4:Math.max(0,sat-dt);
   if(win>0){win-=dt;if(P.buf>0&&onDeck(P,SEAT))boost()}
   const d=deaths;oldStep(dt,t);if(!playing||freeze>0||deaths!==d){fell=0;return}
   if(P.x>161.5&&(P.y<FALL||(solo&&F.x>161.5&&F.y<FALL)))return die();
   // jumping down on the low end throws whoever stands on the other end
   if(!P.on)fell=Math.max(fell,P.y);
-  else{if(fell>H+1.3&&onDeck(P,STOMP)){const v=Math.min(13.6,Math.max(9,9+(fell-H-1.65)*4.5));send({t:'pull',level,stomp:1,v});stomp(v);if(solo&&onDeck(F,SEAT))wantSwap=1}fell=0}
+  else{if(fell>H+1.3&&onDeck(P,STOMP)){const v=lift(fell);send({t:'pull',level,stomp:1,v});stomp(v);if(solo&&onDeck(F,SEAT))wantSwap=1}fell=0}
+  // the rider's phone launches off the friend it can see land; the message is only the back-up
+  if(!solo){if(F.y>H+1.05)ffell=Math.max(ffell,F.y);else if(onDeck(F,STOMP)&&!F.air){if(ffell>H+1.3)stomp(lift(ffell));ffell=0}else if(F.y<H+.05)ffell=0}
   if(win<=0&&!onDeck(P,STOMP)&&!onDeck(F,STOMP))tip=-1;
   // weighted plank: it swings, knocks its end and settles
-  const h=Math.min(dt,.03);cv+=((tip-cur)*90-cv*11)*h;cur+=cv*h;if(Math.abs(cur)>1){cur=Math.sign(cur);cv*=-.3}hit+=dt;const bend=.2*Math.exp(-hit*3)*Math.cos(hit*15);
+  const h=Math.min(dt,.03);cv+=((tip-cur)*70-cv*7)*h;cur+=cv*h;if(Math.abs(cur)>1){cur=Math.sign(cur);cv*=-.3}hit+=dt;const bend=.38*Math.exp(-hit*2.2)*Math.cos(hit*12)+(onDeck(P,SEAT)||onDeck(F,SEAT)?.05:0);
   for(const q of planks){const u=q.position.x/1.6;q.position.y=-bend*u*u}
   plank.top=PIV-cur*.32-bend*.6;plank.slant=cur*.64||.001;V.rotation.z=Math.atan(cur*.2);
   // tiles are slippery: the slide builds up unless you keep stepping uphill
   const q=P.on,lean=!q||q.see?0:q.wave?Math.sin(2*Math.PI*(P.x-q.a)/(q.b-q.a)):q.slant||0;
   if(Math.abs(lean)>.25){const up=Math.sign(lean);slip=dir===up?0:Math.min(2.6,slip+3.2*dt);P.x-=up*slip*dt}else slip=0;
-  // a box never rests inside a wall
-  for(const b of crates)if(b.by<0)for(const[a,z,top]of WALLS)if(b.y<top-.1&&b.x>a-.4&&b.x<z+.4){b.x=b.x<(a+z)/2?a-.4:z+.4;break}
+  for(const b of crates)clear(b);
   // zip line down to the desert (solo: a friend left hanging keeps sliding too)
   for(const p of solo?[P,F]:[P])if(onRope(p)){p.x=Math.min(R1,p.x+9*h);p.y=rope(p.x)-HAND;p.vy=p.vx=0;p.on=null;if(p===F)F.tx=F.x,F.ty=F.y}
 };
@@ -171,20 +175,44 @@ const oldStep=step;step=function(dt,t){
 // ---------- city ambience: a low traffic hum with horns, bells and birds, as soft as map 4's wind ----------
 (()=>{
 let hum=null,next=0;
-const beep=(f,d,at,v=.022)=>{tone(f,d,'sawtooth',v,f*.99,at);tone(f*1.26,d,'triangle',v,f*1.25,at)};
-const SOUNDS=[
-  ()=>{beep(392,.22,0);beep(392,.34,.3)},                                                  // car: beep beeep
-  ()=>{for(let i=0;i<3;i++)beep(587,.09,i*.13,.018)},                                      // scooter
-  ()=>{beep(233,.6,0,.02)},                                                                // far bus
-  ()=>{for(const at of[0,.09,.18,.5,.59])tone(2100,.16,'triangle',.03,2050,at)},           // cycle bell
-  ()=>{for(let i=0;i<4;i++)tone(2600+Math.random()*700,.08,'sine',.025,3600,i*.14)},       // birds
-  ()=>{for(const[f,v]of[[660,.035],[1320,.015],[1785,.008]])tone(f,2.2,'sine',v)},         // temple bell
-  ()=>{grit(2.2,.07,'lowpass',180,1,0,520)}];                                              // a vehicle going by
+// real-world sounds built sample by sample here: no recordings, nothing to credit
+const SR=22050,TAU=Math.PI*2,rand=()=>Math.random()*2-1;
+const make=(sec,f)=>{const a=new Float32Array(SR*sec|0);for(let i=0;i<a.length;i++)a[i]=f(i/SR,i);let m=0;for(const v of a)m=Math.max(m,Math.abs(v));for(let i=0;i<a.length;i++)a[i]/=m||1;return a};
+const low=k=>{let y=0;return x=>y+=k*(x-y)},gate=(t,a,d)=>Math.max(0,Math.min(1,(t-a)/.012,(a+d-t)/.07));
+const SYNTH={
+  // two-note electric car horn, heard from down the street with one echo off the walls
+  horn(){const lp=low(.3),dry=make(1.3,t=>{const g=gate(t,0,.22)+gate(t,.34,.5);let v=0;for(const f of[392,494])for(let n=1;n<9;n++)v+=Math.sin(TAU*f*n*t+n*.7+Math.sin(TAU*6*t)*.15*n)/n;return lp(Math.tanh(v*1.6))*g});
+    return make(1.3,(t,i)=>dry[i]+(dry[i-SR*.11|0]||0)*.25)},
+  // a scooter going past: each engine firing knocks a pipe, pitch falls as it leaves
+  scooter(){let ph=0,age=1;const lp=low(.25),n=low(.5);return make(4,t=>{const rate=t<2?46:46-Math.min(14,(t-2)*22);ph+=rate/SR;age+=1/SR;if(ph>1){ph-=1;age=Math.random()*.0015}
+    return lp(Math.exp(-age*160)*(Math.sin(TAU*150*age)+.6*Math.sin(TAU*390*age))+n(rand())*Math.exp(-age*90)*.9)*Math.exp(-((t-2)**2)/1.1)})},
+  // bicycle bell: a struck steel dome, rung twice
+  bell(){return make(1.4,t=>{let v=0;for(const at of[0,.17]){const d=t-at;if(d<0)continue;[[2093,1],[2137,.8],[3160,.5],[4480,.35],[6020,.2]].forEach(([f,g],k)=>v+=g*Math.sin(TAU*f*d)*Math.exp(-d*(5+k*2))*(1-Math.exp(-d*900)))}return v})},
+  // sparrows: quick falling and rising chirps at uneven gaps
+  birds(){const at=[];let x=.02;while(x<1.8){at.push([x,.035+Math.random()*.05,2800+Math.random()*1600,rand()]);x+=.07+Math.random()*.28}let ph=0;
+    return make(2,t=>{for(const[a,d,f,s]of at){const u=(t-a)/d;if(u>0&&u<1){ph+=TAU*(f+s*1500*u+350*Math.sin(u*19))/SR;return Math.sin(ph)*Math.sin(Math.PI*u)**2}}return 0})},
+  // a house crow: three harsh, breathy caws
+  crow(){let ph=0;const a=low(.55),b=low(.12);return make(1.5,t=>{const k=Math.floor(t/.45),u=(t-k*.45)/.3;if(k>2||u>1)return 0;ph+=TAU*(560-170*u+rand()*55)/SR;
+    const v=Math.tanh(3*(Math.sin(ph)+.7*Math.sin(2*ph)+.5*Math.sin(3*ph)))+rand()*.8,m=a(v);return(m-b(m))*Math.sin(Math.PI*u)**.6})},
+  // temple bell: uneven partials that beat against each other and ring on
+  temple(){return make(4.5,t=>{let v=t<.02?rand()*(1-t/.02):0;[[262,.6,.7],[524,1,1],[627,.6,1.3],[786,.4,1.6],[1048,.5,2],[1405,.3,2.8],[1980,.2,4]].forEach(([f,g,k])=>v+=g*(Math.sin(TAU*f*t)+Math.sin(TAU*(f+1.3)*t))*Math.exp(-t*k));return v*(1-Math.exp(-t*600))})},
+  // a lorry rolling by: tyre roar that swells and dies, with an engine under it
+  lorry(){const a=low(.06),b=low(.02);return make(4.5,t=>{const e=Math.exp(-((t-2.2)**2)/1.3);return(a(rand())*2+b(rand())*4+.25*Math.tanh(4*Math.sin(TAU*(58-t*2)*t)))*e})},
+  // the seesaw: a heavy board slapping down, then the pivot creaking
+  plank(){let ph=0;const lp=low(.2);return make(.8,t=>{const hit=(Math.sin(TAU*92*t)+.6*Math.sin(TAU*213*t)+.35*Math.sin(TAU*371*t))*Math.exp(-t*17)+lp(rand())*3*Math.exp(-t*55);
+    const u=(t-.14)/.5;if(u>0&&u<1){ph+=(55+40*Math.sin(u*5)+rand()*20)/SR;return hit+(ph%1<.07?rand()+1:0)*.3*Math.sin(Math.PI*u)}return hit})}};
+const made={};
+function play(name,vol,pan=0){if(!ac||ac.state!=='running'||!window.TwinTrekSound())return;
+  if(!made[name]){const d=SYNTH[name](),q=ac.createBuffer(1,d.length,SR);q.getChannelData(0).set(d);made[name]=q}
+  const n=ac.createBufferSource(),g=ac.createGain();n.buffer=made[name];g.gain.value=vol;n.connect(g);
+  if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p).connect(ac.destination)}else g.connect(ac.destination);n.start()}
+window.cityPlay=play;
+const SOUNDS=[['horn',.07],['scooter',.14],['bell',.07],['birds',.08],['crow',.1],['temple',.08],['lorry',.16]];
 setInterval(()=>{const on=playing&&level===2&&window.TwinTrekSound();if(!ac||(!hum&&!on))return;
   if(!hum){const b=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<d.length;i++){v=(v+.02*(Math.random()*2-1))/1.02;d[i]=v*3.5}
     const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=b;n.loop=true;f.type='lowpass';f.frequency.value=320;g.gain.value=0;n.connect(f).connect(g).connect(ac.destination);n.start();hum=g}
   // the city fades away along the zip line
   const near=on?Math.max(0,Math.min(1,(360-P.x)/70)):0,now=ac.currentTime;
   hum.gain.setTargetAtTime(near*(.09+Math.sin(now*.31)*.025),now,.6);
-  if(near>.3&&now>next){SOUNDS[Math.random()*SOUNDS.length|0]();next=now+1.8+Math.random()*3.2}},300);
+  if(near>.3&&now>next){const[n,v]=SOUNDS[Math.random()*SOUNDS.length|0];play(n,v*near,Math.random()*1.4-.7);next=now+2.5+Math.random()*3.5}},300);
 })();
