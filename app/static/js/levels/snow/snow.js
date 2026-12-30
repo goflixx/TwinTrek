@@ -10,8 +10,8 @@ const L=course('Frostbite Lake','snow',k=>{
   k.ground(96,0);k.gap(3);k.ground(81);   // small river to jump at 90        // one crack, then a long unbroken run
   k.check(101.3);k.check(4);                          // half way, and just before the icebergs
   [1.4,2.5,1.7,2.4,1.5].forEach((gap,i)=>{k.gap(gap);k.stone(2.1,0,{vy:.18,ph:i*1.7})});   // near, long, near...
-  k.gap(2.2);k.ground(18)});
-L.noDoor=true;L.door=L.end-4;L.reach=3;window.TwinTrekLevels.push(L);
+  k.gap(2.2);k.ground(60)});
+L.noDoor=true;L.door=L.end-46;L.reach=-1;   // the map goes on past the archwindow.TwinTrekLevels.push(L);
 THEMES.snow=Object.assign({},THEMES.day,{top:'#132a4e',low:'#8fb0d0',fog:'#9db8d2',sun:'#e8f1ff',power:.75,hemi:.75,under:'#6f8598'});
 const floes=L.p.filter(q=>q.t==='g'),SHORE=floes[floes.length-1].a,mine=()=>LEVELS[level]===L;
 const FINAL=174;   // where the ice ends and the yeti can't follow
@@ -490,6 +490,120 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
       k.limbs.forEach((l,n)=>{if(n<2){l.rotation.set(.7,0,(n%2?-1:1)*.3);l.joint.rotation.x=.2}else{l.rotation.set(-1.5,0,0);l.joint.rotation.x=.15}})});
     [0,1].forEach(i=>{const p=i===me?P:F;kids[i].position.z+=bend(p.x)});   // stay inside the winding slide
     if(shake>0){shake-=dt;c.position.x+=Math.sin(now*70)*shake*.25;c.position.y+=Math.cos(now*55)*shake*.2}
+  }
+  render(s,c)};
+})();
+// Map 5, task 2: free parachute shop, big tower and ladder, balloon ride, birds, landing in a snow village
+(()=>{
+const L=window.TwinTrekLevels.find(l=>l.name==='Frostbite Lake'),mine=()=>LEVELS[level]===L;
+const SHORE=L.p.filter(q=>q.t==='g').pop().a,SHOP=L.door+8,LX=L.door+20,TX=LX+2.6,H=10,LAND=TX+58,POP=9,DOWN=15;
+let h,balloon,basket,skin,birds,packs,chutes,got=[false,false],up=[false,false],climb=false,T=0,done=false,popped=false;
+const M=(c,o)=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
+const add=(geo,c,x,y,z,p=h)=>{const q=new THREE.Mesh(geo,M(c));q.position.set(x,y,z);q.castShadow=true;p.add(q);return q};
+const B=(w,a,d)=>new THREE.BoxGeometry(w,a,d),S=r=>new THREE.SphereGeometry(r,16,12),Y=(a,b,c,n=8)=>new THREE.CylinderGeometry(a,b,c,n);
+const group=(x,y,z,p=h)=>{const q=new THREE.Group();q.position.set(x,y,z);p.add(q);return q};
+function sign(text,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=96;const q=c.getContext('2d');
+  q.fillStyle='#b3261e';q.fillRect(0,0,512,96);q.fillStyle='#fff';q.font='bold 46px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText(text,256,50);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(3.4,.64),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));m.position.set(x,y,z);h.add(m)}
+const canopy=(x,y,z,c,p=h)=>{const q=group(x,y,z,p);
+  add(new THREE.SphereGeometry(1,12,6,0,Math.PI*2,0,Math.PI/2),c,0,2.3,0,q).scale.y=.7;
+  for(const d of[-.6,.6])add(Y(.015,.015,1.5,4),'#333333',d/2,1.65,0,q).rotation.z=-d*.55;return q};
+function house(x,z,i){const c=['#c2563f','#d99a3d','#4f7fa8','#7a9a62'][i%4];
+  add(B(3,2,2.4),c,x,1,z);add(new THREE.ConeGeometry(2.4,1.5,4),'#f4f9ff',x,2.75,z).rotation.y=Math.PI/4;
+  add(B(.6,1.1,.05),'#4a2f1b',x-.6,.55,z+1.23);add(B(.7,.6,.05),'#ffd978',x+.7,1.1,z+1.23).material.emissive.set('#a87a20');
+  add(B(.35,.9,.35),'#6b5a55',x+.8,3,z)}
+let note;   // small on-screen hint (the global say() opens the menu, so it isn't used here)
+function say(text){if(note?.isConnected&&note.textContent===text)return;note?.remove();const d=note=document.createElement('div');d.textContent=text;
+  d.style.cssText='position:fixed;top:22%;left:0;right:0;z-index:99;text-align:center;color:#fff;font:700 18px sans-serif;text-shadow:0 2px 6px #000;pointer-events:none';
+  document.body.appendChild(d);setTimeout(()=>d.remove(),1500)}
+function make(){
+  h=group(0,0,0,world);
+  // parachute shop: everything is free
+  for(const x of[-1.6,1.6])add(Y(.08,.08,2.6),'#6e4a28',SHOP+x,1.3,-1.6);
+  add(B(3.4,.9,.8),'#8a5a32',SHOP,.45,-2);add(B(3.8,.18,1.8),'#f4f9ff',SHOP,2.7,-1.9);
+  ['#e53935','#1e88e5','#fdd835'].forEach((c,i)=>add(B(.6,.55,.45),c,SHOP-1+i,1.2,-1.9));
+  sign('FREE PARACHUTES',SHOP,3.2,-1.2);
+  // the big tower and its ladder
+  add(B(3.6,H,2.4),'#8b98a8',TX,H/2,-2.2);for(let y=2;y<H;y+=2.5)add(B(3.8,.25,2.6),'#f4f9ff',TX,y,-2.2);
+  add(B(5.4,.35,3.6),'#6b5a55',TX-.6,H-.2,-.9);
+  for(const x of[-.45,.45])add(B(.12,H+1,.12),'#c08a4a',LX+x,(H+1)/2,-.5);
+  for(let y=.4;y<H;y+=.5)add(B(.9,.09,.12),'#e0ad6a',LX,y,-.5);
+  // balloon
+  balloon=group(TX,H,0);basket=group(0,0,0,balloon);skin=group(0,0,0,balloon);
+  add(B(2,.15,1.4),'#8a5a32',0,.02,0,basket);for(const z of[-.7,.7])add(B(2,.55,.1),'#a8743f',0,.3,z*1.05,basket);
+  for(const x of[-1,1])add(B(.1,.55,1.4),'#a8743f',x,.3,0,basket);
+  add(S(2.2),'#e53935',0,5,-.6,skin).scale.y=1.15;
+  for(const a of[0,1.05,2.1])add(new THREE.TorusGeometry(2.21,.12,6,32),'#fdd835',0,5,-.6,skin).rotation.y=a;
+  for(const x of[-.95,.95])add(Y(.025,.025,3.2,4),'#333333',x,1.9,-.6,skin).rotation.z=x*.3;
+  skin.bits=Array.from({length:26},(_,i)=>{const q=add(new THREE.TetrahedronGeometry(.45),i%2?'#e53935':'#fdd835',0,5,-.6,balloon);q.visible=false;return q});
+  birds=Array.from({length:7},(_,i)=>{const b=group(0,-50,0);add(S(.28),'#20262e',0,0,0,b).scale.set(1.5,.8,.8);
+    add(new THREE.ConeGeometry(.1,.35,5),'#ffb300',-.55,0,0,b).rotation.z=Math.PI/2;
+    b.wings=[-1,1].map(d=>{const w=group(0,0,0,b);add(B(.35,.05,.8),'#353d49',0,0,d*.5,w);return w});b.visible=false;return b});
+  // the village
+  add(B(90,.7,32),'#f3f8fc',LAND+2,-.36,-7);
+  [-18,-12,-7,3.5,9,15,21].forEach((x,i)=>house(LAND+x,-3.6-(i%2)*1.5,i));
+  for(let i=0;i<14;i++)house(LAND-30+i*4.6,-10-(i%3)*3,i+1);
+  for(let i=0;i<20;i++)add(new THREE.ConeGeometry(.9,2.8,8),'#1f4a3c',LAND-28+i*3.3,1.4,-19-(i%3));
+  plats.push({a:L.end-1,b:LAND+40,top:0,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()});
+  packs=[0,1].map(i=>add(B(.3,.55,.6),i?'#1e88e5':'#43a047',0,-50,0));
+  chutes=[0,1].map(i=>{const q=canopy(0,-50,0,i?'#1e88e5':'#fdd835');q.visible=false;return q});
+}
+function reset(){got=[false,false];up=[false,false];climb=false;T=0;done=popped=false;
+  if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
+const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;oldBuild(n);if(mine()){make();reset()}};
+const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
+const hold=(p,x,y)=>Object.assign(p,{x,y,vx:0,vy:0,tx:x,ty:y});
+const oldStep=step;step=function(dt,t){
+  if(!mine()||!h)return oldStep(dt,t);
+  const live=playing&&!(freeze>0),ride=T>0,mineUp=up[me];
+  const atLadder=!climb&&!mineUp&&Math.abs(P.x-LX)<.7&&P.y<.2&&P.x>SHORE;
+  if(live&&atLadder&&P.buf>0&&got[me]){climb=true;sfx('box')}
+  if(climb||mineUp||ride){P.buf=0;wantSwap=0}
+  const x0=P.x,y0=P.y;
+  oldStep(dt,t);if(!live||!playing)return;
+  const i=me,f=1-me,seat=k=>TX+(k?.5:-.5);
+  if(P.x>SHOP-1.2&&P.x<SHOP+2&&!got[i]){got[i]=true;sfx('coin')}
+  if(F.x>SHOP-1.2)got[f]=true;
+  if(!ride){
+    if(solo&&P.x>SHORE+3&&F.x>SHORE&&!climb&&!up[i]&&!up[f]&&F.y<.5){const d=P.x-1-F.x;F.x=F.tx=F.x+Math.sign(d)*Math.min(Math.abs(d),6*dt);F.face=P.face;if(F.x>SHOP-1.2)got[f]=true}
+    if(climb){const y=Math.min(H,y0+3*dt);hold(P,LX,y);P.on=null;
+      if(solo&&F.x>SHORE)hold(F,LX,Math.max(0,y-1.6));
+      if(y>=H){climb=false;up[i]=true;sfx('box');if(solo&&F.x>SHORE){up[f]=true;got[f]=true}}}
+    else if(!up[i]&&P.x>LX+.2&&P.x<TX+4)P.x=LX+.2;   // the tower wall
+    if(up[i]){hold(P,seat(i),H+.1);P.on=null}
+    if(solo&&up[f]){hold(F,seat(f),H+.1)}
+    if(!solo)up[f]=F.y>H-.5&&Math.abs(F.x-TX)<2;
+    if(atLadder)say(got[i]?'Press jump to climb the ladder':'Take your free parachute first');
+    else if(up[i]&&!up[f])say('Wait in the balloon for your friend');
+    else if(P.x>L.door&&P.x<LX&&!got[i])say('Free parachute at the shop. No coins needed');
+    if(up[i]&&up[f]){T=.001;sfx('win')}
+    return}
+  T+=dt;
+  const k=Math.min(1,T/POP),bx=TX+40*k*k*(3-2*k),by=H+5*Math.min(1,T/4);
+  if(T<POP){balloon.position.set(bx,by,0);hold(P,bx+(i?.5:-.5),by+.1);hold(F,bx+(f?.5:-.5),by+.1);P.on=null;say(T<6?'🎈 Up, up and away!':'🐦 Look out! Birds!')}
+  else{
+    if(!popped){popped=true;skin.visible=false;sfx('fall')}
+    const u=Math.min(1,(T-POP)/(DOWN-POP)),e=u*u*(3-2*u);
+    basket.position.y=Math.max(.1-balloon.position.y,-7*(T-POP)**2);basket.rotation.z=basket.position.y>.2-balloon.position.y?(T-POP)*2:.5;
+    for(const[p,n]of[[P,i],[F,f]]){const x=bx+(n?.5:-.5);hold(p,x+(LAND+(n?.7:-.7)-x)*e,(by+.1)*(1-u))}
+    P.on=u>=1?plats[plats.length-1]:null;
+    say(u<1?'💥 Pop! Parachutes open!':'🏘 Safe in the snow village');
+    if(T>DOWN+3&&!done&&(solo||!me)){done=true;playing=false;finish(level+1)}}
+};
+const oldIntro=window.TwinTrekIntro;window.TwinTrekIntro=x=>{x=oldIntro?oldIntro(x):x;if(mine()&&playing&&(T>0||up[me]||climb))zoom=Math.max(zoom,6);return x};
+const render=gl.render.bind(gl);gl.render=(s,c)=>{
+  if(s===scene&&mine()&&h){const now=performance.now()/1000;
+    [0,1].forEach(n=>{const p=n===me?P:F,k=kids[n],falling=T>=POP&&T<DOWN;
+      packs[n].visible=got[n]&&k.visible;packs[n].position.set(p.x-p.face*.3,p.y+.75,k.position.z);
+      chutes[n].visible=falling;chutes[n].position.set(p.x,p.y,k.position.z);chutes[n].rotation.z=Math.sin(now*2+n)*.12;
+      if(!T&&p.x>LX-.3&&p.x<LX+.3&&p.y>.2&&p.y<H){k.rotation.y=Math.PI;   // climbing: hands and feet on the rungs
+        k.limbs.forEach((l,m)=>l.rotation.x=(m<2?0:-2.5)+Math.sin(p.y*6+(m%2)*Math.PI)*.6)}});
+    birds.forEach((b,n)=>{const d=T-POP;b.visible=T>5&&d<4;if(!b.visible)return;
+      const bx=balloon.position.x,y=balloon.position.y+3.6+(n%4)*.7;
+      b.position.set(d<0?bx+2-d*(5+n*.4):bx+2-d*9,y+Math.sin(now*4+n)*.3+Math.max(0,d)*(n%3),(n%3-1)*.7);
+      b.wings.forEach((w,m)=>w.rotation.x=(m?-1:1)*Math.sin(now*14+n)*.7)});
+    if(popped){const d=T-POP;skin.bits.forEach((q,n)=>{const a=n*2.4;q.visible=d<2.5;
+      q.position.set(Math.cos(a)*d*(2+n%4),5+Math.sin(a)*d*4-5*d*d,-.6+Math.sin(n)*d*2);q.rotation.set(d*6+n,d*4,0)})}
   }
   render(s,c)};
 })();
