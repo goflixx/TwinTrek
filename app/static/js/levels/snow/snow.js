@@ -11,7 +11,7 @@ const L=course('Frostbite Lake','snow',k=>{
   k.check(101.3);k.check(4);                          // half way, and just before the icebergs
   [1.4,2.5,1.7,2.4,1.5].forEach((gap,i)=>{k.gap(gap);k.stone(2.1,0,{vy:.18,ph:i*1.7})});   // near, long, near...
   k.gap(2.2);k.ground(60)});
-L.noDoor=true;L.door=L.end-46;L.reach=-1;   // the map goes on past the archwindow.TwinTrekLevels.push(L);
+L.noDoor=true;L.door=L.end-46;L.reach=-1;window.TwinTrekLevels.push(L);   // the map goes on past the arch
 THEMES.snow=Object.assign({},THEMES.day,{top:'#132a4e',low:'#8fb0d0',fog:'#9db8d2',sun:'#e8f1ff',power:.75,hemi:.75,under:'#6f8598'});
 const floes=L.p.filter(q=>q.t==='g'),SHORE=floes[floes.length-1].a,mine=()=>LEVELS[level]===L;
 const FINAL=174;   // where the ice ends and the yeti can't follow
