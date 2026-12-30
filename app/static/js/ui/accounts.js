@@ -91,7 +91,8 @@ const inbox=()=>user&&api('inbox').then(badge).catch(()=>{});
 async function card(){
   if(store.card&&store.social)drawCard(store.card,store.social);else $('flist').replaceChildren(empty('Loading…'));
   const [d,s]=await Promise.all([api('card'),getSocial()]);store.card=d;stash();drawCard(d,s)}
-function drawCard(d,s){$('pa').value=d.age||'';$('sage').textContent=d.age||'–';
+function drawCard(d,s){if(document.activeElement!==$('pa'))$('pa').value=d.age||'';
+  $('preq').textContent=d.requests.length;$('preq').hidden=!d.requests.length;stats();
   $('reqbox').hidden=!d.requests.length;
   $('reqs').replaceChildren(...d.requests.map(askRow));
   $('flist').replaceChildren(...d.friends.map(f=>{const acts=[[f.mutual?'Remove':'Cancel request',b=>{if(f.mutual&&b.textContent==='Remove')b.textContent='Confirm remove';else post('unfriend',f.id,b)},'quiet']];
@@ -170,14 +171,48 @@ $('ctext').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey){e.
 setInterval(()=>{if(document.hidden||(playing&&!$('prof').open))return;if($('prof').open&&chat)return;if($('prof').open&&user&&$('prof').classList.contains('msgs'))loadChats().catch(oops);else inbox()},4000);
 const face=()=>{const girl=S.look.g==='girl';$('pface').src=picture(S.look,false,girl);
   for(const b of $('pg').children)b.setAttribute('aria-pressed',(b.dataset.g==='girl')===girl)};
+// drawing 3D pictures takes a moment, so it waits until the screen is already showing
+const afterPaint=fn=>requestAnimationFrame(()=>setTimeout(fn,0));
+const owned=()=>Object.entries(ITEMS).flatMap(([t,l])=>l.filter(x=>x[2]&&S.own.includes(t+x[0])).map(x=>[t,x[0],x[1]]));
+const BADGES=[['👣','First steps','Clear a map',v=>v.maps,()=>1],['🏆','Trailblazer','Clear every map',v=>v.maps,()=>LEVELS.length],['💰','Saver','Hold 500 coins',v=>v.coins,()=>500],
+  ['👕','Stylist','Own 5 items',v=>v.fit,()=>5],['💎','Collector','Own 15 items',v=>v.fit,()=>15],['🤝','Friendly','Make a friend',v=>v.friends,()=>1],['🌟','Popular','Make 5 friends',v=>v.friends,()=>5]];
+const RANKS=['Newcomer','Explorer','Pathfinder','Trailblazer','Legend'];
+function stats(){const total=LEVELS.length,maps=Math.min(saved(),total),friends=user?(store.card?.friends||[]).filter(f=>f.mutual).length:0,v={maps,coins:S.coins,fit:owned().length,friends};
+  $('smaps').textContent=maps+'/'+total;$('scoin').textContent=v.coins;$('sfit').textContent=v.fit;$('sfr').textContent=friends;
+  $('prank').textContent=RANKS[maps>=total?4:Math.min(3,Math.floor(maps/total*4))];
+  $('plvl').textContent='Level '+Math.min(maps+1,total);$('pbar').style.width=Math.round(maps/total*100)+'%';
+  $('pnext').textContent=maps>=total?'All maps cleared!':`${total-maps} map${total-maps>1?'s':''} left to clear`;
+  let won=0;$('badges').replaceChildren(...BADGES.map(([icon,name,how,have,need])=>{const n=need(),h=Math.min(have(v),n),done=h>=n;won+=done;
+    const p=el('p','',done?'won':'');p.title=how;p.append(el('i',icon),el('b',name),el('small',done?'Unlocked':`${how} · ${h}/${n}`));return p}));
+  $('pach').textContent=`${won}/${BADGES.length}`}
+function collection(){const list=owned();if(!list.length)return $('pown').replaceChildren(empty('Nothing yet. Buy your first item in the wardrobe.'));
+  const jobs=[];$('pown').replaceChildren(...list.map(([t,v,name])=>{const p=el('figure',''),box=el('div',''),img=el('img',''),url=shots[shotId(t,v)];img.alt='';
+    if(url)img.src=url;else{box.className='wait';jobs.push([t,v,img])}box.append(img);p.append(box,el('figcaption',title(v,name)));return p}));
+  if(jobs.length)shotPaint(jobs)}
+const page=p=>{$('prof').dataset.p=p;for(const b of $('ptabs').children)b.setAttribute('aria-selected',b.dataset.p===p)};
+$('ptabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('pmsg').textContent='';page(b.dataset.p)};
 function openProfile(){$('prof').classList.remove('msgs');$('pmsg').textContent='';$('found').replaceChildren();showChat(null);
-  $('pid').textContent=user?'ID: '+utag:'Sign in to get a user ID, change your name and add friends.';$('acc').hidden=!user;$('pn').value=user||'';
-  $('pname').textContent=user||'Guest explorer';face();$('sage').textContent='–';$('smaps').textContent=Math.min(saved(),LEVELS.length)+'/'+LEVELS.length;$('scoin').textContent=S.coins;$('sfit').textContent=S.own.length;
-  $('pown').textContent=Object.entries(ITEMS).flatMap(([t,l])=>l.filter(x=>x[2]&&S.own.includes(t+x[0])).map(x=>`${x[1]} (${t})`)).join(', ')||'Nothing yet.';
-  $('prof').showModal();if(user)card().catch(oops)}
+  $('pid').textContent=user?'ID: '+utag+'  ⧉':'Guest';$('pid').disabled=!user;
+  $('acc').hidden=$('pform').hidden=!user;$('pn').value=user||'';$('pauth').textContent=user?'Sign out':'Sign in';
+  $('pname').textContent=user||'Guest explorer';$('preq').textContent=fresh.requests;$('preq').hidden=!user||!fresh.requests;
+  $('prof').classList.toggle('guest',!user);stats();page(user&&fresh.requests?'friends':'over');
+  $('prof').showModal();for(const e of $('prof').querySelectorAll('.pane,#acc'))e.scrollTop=0;
+  afterPaint(()=>{if(!$('prof').open)return;face();collection()});if(user)card().catch(oops)}
 $('px').onclick=()=>$('prof').close();
-$('pg').onclick=e=>{const g=e.target.dataset.g;if(!g||g===(S.look.g||'boy'))return;S.look={...S.look,g};S.newLook=1;dress(0,S.look);save();face()};
-$('psave').onclick=()=>api('card',{name:$('pn').value,age:$('pa').value}).then(()=>location.reload()).catch(oops);
+$('pid').onclick=()=>navigator.clipboard?.writeText(utag).then(()=>{$('pid').textContent='ID copied ✓';setTimeout(()=>$('pid').textContent='ID: '+utag+'  ⧉',1500)}).catch(()=>{});
+$('pauth').onclick=$('plogin').onclick=()=>signInOut();
+$('pshop').onclick=()=>{$('prof').close();openShop()};
+$('pg').onclick=e=>{const g=e.target.dataset.g;if(!g||g===(S.look.g||'boy'))return;S.look={...S.look,g};S.newLook=1;save();
+  for(const b of $('pg').children)b.setAttribute('aria-pressed',b.dataset.g===g);
+  afterPaint(()=>{dress(0,S.look);face();collection()})};
+// saved in place, without loading the whole game again
+$('psave').onclick=async()=>{const b=$('psave');b.disabled=true;b.textContent='Saving…';$('pmsg').textContent='';
+  try{await api('card',{name:$('pn').value,age:$('pa').value});user=store.name=$('pn').value.trim();stash();updateAccountUi();$('pname').textContent=user;b.textContent='Saved ✓'}
+  catch(e){oops(e);b.textContent='Save changes'}
+  b.disabled=false;setTimeout(()=>b.textContent='Save changes',1600)};
+$('prof').addEventListener('focusin',e=>{if(e.target.matches('input'))setTimeout(()=>e.target.scrollIntoView({block:'center'}),150)});
+// the profile picture is ready before the first tap
+setTimeout(()=>{if(!playing)picture(S.look,false,S.look.g==='girl')},4500);
 $('pfind').onclick=()=>api('search?q='+encodeURIComponent($('pq').value.trim())).then(d=>{
   $('found').replaceChildren(...d.map(f=>flagBtn(row(f.name,'',f.state==='friends'?[['Friends']]:f.state==='sent'?[['Request sent']]
     :[[f.state==='received'?'Accept':'Add friend',b=>{b.disabled=true;api('friend',{id:f.id}).then(r=>{b.textContent=r.state==='friends'?'Friends':'Request sent';return card()}).catch(e=>{b.disabled=false;oops(e)})},'go']],avatar(f)),f)));
