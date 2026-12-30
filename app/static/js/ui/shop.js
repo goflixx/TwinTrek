@@ -67,12 +67,17 @@ const SHOP_TABS={shirt:['Tops',shopArt('M8 3l-5 3 2 5 2-1v11h10V10l2 1 2-5-5-3c-
 const rarity=price=>!price?['free','Free']:price<=50?['common','Common']:price<=100?['rare','Rare']:price<=250?['epic','Epic']:['legend','Legendary'];
 let shopNoting;
 function shopSay(text){const n=$('snote');n.textContent=text;n.classList.add('show');clearTimeout(shopNoting);shopNoting=setTimeout(()=>n.classList.remove('show'),2600)}
+// the circle is part of the 3D picture, so the feet stand on it on every screen size
+function shopFloor(){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d'),f=g.createRadialGradient(64,64,0,64,64,64);
+  f.addColorStop(0,'rgba(255,212,90,.95)');f.addColorStop(.55,'rgba(242,169,59,.5)');f.addColorStop(.9,'rgba(242,169,59,.12)');f.addColorStop(.93,'rgba(255,212,90,.7)');f.addColorStop(1,'rgba(255,212,90,0)');
+  g.fillStyle=f;g.fillRect(0,0,128,128);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1.16,1.16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=-.02;return m}
 function shopBuild(){const el=$('shop');
   el.innerHTML=`<aside><div class="who"><small id="trar"></small><b id="tn"></b></div><canvas id="try" aria-label="Your character. Drag to rotate"></canvas><button id="buy" data-buy="1"></button></aside>
   <section id="sr"><header><h2>Wardrobe</h2><small id="sown"></small><span class="coins"><i>★</i><b id="scoins"></b></span><button id="sfree" data-free="1">+5 free</button><button id="sclose" data-close="1" aria-label="Close">✕</button></header>
   <nav>${Object.entries(SHOP_TABS).map(([t,[name,svg]])=>`<button data-tab="${t}">${svg}<span>${name}</span></button>`).join('')}</nav><div id="sgrid"></div><p id="snote" role="status"></p></section>`;
   const cv=$('try'),r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(300,440,false);
-  const sc=new THREE.Scene(),c=new THREE.PerspectiveCamera(36,300/440,.1,20),l=new THREE.DirectionalLight('#ffe2b0',.35);l.position.set(2,3,4);sc.add(new THREE.HemisphereLight('#fff','#776655',1.05),l);c.position.set(0,1.22,4.35);c.lookAt(0,1.17,0);tr={r,sc,c,id:''};
+  const sc=new THREE.Scene(),c=new THREE.PerspectiveCamera(36,300/440,.1,20),l=new THREE.DirectionalLight('#ffe2b0',.35);l.position.set(2,3,4);sc.add(new THREE.HemisphereLight('#fff','#776655',1.05),l,shopFloor());c.position.set(0,1.22,4.35);c.lookAt(0,1.17,0);tr={r,sc,c,id:''};
   cv.onpointerdown=e=>{drag=e.clientX;cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(drag!==null){ang+=(e.clientX-drag)*.04;drag=e.clientX}};cv.onpointerup=cv.onpointercancel=()=>drag=null}
 const shopCard=(v,name,price,i)=>{const[cls,label]=rarity(price),url=tab==='cap'&&!v?'':shots[shotId(tab,v)];
   return`<button class="wi ${cls}" data-i="${i}"><em>${label}</em><figure class="${url||(tab==='cap'&&!v)?'':'wait'}">${tab==='cap'&&!v?'<i>∅</i>':`<img alt=""${url?` src="${url}"`:''}>`}</figure><span>${title(v,name)}</span><small></small></button>`};
@@ -89,7 +94,8 @@ function shopState(){let owned=0;
     b.querySelector('small').textContent=worn?'✓ Wearing':mine?'Wear':'★ '+price;owned+=mine}
   $('scoins').textContent=S.coins;$('sown').textContent=`${owned}/${ITEMS[tab].length} owned`;$('sfree').hidden=S.daily===today();
   const worn=ITEMS[tab].find(x=>x[0]===(S.look[tab]||'')),it=trial||worn;
-  $('buy').hidden=!trial;if(trial)$('buy').textContent=`Buy for ★ ${trial[2]}`;
+  // the button keeps its place when not needed, so the character never jumps
+  $('buy').style.visibility=trial?'visible':'hidden';$('buy').textContent=trial?`Buy for ★ ${trial[2]}`:'Buy';
   $('tn').textContent=it?title(it[0],it[1]):'Your look';const[cls,label]=rarity(it?it[2]:0);$('trar').textContent=trial?`Trying on · ${label}`:'Wearing';$('trar').className=trial?cls:''}
 // the character is redrawn just after the button has shown its change
 const shopRedraw=()=>requestAnimationFrame(()=>setTimeout(()=>{if(!$('shop').hidden)preview()},0));
