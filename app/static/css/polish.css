@@ -173,3 +173,24 @@ html body:not(.playing):has(#playScr:not([hidden])) #snd{width:44px;height:44px;
   #prof:not(.msgs) aside{flex:none;overflow:visible}#plv{margin-top:0}#prof:not(.msgs) section{flex:none}#povw .tiles{grid-template-columns:1fr 1fr}}
 
 @media(max-height:250px){#prof:not(.msgs)[open]{grid-template-columns:minmax(0,1fr)}#prof:not(.msgs) aside{display:none}}
+
+/* reply and copy */
+#clog p{position:relative;flex:none}
+@media(pointer:coarse){#clog p{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}}
+#clog p.drag{transition:none}#clog p:not(.drag){transition:transform .15s}
+#clog p.ready::before{content:"↩";position:absolute;left:-30px;top:50%;translate:0 -50%;color:#f2a93b;font-size:20px}
+#clog p.flash{animation:msgFlash 1.2s}@keyframes msgFlash{30%{box-shadow:0 0 0 3px #f2a93b}}
+#prof #clog button.quote{display:block;width:100%;margin:0 0 4px;padding:4px 8px;border:0;border-left:3px solid #f2a93b;border-radius:6px;background:#0005;color:#fff;text-align:left}
+.quote b,#rbar b{display:block;font-size:11px;color:#f2a93b}
+.quote small,#clog .quote small,#rbar small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:400;color:#c7d6de}
+#rbar{display:flex;flex:none;align-items:center;gap:8px;margin:0 0 4px;padding:3px 6px 3px 10px;border-left:3px solid #f2a93b;border-radius:8px;background:#152833}
+#rbar[hidden]{display:none}#rbar span{flex:1;min-width:0}#prof #rbar button{padding:3px 9px}
+#prof.msgs.kb #rbar{margin-bottom:2px;padding-block:1px}#prof.msgs.kb #rbar b{display:none}
+
+#prof.msgs.kb #cnote{display:none}
+/* long press to copy or paste */
+@media(pointer:coarse){#vcLog p,#pname{user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none}#ctext,#vcText{-webkit-touch-callout:none}}
+#clog p.held,#vcLog p.held,#pname.held{filter:brightness(1.35);box-shadow:0 0 0 2px #f2a93b}
+#ctext.held,#vcText.held{box-shadow:0 0 0 3px #f2a93b}
+#copynote{position:fixed;left:50%;top:12px;translate:-50%;z-index:40;width:max-content;max-width:90vw;margin:0;padding:8px 18px;border-radius:20px;background:#fff;color:#14232c;font:800 14px Outfit,sans-serif;box-shadow:0 6px 20px #0008;opacity:0;pointer-events:none;transition:opacity .2s}
+#copynote.show{opacity:1}
