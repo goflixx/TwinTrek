@@ -498,18 +498,16 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
 const L=window.TwinTrekLevels.find(l=>l.name==='Frostbite Lake'),mine=()=>LEVELS[level]===L;
 const SHORE=L.p.filter(q=>q.t==='g').pop().a,SHOP=L.door+8,LX=L.door+20,TX=LX+2.6,H=16,LAND=TX+58,POP=9,DOWN=15,END=L.end,GOAL=LAND+17,PRICE=10;
 let hy=[0,0],paid=false,walk=false,upKey=false,people=[],puffs=[],flag;
-const btn=document.createElement('button');btn.textContent='▲';btn.setAttribute('aria-label','Climb up');btn.hidden=true;
-btn.style.cssText='position:fixed;right:28px;bottom:170px;z-index:60;width:64px;height:64px;min-width:0;padding:0;margin:0;border-radius:50%;font-size:28px;background:rgba(13,30,39,.75);color:#fff;border:2px solid #fff8;touch-action:none;user-select:none';
-document.body.appendChild(btn);
-btn.onpointerdown=()=>upKey=true;btn.onpointerup=btn.onpointerleave=btn.onpointercancel=()=>upKey=false;
-addEventListener('keydown',e=>{if(e.key==='ArrowUp')upKey=true});addEventListener('keyup',e=>{if(e.key==='ArrowUp')upKey=false});
+$('j').addEventListener('pointerdown',()=>upKey=true);
+for(const e of['pointerup','pointerleave','pointercancel'])$('j').addEventListener(e,()=>upKey=false);
+addEventListener('keydown',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=true});
+addEventListener('keyup',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=false});
 addEventListener('blur',()=>upKey=false);
-setInterval(()=>{if(!mine()||!playing)btn.hidden=true},300);
 let bagged=false;
 let h,balloon,basket,skin,birds,packs,chutes,got=[false,false],up=[false,false],T=0,done=false,popped=false;
 const M=(c,o)=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
 const add=(geo,c,x,y,z,p=h)=>{const q=new THREE.Mesh(geo,M(c));q.position.set(x,y,z);q.castShadow=true;p.add(q);return q};
-const B=(w,a,d)=>new THREE.BoxGeometry(w,a,d),S=r=>new THREE.SphereGeometry(r,16,12),Y=(a,b,c,n=8)=>new THREE.CylinderGeometry(a,b,c,n);
+const B=(w,a,d)=>new THREE.BoxGeometry(w,a,d),Ball=r=>new THREE.SphereGeometry(r,16,12),Y=(a,b,c,n=8)=>new THREE.CylinderGeometry(a,b,c,n);
 const group=(x,y,z,p=h)=>{const q=new THREE.Group();q.position.set(x,y,z);p.add(q);return q};
 function sign(text,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=96;const q=c.getContext('2d');
   q.fillStyle='#b3261e';q.fillRect(0,0,512,96);q.fillStyle='#fff';q.font='bold 46px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText(text,256,50);
@@ -529,14 +527,14 @@ function house(x,z,i){const k=i%4,w=[3.2,2.8,3.6,3][k],H2=[1.8,3.4,1.7,.5][k],d=
   if(k===0)for(let y=.15;y<H2;y+=.3)add(Y(.14,.14,w+.3,7),'#a8743f',x,y,f-.08).rotation.z=Math.PI/2;
   if(k===2)for(let n=0;n<24;n++)add(B(.42,.24,.08),n%3?'#a7afb8':'#6f7780',x-w/2+.3+(n%6)*.6,.2+(n/6|0)*.4,f-.03);
   const rise=k===3?3.2:1.4;roof(w+.5,d+.4,rise,x,H2,z);
-  add(B(.7,1.15,.08),'#4a2f1b',x-w/4,.58,f+.05);add(S(.05),'#ffd24a',x-w/4+.22,.58,f+.12);
+  add(B(.7,1.15,.08),'#4a2f1b',x-w/4,.58,f+.05);add(Ball(.05),'#ffd24a',x-w/4+.22,.58,f+.12);
   win(x+w/4,1,f+.05);if(k===1){win(x-w/4,2.4,f);win(x+w/4,2.4,f)}if(k===3)win(x,1.9,z+d/2+.22);
   const cx=x+w/4,top=H2+rise;add(B(.4,1,.4),'#6b5a55',cx,top-.3,z);
-  for(let n=0;n<3;n++){const q=add(S(.22),'#dfe6ee',cx,top+.4,z);q.userData={x:cx,y:top+.35,o:n/3+i*.17};puffs.push(q)}}
+  for(let n=0;n<3;n++){const q=add(Ball(.22),'#dfe6ee',cx,top+.4,z);q.userData={x:cx,y:top+.35,o:n/3+i*.17};puffs.push(q)}}
 function person(x,z,i){const g=group(x,0,z),coat=['#c62828','#1565c0','#2e7d32','#6a1b9a','#ef6c00'][i%5];
   const legs=[-.13,.13].map(dx=>{const l=group(dx,.55,0,g);add(B(.17,.55,.18),'#2b303a',0,-.27,0,l);return l});
-  add(Y(.22,.34,.7,10),coat,0,.9,0,g);add(S(.21),'#e0a878',0,1.45,0,g);add(S(.22),coat,0,1.55,-.03,g).scale.y=.6;add(S(.07),'#ffffff',0,1.72,0,g);
-  for(const e of[-.08,.08])add(S(.03),'#1b1b1b',e,1.47,.2,g);
+  add(Y(.22,.34,.7,10),coat,0,.9,0,g);add(Ball(.21),'#e0a878',0,1.45,0,g);add(Ball(.22),coat,0,1.55,-.03,g).scale.y=.6;add(Ball(.07),'#ffffff',0,1.72,0,g);
+  for(const e of[-.08,.08])add(Ball(.03),'#1b1b1b',e,1.47,.2,g);
   const arms=[-1,1].map(d=>{const a=group(d*.27,1.18,0,g);add(B(.11,.55,.12),coat,0,-.25,0,a);return a});
   people.push({g,legs,arms,x,i,walk:i%2===0})}
 function tower(){
@@ -561,24 +559,32 @@ function make(){
   sign('PARACHUTE: 10 COINS',SHOP,3.2,-1.2);
   // the big tower and its ladder
   people=[];puffs=[];tower();
-  for(const x of[-.45,.45])add(B(.12,H+1,.12),'#c08a4a',LX+x,(H+1)/2,-.5);
-  for(let y=.4;y<H;y+=.5)add(B(.9,.09,.12),'#e0ad6a',LX,y,-.5);
+  for(const x of[-.45,.45]){add(Y(.07,.09,H+1.2,8),'#7a5230',LX+x,(H+1.2)/2,-.5);add(Ball(.09),'#5c3d22',LX+x,H+1.2,-.5);
+    add(B(.3,.12,.3),'#f4f9ff',LX+x,.06,-.5)}
+  for(let n=0,y=.4;y<H;y+=.5,n++){add(Y(.05,.05,1.04,8),n%3?'#b98a54':'#a67845',LX,y,-.5).rotation.z=Math.PI/2;
+    for(const x of[-.45,.45])add(new THREE.TorusGeometry(.095,.025,5,10),'#d8c49a',LX+x,y,-.5).rotation.x=Math.PI/2}
+  for(let y=2;y<H;y+=3.5)for(const x of[-.45,.45]){add(B(.07,.07,.55),'#3b4048',LX+x,y,-.77);add(Ball(.06),'#22262c',LX+x,y,-.42)}
   // balloon
   balloon=group(TX,H,0);basket=group(0,0,0,balloon);skin=group(0,0,0,balloon);
   add(B(2,.15,1.4),'#8a5a32',0,.02,0,basket);for(const z of[-.7,.7])add(B(2,.55,.1),'#a8743f',0,.3,z*1.05,basket);
   for(const x of[-1,1])add(B(.1,.55,1.4),'#a8743f',x,.3,0,basket);
-  add(S(2.2),'#e53935',0,5,-.6,skin).scale.y=1.15;
+  add(Ball(2.2),'#e53935',0,5,-.6,skin).scale.y=1.15;
   for(const a of[0,1.05,2.1])add(new THREE.TorusGeometry(2.21,.12,6,32),'#fdd835',0,5,-.6,skin).rotation.y=a;
   for(const x of[-.95,.95])add(Y(.025,.025,3.2,4),'#333333',x,1.9,-.6,skin).rotation.z=x*.3;
   skin.bits=Array.from({length:26},(_,i)=>{const q=add(new THREE.TetrahedronGeometry(.45),i%2?'#e53935':'#fdd835',0,5,-.6,balloon);q.visible=false;return q});
-  birds=Array.from({length:7},(_,i)=>{const b=group(0,-50,0);add(S(.28),'#20262e',0,0,0,b).scale.set(1.5,.8,.8);
+  birds=Array.from({length:7},(_,i)=>{const b=group(0,-50,0);add(Ball(.28),'#20262e',0,0,0,b).scale.set(1.5,.8,.8);
     add(new THREE.ConeGeometry(.1,.35,5),'#ffb300',-.55,0,0,b).rotation.z=Math.PI/2;
     b.wings=[-1,1].map(d=>{const w=group(0,0,0,b);add(B(.35,.05,.8),'#353d49',0,0,d*.5,w);return w});b.visible=false;return b});
   // the village
   add(B(90,.7,32),'#f3f8fc',LAND+2,-.36,-7);
+  const rc=document.createElement('canvas');rc.width=rc.height=128;const q=rc.getContext('2d');q.fillStyle='#4d5159';q.fillRect(0,0,128,128);
+  for(let r=0;r<6;r++)for(let c=-1;c<5;c++){q.fillStyle=['#8b8f96','#777b84','#9a9ea4'][(r+c+3)%3];q.beginPath();q.ellipse(c*32+(r%2)*16+16,r*21+11,14,8.5,0,0,7);q.fill()}
+  const tex=new THREE.CanvasTexture(rc);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(24,1);
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(60,2.4),new THREE.MeshPhongMaterial({map:tex}));road.rotation.x=-Math.PI/2;road.position.set(LAND+2,.012,0);road.receiveShadow=true;h.add(road);
+  for(const z of[-1.3,1.3])add(B(60,.1,.22),'#c9d3de',LAND+2,.03,z);
   [-18,-12.5,-7,3.5,9,14.5,22].forEach((x,i)=>house(LAND+x,-4.4-(i%2)*1.5,i));
   [-15,-9.5,-4,5.8,11.5,19,-21].forEach((x,i)=>person(LAND+x,-2.2-(i%3)*.4,i));
-  for(const x of[-10,1,12]){add(Y(.07,.09,2.6,6),'#333a44',LAND+x,1.3,-1.8);add(S(.2),'#ffd978',LAND+x,2.7,-1.8).material.emissive.set('#c89020')}
+  for(const x of[-10,1,12]){add(Y(.07,.09,2.6,6),'#333a44',LAND+x,1.3,-1.8);add(Ball(.2),'#ffd978',LAND+x,2.7,-1.8).material.emissive.set('#c89020')}
   for(const z of[-1.6,1.2])add(Y(.1,.1,3.4,8),'#8a5a32',GOAL,1.7,z);
   sign('FINISH',GOAL,3.5,-.2);
   for(let i=0;i<14;i++)house(LAND-30+i*4.6,-10-(i%3)*3,i+2);
@@ -590,7 +596,7 @@ function make(){
 }
 function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;L.end=END;T=0;done=popped=false;
   if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
-const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;btn.hidden=true;L.end=END;oldBuild(n);if(mine()){make();reset()}};
+const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
 const hold=(p,x,y)=>Object.assign(p,{x,y,vx:0,vy:0,tx:x,ty:y});
 const oldStep=step;step=function(dt,t){
@@ -599,32 +605,29 @@ const oldStep=step;step=function(dt,t){
   // solo: switch child even while on the ladder or the tower top
   if(live&&solo&&!ride&&wantSwap>0&&(up[0]||up[1]||hy[0]||hy[1])){wantSwap=0;const x=P.x,y=P.y;
     Object.assign(P,{x:F.x,y:F.y,vy:0,vx:0,on:null});Object.assign(F,{x,y,tx:x,ty:y,vy:0,face:P.face});Object.assign(lastF,{x,y});reach.reverse();me=1-me}
-  if(ride||up[me]||hy[me]){P.buf=0;wantSwap=0}
+  const onFoot=!up[me]&&got[me]&&(hy[me]>0||Math.abs(P.x-LX)<.8&&P.y<.3);
+  if(ride||up[me]||onFoot){P.buf=0;wantSwap=0}
   oldStep(dt,t);if(!live||!playing)return;
   const i=me,f=1-me,seat=k=>TX+(k?.5:-.5);
   const buy=()=>{if(!paid){const c=Math.min(PRICE,S.coins);S.coins-=c;S.add-=c;paid=true;save();keep();hud()}sfx('coin')};
   if(P.x>SHOP-1.2&&P.x<SHOP+2&&!got[i]){got[i]=true;buy();Bag.show()}
   if(F.x>SHOP-1.2&&paid)got[f]=true;
   if(!ride&&!walk){
-    if(solo&&P.x>SHORE+3&&F.x>SHORE&&!up[0]&&!up[1]&&!hy[0]&&!hy[1]&&F.y<.5&&P.x<LX-1){const d=P.x-1-F.x;F.x=F.tx=F.x+Math.sign(d)*Math.min(Math.abs(d),6*dt);F.face=P.face}
     const near=!up[i]&&got[i]&&(hy[i]>0||Math.abs(P.x-LX)<.8&&P.y<.3);
-    btn.hidden=!near;
     if(near&&upKey){hy[i]=Math.min(H,Math.max(.25,hy[i])+3*dt);if(hy[i]>=H){up[i]=true;hy[i]=0;sfx('box')}}
     if(hy[i]){hold(P,LX,hy[i]);P.on=null}
     else if(!up[i]&&P.x>LX+.2&&P.x<TX+4)P.x=LX+.2;   // the tower wall
     if(up[i]){hold(P,seat(i),H+.1);P.on=null}
     if(solo){if(up[f])hold(F,seat(f),H+.1);else if(hy[f])hold(F,LX,hy[f])}
     else up[f]=F.y>H-.5&&Math.abs(F.x-TX)<2;
-    if(near&&!hy[i])say('Hold ▲ to climb the ladder');
+    if(near&&!hy[i])say('Hold the up button to climb the ladder');
     else if(up[i]&&!up[f])say(solo?'Now switch and climb with your friend':'Wait in the balloon for your friend');
     else if(P.x>L.door&&P.x<LX&&!got[i])say('Buy your parachute at the shop: 10 coins');
     if(up[0]&&up[1]){T=.001;sfx('win')}
     return}
-  btn.hidden=true;
   if(walk){
-    if(solo&&Math.abs(P.x-1.2-F.x)>.1){const d=P.x-1.2-F.x;F.x=F.tx=F.x+Math.sign(d)*Math.min(Math.abs(d),6*dt);F.face=P.face}
-    T+=dt;say('🏁 Walk to the FINISH');
-    if(!done&&P.x>GOAL-.3&&F.x>GOAL-2.5&&(solo||!me)){done=true;playing=false;finish(level+1)}
+    T+=dt;say(solo?'🏁 Walk both to the FINISH (switch to move your friend)':'🏁 Both walk to the FINISH');
+    if(!done&&Math.min(P.x,F.x)>GOAL-1.5&&(solo||!me)){done=true;playing=false;finish(level+1)}
     return}
   T+=dt;
   const k=Math.min(1,T/POP),bx=TX+40*k*k*(3-2*k),by=H+5*Math.min(1,T/4);
