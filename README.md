@@ -14,7 +14,7 @@ Phones on the same Wi-Fi use http://YOUR-COMPUTER-IP:8000.
 - `app/static/js/characters/` contains the shared character builder plus male and female appearance definitions.
 - `app/static/js/world/` contains shared environment and terrain generation; `app/static/js/objects/` contains platforms, hazards, gates, checkpoints, and props.
 - `app/static/js/mechanics/` contains movement, collision, progression, multiplayer room handling, and generated audio.
-- `app/static/js/levels/` contains the shared level builder, each map definition, and the Map 1-specific world extension.
+- `app/static/js/levels/` contains the shared level builders and a separate folder for each map (`lantern-village/`, `jungle/`, `city/`, `desert/`, and `snow/`).
 - `app/static/js/assets/` contains the procedural texture generator. `app/static/js/ui/` contains the map selector, shop/account UI, home screen, matchmaking, voice chat, and login UI.
 - `app/static/js/game.js` remains the game bootstrap/coordinator. The game page loads these classic scripts in dependency order; their shared globals and Map 1 extension rely on that order.
 - `app/static/images/` contains the app icons. There are no GLB/GLTF assets yet; the folder layout leaves asset loading for a later upgrade without adding a loader or changing the renderer.
