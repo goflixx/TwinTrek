@@ -103,7 +103,7 @@ body.typing #vcLog{height:min(130px,calc(100dvh - var(--kb) - 80px))}
 #menu #levels{flex-direction:column;flex-wrap:nowrap;align-items:center;gap:22px;width:min(1100px,calc(100% - 24px))}
 .season{display:flex;align-items:center;gap:12px;width:100%}
 .season h3{flex:none;width:2.6em;margin:0;text-align:left;font-size:clamp(24px,4vw,38px);font-weight:800;color:#f2a93b}
-.season .maps{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,2.2vw,28px)}
+.season .maps{flex:1;min-width:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(12px,2.2vw,28px)}
 #menu #levels .lv{width:auto;min-width:0}
 #menu #levels .lv img{height:clamp(60px,17vh,140px)}
 #playScr .actions,#playScr .joinrow{display:grid;gap:10px;width:min(688px,calc(100vw - 32px));margin:4px auto 0}
