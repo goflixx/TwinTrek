@@ -28,18 +28,24 @@
 <dialog id="regionDlg" aria-labelledby="regionH"><h3 id="regionH">Match region</h3><p>Public match pairs you with players who picked the same region, or Auto.</p><div id="regionList"></div><button id="regionClose">Close</button></dialog>
 <dialog id="del"><h3>Delete your account?</h3><p>This permanently removes your name, email, coins, maps and outfits. It cannot be undone.</p><input id="delpw" type="password" placeholder="Your password" autocomplete="current-password"><p id="delmsg" role="alert"></p><button id="delno">Keep account</button> <button id="delyes">Delete forever</button></dialog>
 <dialog id="prof"><button id="px" aria-label="Close">✕</button>
-<aside><div class="ring"><div><img id="pface" alt="Your character"></div></div><h3 id="pname"></h3><p id="pid"></p>
-<div class="tiles"><p><b id="sage">–</b>Age</p><p><b id="smaps">0</b>Maps cleared</p><p><b id="scoin">0</b>Coins</p><p><b id="sfit">0</b>Outfits</p></div></aside>
-<section><h4>My profile</h4><span class="lbl">Gender</span><div id="pg" role="group" aria-label="Gender"><button type="button" data-g="boy">Boy</button><button type="button" data-g="girl">Girl</button></div>
-<div id="acc"><div class="two"><label>Username<input id="pn" maxlength="12"></label><label>Age<input id="pa" type="number" min="5" max="120"></label></div><button id="psave">Save changes</button>
-<div id="social"><h4>Find a friend</h4><div class="find"><input id="pq" placeholder="Name or user ID"><button id="pfind">Search</button></div><div id="found"></div>
+<aside><div class="ring"><div><img id="pface" alt="Your character"></div></div><h3 id="pname"></h3><p id="prank"></p><button type="button" id="pid"></button>
+<div id="plv"><b id="plvl"></b><span><i id="pbar"></i></span><small id="pnext"></small></div></aside>
+<section><nav id="ptabs" aria-label="Profile pages"><button type="button" data-p="over">Overview</button><button type="button" data-p="friends">Friends<b id="preq" hidden></b></button><button type="button" data-p="edit">Edit</button></nav>
+<div id="povw" class="pane"><div class="tiles"><p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l6 2 6-2v14l-6 2-6-2-6 2V6zm0 2v12l6 2V8z"/></svg><b id="smaps">0</b>Maps cleared</p><p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 4l1.8 3.8 4.2.5-3.1 2.9.8 4.1L12 15.3l-3.7 2 .8-4.1L6 10.3l4.2-.5z"/></svg><b id="scoin">0</b>Coins</p><p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l-5 3 2 5 2-1v11h10V10l2 1 2-5-5-3c-1 3-7 3-8 0z"/></svg><b id="sfit">0</b>Outfits</p><p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11a4 4 0 110-8 4 4 0 010 8zm9 1a3 3 0 110-6 3 3 0 010 6zM1 20c0-4 3-7 7-7s7 3 7 7zm15 0c0-2-.5-4-2-5.500 4-1.500 9 1 9 5.500z"/></svg><b id="sfr">0</b>Friends</p></div>
+<h4>Achievements <small id="pach"></small></h4><div id="badges"></div>
+<h4>My collection</h4><div id="pown"></div><button type="button" id="pshop">Open wardrobe</button></div>
+<div id="pedit" class="pane"><span class="lbl">Gender</span><div id="pg" role="group" aria-label="Gender"><button type="button" data-g="boy">Boy</button><button type="button" data-g="girl">Girl</button></div>
+<div id="pform"><div class="two"><label>Username<input id="pn" maxlength="12"></label><label>Age<input id="pa" type="number" min="5" max="120"></label></div><button type="button" id="psave">Save changes</button></div>
+<button type="button" id="pauth" class="quiet"></button></div>
+<div id="pguest" class="pane"><p>Sign in to get a user ID, add friends and keep your progress safe.</p><button type="button" id="plogin" class="go">Sign in</button></div>
+<div id="acc"><div id="social"><h4>Find a friend</h4><div class="find"><input id="pq" placeholder="Name or user ID"><button id="pfind">Search</button></div><div id="found"></div>
 <div id="reqbox" hidden><h4>Friend requests</h4><div id="reqs"></div></div>
 <h4>My friends</h4><div id="flist"></div>
-<h4>Recently played</h4><div id="recent"></div></div>
+<h4>Recently played</h4><div id="recent"></div><div id="blockbox" hidden><h4>Blocked players</h4><div id="blocked"></div></div></div>
 <div id="chats"><h4>Messages</h4><div class="cols"><div><h5>Friends</h5><div id="clist"></div></div><div><h5>Recently played</h5><div id="rlist"></div></div></div></div>
-<div id="chat" hidden><div class="head"><button id="cback" type="button">Back</button><h4 id="cname"></h4></div><div id="clog" aria-live="polite"></div>
-<div id="emo" hidden></div><div class="find"><button id="emob" type="button" aria-label="Emoji">😊</button><input id="ctext" maxlength="200" placeholder="Write a message" autocomplete="off" enterkeyhint="send"><button id="csend">Send</button></div></div></div>
-<h4>Purchased items</h4><p id="pown"></p><p id="pmsg" role="alert"></p></section></dialog>
+<div id="chat" hidden><div class="head"><button id="cback" type="button">Back</button><h4 id="cname"></h4><button id="cflag" type="button" aria-label="Report or block">⚑</button></div><div id="clog" aria-live="polite"></div><small id="cnote">Messages expire after 7 days</small>
+<div id="emo" hidden></div><div class="find"><button id="emob" type="button" aria-label="Emoji">😊</button><textarea id="ctext" maxlength="200" placeholder="Write a message" autocomplete="off" enterkeyhint="send" rows="1"></textarea><button id="csend">Send</button></div></div></div>
+<p id="pmsg" role="alert"></p></section></dialog>
 <script>
 // errors on a phone are printed in the server log
 (()=>{let n=0;window.report=t=>{if(n++<20)navigator.sendBeacon('/api/report',String(t).slice(0,500))};
@@ -90,6 +96,8 @@ addEventListener('webglcontextlost',()=>report('error: graphics stopped'),true)}
 <script src="/static/js/levels/desert-animals.js"></script>
 <script src="/static/js/levels/desert-world.js"></script>
 <script src="/static/js/levels/desert-tasks.js"></script>
+<script src="/static/js/levels/snow.js"></script>
+<script src="/static/js/ui/voice-lines.js"></script>
 <script src="/static/js/ui/voice-chat.js"></script>
 <link rel="stylesheet" href="/static/css/polish.css">
 <div id="update" hidden>
@@ -100,3 +108,4 @@ A new version is ready <button id="up-now">Update</button><button id="up-later">
 <script src="/static/js/ui/home-screen.js"></script>
 <script src="/static/js/ui/matchmaking.js"></script>
 <script src="/static/js/ui/mode-select.js"></script>
+<script src="/static/js/ui/safety.js"></script>
