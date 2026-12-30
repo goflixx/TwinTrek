@@ -29,13 +29,13 @@ function paint(i){if(art[i])return art[i];const c=document.createElement('canvas
 const thumb=i=>`<img alt="" src="${paint(i)}">`;
 const state=(i,done)=>i<done?'Cleared':i>done?'Locked':'Ready to play';
 function cards(){const open=Math.min(saved(),LEVELS.length-1);$('done').textContent=`Level ${open+1}`;if(pick===null)pick=open;
-  // Four maps make one season. New maps added to LEVELS replace the "Coming soon" cards by themselves.
+  // Five maps make one season. New maps added to LEVELS replace the "Coming soon" cards by themselves.
   const card=(L,i)=>`<button class="lv${i===pick?' sel':''}" data-i="${i}"${i>open?' disabled':''}>${thumb(i)}<b>${L.name}</b><small>${state(i,saved())}</small></button>`;
   const soon=`<button class="lv soon" disabled>${thumb(7)}<b>Next map</b><small>Coming soon</small></button>`;
   const seasons=Math.max(SEASONS_SHOWN,Math.ceil(LEVELS.length/PER_SEASON));
   $('levels').innerHTML=Array.from({length:seasons},(_,n)=>{const from=n*PER_SEASON,maps=LEVELS.slice(from,from+PER_SEASON);
     return `<section class="season"><h3 aria-label="Season ${n+1}">S${String(n+1).padStart(2,'0')}</h3><div class="maps">${maps.map((L,k)=>card(L,from+k)).join('')}${maps.length<PER_SEASON?soon:''}</div></section>`}).join('')}
-const PER_SEASON=4,SEASONS_SHOWN=3;
+const PER_SEASON=5,SEASONS_SHOWN=3;
 $('levels').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){pick=+b.dataset.i;cards()}};
 // picture and name of the selected map, shown on the room screens
 const mapTag=i=>{const e=el('div','','mtag');e.innerHTML=`${thumb(i)}<span><small>Map ${i+1}</small>${LEVELS[i].name}</span>`;return e};
