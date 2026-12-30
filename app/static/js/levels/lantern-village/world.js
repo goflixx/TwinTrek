@@ -552,9 +552,9 @@ build(0);cards();
 
 // ---------- Map 1, before and among the apple trees: a food shop and two guard dogs ----------
 (()=>{
-// Food goes in the bag (one slot each). Tap it to hold it: dogs hold back for 7 seconds. Press ✋ to feed (quiet for 1 minute).
-const SHOP=1.5,COST=5,QUIET=60000,WAIT=7000,CALM=5000,mine=()=>level===0;
-const MINX=3.5,MAXX=21.3,MINZ=-3.2,MAXZ=1.6,SEE=6;   // never past the last apple tree (x 22)
+// Food goes in the bag (one slot each). Tap it to hold it: dogs hold back for 7 seconds. Press ✋ to feed (quiet for 30 seconds).
+const SHOP=1.5,COST=1,QUIET=30000,WAIT=7000,CALM=5000,mine=()=>level===0;
+const MINX=3.5,MAXX=25.8,MINZ=-3.2,MAXZ=1.6,SEE=6;   // their ground ends at the man holding the cart (x 26.5)
 const HOMES=[[8,-1.8],[17,-2.2]];
 let dogs=[],held=false,heldAt=0,friendAt=0,hand=null,calm=0,sent=0;
 const say=text=>{const d=document.createElement('div');d.textContent=text;d.style.cssText='position:fixed;top:24%;left:0;right:0;z-index:99;text-align:center;font:700 20px system-ui;color:#fff;text-shadow:0 2px 8px #000;pointer-events:none';document.body.append(d);setTimeout(()=>d.remove(),2200)};
@@ -593,13 +593,21 @@ function dog([x,z],i){const g=new THREE.Group(),fur=i?'#2f2622':'#a9713c',light=
   g.position.set(x,0,z);g.scale.setScalar(1.08);world.add(g);
   return{g,body,head,jaw,legs,tail,home:[x,z],tx:x,tz:z,x,z,r:0,mode:0,quiet:0,next:0,bark:0}}
 // sound, made in code like the rest of the game's sounds
-// a bark: a rough voice that jumps up and drops, shaped like an open mouth, with a burst of breath
-function woof(v,p=1){try{ac.resume()}catch{}if(!ac||ac.state!=='running')return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();p*=.92+Math.random()*.16;
-  o.type='sawtooth';o.frequency.setValueAtTime(260*p,t);o.frequency.exponentialRampToValueAtTime(520*p,t+.035);o.frequency.exponentialRampToValueAtTime(170*p,t+.17);
-  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(Math.max(.002,.9*v),t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.19);
-  for(const[f,q]of[[650,4],[1400,6],[2600,8]]){const x=ac.createBiquadFilter();x.type='bandpass';x.frequency.value=f*p;x.Q.value=q;o.connect(x).connect(g)}
-  g.connect(ac.destination);o.start(t);o.stop(t+.2);grit(.1,.35*v,'bandpass',1100*p,1.5)}
-const barks=(v,n)=>{for(let k=0;k<n;k++)setTimeout(()=>woof(v,k%2?.9:1),k*230)};
+// a bark: two rough voices pushed hard, shaped by a mouth that opens and closes, plus breath
+let rough=null;
+function woof(v,p=1){try{ac.resume()}catch{}if(!ac||ac.state!=='running'||v<=0)return;const t=ac.currentTime;
+  if(!rough){rough=new Float32Array(1024);for(let i=0;i<1024;i++)rough[i]=Math.tanh((i/512-1)*4)}
+  const sh=ac.createWaveShaper(),mouth=ac.createBiquadFilter(),top=ac.createBiquadFilter(),g=ac.createGain();sh.curve=rough;
+  mouth.type='bandpass';mouth.Q.value=2.2;mouth.frequency.setValueAtTime(450*p,t);mouth.frequency.exponentialRampToValueAtTime(1150*p,t+.05);mouth.frequency.exponentialRampToValueAtTime(520*p,t+.2);
+  top.type='lowpass';top.frequency.value=3200;
+  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.8*v,t+.012);g.gain.exponentialRampToValueAtTime(.25*v,t+.11);g.gain.exponentialRampToValueAtTime(.001,t+.24);
+  for(const[type,f]of[['sawtooth',190],['square',97]]){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f*p,t);o.frequency.exponentialRampToValueAtTime(f*2.1*p,t+.04);o.frequency.exponentialRampToValueAtTime(f*.8*p,t+.22);o.connect(sh);o.start(t);o.stop(t+.25)}
+  sh.connect(mouth).connect(top).connect(g).connect(ac.destination);
+  grit(.06,.5*v,'bandpass',1500*p,1);grit(.16,.18*v,'bandpass',700*p,3,.02)}
+const barks=(v,n,p=1)=>{for(let k=0;k<n;k++)setTimeout(()=>woof(v,p*(k%2?.93:1)),k*270)};
+// one bark, played on both phones at the same moment, quieter the farther this player is
+function voice(i,kind,p){const d=dogs[i];if(!d||!playing)return;const loud=Math.max(0,1-Math.abs(d.x-P.x)/14);if(!loud)return;
+  if(kind===1)barks(loud,3,p);else if(kind===2){growl(loud);barks(loud*.6,1,p*.9)}else barks(loud*.65,2,p)}
 function growl(v){tone(95,.5,'sawtooth',.12*v,75);grit(.45,.14*v,'lowpass',320,1)}
 // each character has its own food; it is never shared with the friend
 let stock=[0,0],owner=0;
@@ -614,11 +622,12 @@ function buy(){if(Bag.full())return say('Your bag is full');
 const feed=i=>{const d=dogs[i];if(d)d.quiet=performance.now()+QUIET};
 const oldAct=act;act=function(){if(mine()&&playing&&freeze<=0){
     if(held&&count()){const i=dogs.findIndex(d=>Math.hypot(d.x-P.x,d.z)<2.3&&d.quiet<performance.now());
-      if(i>=0){feed(i);stock[me]=count()-1;hold(false);save();Bag.show();sfx('button');send({t:'feed',level,i});say('🐶 Quiet for 1 minute');return}}
+      if(i>=0){feed(i);stock[me]=count()-1;hold(false);save();Bag.show();sfx('button');send({t:'feed',level,i});return}}
     if(Math.abs(P.x-SHOP)<1.6&&P.y<1)return buy()}
   oldAct()};
 const oldLink=connect;connect=function(...a){oldLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(!mine()||m.level!==level)return;
   if(m.t==='feed')feed(m.i);
+  else if(m.t==='bark')voice(m.i,m.k,m.p);
   else if(m.t==='holding')friendAt=m.v?performance.now():0;
   else if(m.t==='dogs'&&!solo&&me)m.d.forEach(([x,z,r,mode],i)=>{if(dogs[i])Object.assign(dogs[i],{tx:x,tz:z,r,mode})})})};
 function reset(){calm=performance.now()+CALM;dogs.forEach(d=>{[d.x,d.z]=d.home;d.tx=d.x;d.tz=d.z;d.mode=0;d.next=0})}
@@ -653,11 +662,9 @@ const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine()||!dogs.length)re
     d.tail.rotation.y=Math.sin(t*(sit?11:4)+i)*(d.mode===1?.1:.5);
     d.head.rotation.z=d.mode===4?-.55+Math.sin(t*5)*.06:d.mode===2?-.15:Math.sin(t*1.7+i)*.08;d.head.rotation.y=d.mode===0?Math.sin(t*.9+i*2)*.35:0;
     d.jaw.rotation.z=d.mode===1?-.25-Math.abs(Math.sin(t*9))*.35:sit||run?-.2-Math.abs(Math.sin(t*7))*.1:0;
-    const loud=Math.max(0,1-Math.abs(d.x-P.x)/12);
-    if(playing&&loud&&now>d.bark&&!sit){
-      if(d.mode===1){barks(loud,3);d.bark=now+900+Math.random()*400}
-      else if(d.mode===2){growl(loud);barks(loud*.6,1);d.bark=now+1100}
-      else{barks(loud*.6,2);d.bark=now+2500+Math.random()*2500}}
+    // the host chooses when each dog barks and tells the friend, so both hear it together
+    if(host&&playing&&!sit&&now>d.bark){const kind=d.mode===1?1:d.mode===2?2:0,p=+((i?.82:1.05)*(.93+Math.random()*.14)).toFixed(2);
+      d.bark=now+(kind===1?1000+Math.random()*400:kind===2?1200:2600+Math.random()*2800);voice(i,kind,p);send({t:'bark',level,i,k:kind,p})}
     const safe=now<calm||sit||held&&now-heldAt<WAIT;
     if(playing&&freeze<=0&&!safe&&P.y<.9&&Math.hypot(d.x-P.x,d.z)<.65){barks(1,2);calm=now+CALM;die()}});
   if(host&&!solo&&now-sent>100){sent=now;send({t:'dogs',level,d:dogs.map(d=>[+d.x.toFixed(2),+d.z.toFixed(2),+d.r.toFixed(2),d.quiet>now?3:d.mode])})}};
