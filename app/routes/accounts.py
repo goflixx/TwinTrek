@@ -322,8 +322,23 @@ def messages(request: Request, friend: str = ""):
     f = friend_of(u, friend)
     found = db().messages.find({"$or": [{"from": u["_id"], "to": f["_id"]},
                                         {"from": f["_id"], "to": u["_id"]}]}).sort("at", -1).limit(50)
+    found = list(found)
+    # a reply only points at the older message, so nothing outlives its 7 days
+    said = {m["_id"]: m for m in found}
+    older = [m["reply"] for m in found if m.get("reply") and m["reply"] not in said]
+    if older:
+        said.update({m["_id"]: m for m in db().messages.find({"_id": {"$in": older}})})
+
+    def quote(m):
+        if not m.get("reply"):
+            return None
+        q = said.get(m["reply"])
+        if not q:
+            return {"id": "", "text": "Message expired", "mine": False}
+        return {"id": str(q["_id"]), "text": clean(q["text"])[:80], "mine": q["from"] == u["_id"]}
+
     seen = utc(f.get("seen"))
-    rows = [{"mine": m["from"] == u["_id"], "text": clean(m["text"]), "at": utc(m["at"]).isoformat(),
+    rows = [{"id": str(m["_id"]), "reply": quote(m), "mine": m["from"] == u["_id"], "text": clean(m["text"]), "at": utc(m["at"]).isoformat(),
              "state": "seen" if m["read"] else "delivered" if seen and seen >= utc(m["at"]) else "sent"}
             for m in found]
     db().messages.update_many({"to": u["_id"], "from": f["_id"], "read": False}, {"$set": {"read": True}})
@@ -342,7 +357,13 @@ def send_message(body: dict, request: Request):
     now = datetime.now(timezone.utc)
     if db().messages.count_documents({"from": u["_id"], "at": {"$gt": now - timedelta(minutes=1)}}) >= 30:
         raise HTTPException(429, "Too many messages. Wait a minute.")
-    db().messages.insert_one({"from": u["_id"], "to": f["_id"], "text": clean(text), "at": now, "read": False})
+    doc = {"from": u["_id"], "to": f["_id"], "text": clean(text), "at": now, "read": False}
+    ref = str(body.get("reply") or "")
+    if re.fullmatch(r"[0-9a-f]{24}", ref):   # only a message of this same chat can be quoted
+        q = db().messages.find_one({"_id": ObjectId(ref)})
+        if q and {q["from"], q["to"]} == {u["_id"], f["_id"]}:
+            doc["reply"] = q["_id"]
+    db().messages.insert_one(doc)
     return {}
 
 
