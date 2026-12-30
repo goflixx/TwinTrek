@@ -3,12 +3,12 @@
 (()=>{
 const MAX=9.5,ACC=8,YV=7.2,LEAD=7.5,CHASE=32;   // walk first; the yeti attacks from here
 const SL=[98,160];   // long sit-and-slide, after the small river
-const DEER=39,DZ=-3;       // the yeti is eating here, beside the path
+const DEER=39,DZ=-8;       // the yeti is eating here, beside the path
 const L=course('Frostbite Lake','snow',k=>{
   k.ground(96,0);k.gap(3);k.ground(81);   // small river to jump at 90        // one crack, then a long unbroken run
   k.check(101.3);k.check(4);                          // half way, and just before the icebergs
-  for(let i=0;i<5;i++){k.gap(2.1);k.stone(3.6,0,{vy:.18,ph:i*1.7})}   // floating icebergs: jump and balance
-  k.gap(2.1);k.ground(18)});
+  for(let i=0;i<5;i++){k.gap(2.6);k.stone(2.1,0,{vy:.18,ph:i*1.7})}   // floating icebergs: jump and balance
+  k.gap(2.6);k.ground(18)});
 L.noDoor=true;L.door=L.end-4;L.reach=3;window.TwinTrekLevels.push(L);
 THEMES.snow=Object.assign({},THEMES.day,{top:'#132a4e',low:'#8fb0d0',fog:'#9db8d2',sun:'#e8f1ff',power:.75,hemi:.75,under:'#6f8598'});
 const floes=L.p.filter(q=>q.t==='g'),SHORE=floes[floes.length-1].a,mine=()=>LEVELS[level]===L;
@@ -135,6 +135,11 @@ function igloo(x,z,r){const tones=['#f7fbff','#e3eef8','#d3e3f1'].map(c=>mat5(c,
   const t=r*.42,tun=add(new THREE.CylinderGeometry(t,t,r*.6,12,1,false,Math.PI/2,Math.PI),tones[1],x,0,z+r);tun.rotation.x=Math.PI/2;
   add(new THREE.TorusGeometry(t,.13,6,14,Math.PI),tones[0],x,0,z+r*1.3);
   add(new THREE.CircleGeometry(t*.8,16,0,Math.PI),new THREE.MeshBasicMaterial({color:'#ffb347'}),x,.02,z+r*1.31)}
+let waters=[],splash=0;
+function waterTex(base,rx,ry){const c=document.createElement('canvas'),q=c.getContext('2d');c.width=c.height=256;q.fillStyle=base;q.fillRect(0,0,256,256);
+  for(let i=0;i<260;i++){const x=R(i)*256,y=R(i+300)*256,l=8+R(i+7)*34;q.strokeStyle=`rgba(${i%5?'150,215,245':'255,255,255'},${.1+R(i+11)*.35})`;q.lineWidth=.6+R(i+2)*2;
+    for(const d of[-256,0]){q.beginPath();q.moveTo(x+d,y);q.quadraticCurveTo(x+d+l/2,y-3-R(i)*4,x+d+l,y);q.stroke()}}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return t}
 function scenery(snowM){
   aurora=[['#4dffb0',17,0],['#6ab8ff',21,2],['#b98bff',25,4]].map(([col,h,ph])=>{const q=new THREE.PlaneGeometry(90,6,60,1),
     s=new THREE.Mesh(q,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.22,depthWrite:false,fog:false,side:THREE.DoubleSide}));
@@ -210,7 +215,8 @@ function make(){
   floes.forEach((q,i)=>{if(q.a<SHORE)floe(q,i,ice,edge)});
   add(B(end+60-SHORE,1.4,32),white,(SHORE+end+60)/2,-.7,-7);add(B(30,1.4,32),white,-21,-.7,-7);   // both shores
   add(B(end+90,1.4,22),white,end/2,-.71,-30);   // far shore, where the woodland stands
-  const water=add(new THREE.PlaneGeometry(end+140,70),mat5('#0b2c42',{shininess:140,specular:'#9fd0ff'}),end/2,-.95,-14);water.rotation.x=-Math.PI/2;
+  const water=add(new THREE.PlaneGeometry(end+140,70,240,36),mat5('#ffffff',{map:waterTex('#0d3a55',(end+140)/9,8),shininess:160,specular:'#bfe4ff',flatShading:false}),end/2,-.95,-14);water.rotation.x=-Math.PI/2;
+  waters=[water];
   for(let i=0;i<260;i++){const x=-20+R(i)*(end+50),far=i%3;
     if(far)add(new THREE.CylinderGeometry(.4+R(i+1)*1.6,.6+R(i+1)*1.8,.18,6),i%2?ice:white,x,-.86,-7-R(i+2)*15).rotation.y=R(i+3)*6;
     else{const s=add(S(.5+R(i+4)*1.8),white,x,-.4,-21-R(i+5)*4);s.scale.y=.4}}
@@ -295,13 +301,13 @@ function floating(){const top=mat5('#f6fcff',{emissive:'#2a3d4c'}),deep=mat5('#7
 const bend=x=>x>SL[0]&&x<SL[1]?Math.sin((x-SL[0])/(SL[1]-SL[0])*Math.PI*5)*1.8:0;
 function slide(){const w=SL[1]-SL[0],x=(SL[0]+SL[1])/2,q=new THREE.PlaneGeometry(w,2.8,160,1).rotateX(-Math.PI/2),a=q.attributes.position;
   for(let i=0;i<a.count;i++)a.setZ(i,a.getZ(i)+bend(x+a.getX(i)));q.computeVertexNormals();
-  add(q,mat5('#4fb8ea',{shininess:200,specular:'#ffffff',flatShading:false}),x,.04,0)}
+  waters.push(add(q,mat5('#ffffff',{map:waterTex('#2f93c4',w/6,1),shininess:220,specular:'#ffffff',flatShading:false}),x,.04,0))}
 const sliding=p=>run&&p.x>SL[0]&&p.x<SL[1]&&p.y<.4;
 const oldHud=hud;hud=function(){oldHud();if(mine())$('hud').textContent=$('hud').textContent.replace(/ · ⚑ \d+\/\d+/,'')};
 // snow crunch while walking, blade swish while skating, long hiss while sliding
 const oldFoot=footfall;footfall=function(t,p=1){
   if(!mine())return oldFoot(t,p);
-  if(sliding(P))return grit(.3,.18*p,'bandpass',1800,1.5,0,900);
+  if(sliding(P))return;   // the water sound plays instead
   if(run&&P.x<FINAL)return grit(.2,.16*p,'bandpass',3200,3,0,1700);
   grit(.1,.35*p,'lowpass',800,.8);
   for(let i=0;i<6;i++)grit(.022,(.07+Math.random()*.1)*p,'bandpass',2200+Math.random()*2600,1.5,i*.013)};
@@ -337,6 +343,8 @@ const oldStep=step;step=function(dt,t){
   if(run&&see<2.5){see+=dt;yx=(solo?P.x:Math.min(P.x,F.x))-LEAD}   // it gets up and comes over
   if(waiting&&(keys.l||keys.r||P.buf>0||P.y>.1||F.x>L.checks[cpi].x+1.5))waiting=false;
   if(P.y<-.75){if(fail())return;P.y=.5;P.vy=7}   // into the freezing water
+  const HIGH={mound:.75,log:.7,stone:.85,wall:1};
+  for(const o of OB){const h=HIGH[o.t];if(h&&Math.abs(P.x-o.x)<(o.t==='wall'?.55:.8)&&P.y<h&&fail())return}
   if(ice){   // skating: speed builds while you hold →, fades when you let go, ← brakes
     const d=keys.r-keys.l;
     v=d>0?Math.min(MAX,v+ACC*dt):d<0?Math.max(0,v-14*dt):v+(Math.min(v,4)-v)*dt*.8;
@@ -344,8 +352,7 @@ const oldStep=step;step=function(dt,t){
     for(const o of OB){const near=Math.abs(P.x-o.x);
       if(o.t==='spike'){if(near<.65&&P.y<.75&&fail())return}
       else if(o.t==='crack'){if(near<.8&&P.y<.15&&fail())return}
-      else if(o.t==='mound'||o.t==='log'||o.t==='stone'){if(near<.7&&P.y<.7&&fail())return}
-      else if(o.t==='wall'){if(near<.5&&P.y<1&&fail())return}
+      else if(HIGH[o.t]){}
       else if(BERG.includes(o.t)){if(((near<.6&&P.y<o.h-.1&&Math.abs(o.z)<1.1)||(o.t!=='drift'&&near<1.4&&P.y<.15))&&fail())return}
       else{if(!o.drop&&o.x-P.x<8&&o.x>P.x)o.drop=.01;
         if(o.drop){o.drop+=dt;o.m.position.y=Math.max(.9,5.6-14*Math.max(0,o.drop-.35)**2);
@@ -357,7 +364,8 @@ const oldStep=step;step=function(dt,t){
     P.vx=v;P.face=1;
   }else v=Math.abs(P.vx||0);
   if(solo&&P.x<L.door+3){   // one player: the other child skates right behind, on the same path
-    trail.push([P.x,P.y]);if(trail.length>10)trail.shift();const[x,y]=trail[0];
+    trail.push([P.x,P.y]);if(trail.length>10)trail.shift();let[x,y]=trail[0];
+    const goalX=Math.min(x,P.x-(ice?.9:.6));for(const o of OB){const h={mound:.95,log:.7,stone:1,wall:1.15}[o.t];if(h&&Math.abs(goalX-o.x)<.9)y=Math.max(y,h)}
     const goal=Math.min(x,P.x-(ice?.9:.6)),fx=F.x<goal-.3?Math.min(goal,F.x+16*dt):goal;
     Object.assign(F,{x:fx,tx:fx,y,ty:y,vy:0,face:1})}
   if(chasing()&&!waiting&&see>=2.5){const back=solo?P.x:Math.min(P.x,F.x);
@@ -374,6 +382,15 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     snow.forEach((s,n)=>{s.position.x=camX;const p=s.geometry.attributes.position;
       for(let i=0;i<p.count;i++){let y=p.getY(i)-dt*(.8+n*.9+i%5*.15),x=p.getX(i)-dt*(.7+Math.sin(now+i)*.5);if(y<-1)y+=16;if(x<-23)x+=46;p.setXY(i,x,y)}p.needsUpdate=true});
     live(now,dt);
+    waters.forEach((w,n)=>{w.material.map.offset.x=(now*(n?.9:.12))%1;w.material.map.offset.y=Math.sin(now*.6)*.03});
+    const sea=waters[0].geometry.attributes.position;   // rolling waves
+    for(let i=0;i<sea.count;i++){const x=sea.getX(i),y=sea.getY(i);sea.setZ(i,Math.sin(x*.9+now*2)*.07+Math.cos(y*1.3+now*1.6)*.06)}
+    sea.needsUpdate=true;waters[0].geometry.computeVertexNormals();
+    flags.forEach(f=>{f.fire.visible=false;f.cloth.visible=false});   // no checkpoint fire or flag here
+    // water sound, running exactly as long as the player is sliding
+    splash-=dt;if(playing&&!(freeze>0)&&sliding(P)&&splash<=0&&S.sound!==false){splash=.1;
+      grit(.24,.16,'lowpass',900+Math.random()*500,.8);grit(.18,.07,'bandpass',2200+Math.random()*1800,1.2);
+      if(Math.random()<.4)tone(350+Math.random()*300,.07,'sine',.05,900)}
     bergsAfloat.forEach(({m,i})=>{const q=plats[i];if(!q)return;const on=[P,F].some(p=>p.x>q.a-.2&&p.x<q.b+.2&&Math.abs(p.y-q.top)<.25),j=on?1:.2;
       m.position.y=q.top+Math.sin(now*19+i)*.025*j;m.position.x=(q.a+q.b)/2+Math.sin(now*31+i)*.05*j;
       m.rotation.z=Math.sin(now*1.7+i)*.035+Math.sin(now*13)*.04*j;m.rotation.x=Math.sin(now*11+i)*.03*j});
