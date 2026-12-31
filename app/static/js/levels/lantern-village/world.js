@@ -555,7 +555,7 @@ const oldMove=moveWorld;
 moveWorld=function(dt,t){oldMove(dt,t);if(mine())gates.forEach(g=>{g.clear=g.clear===undefined||g.k<g.clear?g.k:Math.min(g.k,g.clear+dt*.5);g.door.position.y=g.y;g.act(g.clear)});if(mine())tasks(dt,t)};
 // a fall after crossing keeps the boat on the far side
 const oldRestart=restart;
-restart=function(...a){oldRestart(...a);doom=0;trapped=null;if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{shut:S1.shut,snk:newSnakes(),bit:S1.bit,how:S1.how,pile:S1.pile.map(v=>v>1?v:0),at:S1.at.slice(),lv:S1.lv.slice(),carry:[-1,-1],roll:[0,0],shakes:S1.shakes,fall:[],picked:{},hold:[0,0],ph:Object.assign(PumpHouse.fresh(),{stage:S1.ph.stage,gears:S1.ph.gears}),lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
+restart=function(...a){oldRestart(...a);doom=0;trapped=null;if(mine())S1=Object.assign(JSON.parse(JSON.stringify(saved)),{shut:S1.shut,snk:newSnakes(),bit:S1.bit,how:S1.how,pile:S1.pile.map(v=>v>1?v:0),at:S1.at.slice(),lv:S1.lv.slice(),carry:[-1,-1],roll:[0,0],shakes:S1.shakes,fall:[],picked:{},hold:[0,0],ph:Object.assign(PumpHouse.fresh(),{stage:S1.ph.stage,gears:S1.ph.gears,key:S1.ph.key===9?9:0}),lit:[0,0],rang:[0,0,0],last:-1,pumper:-1});if(mine()&&boat){S1.row=LEVELS[level].checks[cpi].x>DOCK?1:0;S1.last=-1}};
 const next0=next;
 next=function(n){
   if(n!==1||!mine())return next0(n);
