@@ -194,3 +194,29 @@ html body:not(.playing):has(#playScr:not([hidden])) #snd{width:44px;height:44px;
 #ctext.held,#vcText.held{box-shadow:0 0 0 3px #f2a93b}
 #copynote{position:fixed;left:50%;top:12px;translate:-50%;z-index:40;width:max-content;max-width:90vw;margin:0;padding:8px 18px;border-radius:20px;background:#fff;color:#14232c;font:800 14px Outfit,sans-serif;box-shadow:0 6px 20px #0008;opacity:0;pointer-events:none;transition:opacity .2s}
 #copynote.show{opacity:1}
+
+/* maps page redesign: dusk-forest glass with lantern-amber accents, for online and solo */
+body:not(.playing) #menu:has(#playScr:not([hidden])){background:radial-gradient(90% 55% at 50% 0,#1d4a4acc,#0000 70%),linear-gradient(#06141bd9,#0a1c16f2)}
+#menu #playScr #msg,#menu:has(#playScr:not([hidden])) #msg{font-size:clamp(15px,2vw,20px);font-weight:600;color:#eef8f3;text-shadow:0 2px 8px #000a}
+#menu #playScr .actions button,#menu #playScr .joinrow>*,#menu #playScr #region,#menu #playScr #back{border:1px solid #ffffff2e;border-radius:14px;background:#10303cd9;color:#f6fbf9;box-shadow:inset 0 1px 0 #ffffff1f,0 6px 16px #0006;transition:transform .12s,filter .12s}
+#menu #playScr .actions button{min-height:54px;font-size:16px;font-weight:700}
+#menu #playScr .actions #pub,#menu #playScr .actions #solo{background:linear-gradient(#ffd47a,#f2a02e);border-color:#ffe2a3;color:#2a1700}
+#menu #playScr button:not(:disabled):hover{filter:brightness(1.12);transform:translateY(-1px)}
+#menu #playScr button:active{transform:scale(.97)}
+#menu #playScr button:focus-visible,#menu #playScr input:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
+#menu #playScr #code{letter-spacing:.3em;text-transform:uppercase;background:#06141bd9}
+#menu #playScr #done{display:inline-block;margin:0 auto 4px;padding:4px 18px;border-radius:20px;background:#ffc15a1f;border:1px solid #ffc15a66;color:#ffe0a3;font-size:15px}
+#menu #levels{gap:18px;width:min(1240px,calc(100% - 20px))}
+#menu .season{padding:8px 10px;box-sizing:border-box;border-radius:20px;background:#06141b99;border:1px solid #ffffff17}
+#menu .season h3{font-size:clamp(20px,3vw,34px);text-align:center;text-shadow:0 0 18px #f2a93b66}
+/* no orange scrollbar: swipe or use the mouse wheel */
+#menu .season .maps{scrollbar-width:none;padding:6px}#menu .season .maps::-webkit-scrollbar{display:none}
+#menu #levels .lv{padding:6px 6px 10px;border-radius:16px;border:1px solid #ffffff26;background:linear-gradient(#143542,#0b1f28);box-shadow:0 8px 18px #0007;transition:transform .15s,border-color .15s}
+#menu #levels .lv img{height:auto;aspect-ratio:16/10;max-height:34vh;border-radius:11px;margin-bottom:8px}
+#menu #levels .lv b{font-size:clamp(12px,1.3vw,16px);padding:0 4px;color:#fff}
+#menu #levels .lv small{font-size:clamp(11px,1vw,13px);padding:0 4px;color:#8fe0a8}
+#menu #levels .lv:disabled small{color:#b8c4c0}
+#menu #levels .lv:not(:disabled):hover{transform:translateY(-4px);border-color:#ffc15a99}
+#menu #levels .lv.sel{border:2px solid #ffc15a;box-shadow:0 0 0 3px #ffc15a33,0 0 26px #ffa62b73}
+@media(min-width:900px){#menu #levels .lv{flex-basis:calc((100% - 4 * var(--gap)) / 5)}}
+@media(prefers-reduced-motion:reduce){#menu #playScr button,#menu #levels .lv{transition:none}}
