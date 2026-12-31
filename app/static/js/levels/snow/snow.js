@@ -1158,7 +1158,7 @@ function make(){
   [-18,-12.5,-7,3.5,9,27].forEach((x,i)=>house(LAND+x,-4.4-(i%2)*1.5,i,true));
   factory();entrance();
   lightBase=[sun.intensity,hemi.intensity];
-  fireLights=[[1,2],[7.5,1.3],[16,1.3],[10,10.5]].map(([x,y])=>{const q=new THREE.PointLight('#ff6a1a',0,11,1.5);q.position.set(GOAL+x,y,.4);h.add(q);return q});
+  fireLights=[[1,2],[7.5,1.3],[16,1.3],[10,10.5]].map(([x,y])=>{const q=new THREE.PointLight('#ff6a1a',0,11,1.5);q.position.set(GOAL+x,y,.4);q.visible=false;h.add(q);return q});
   [-15,-9.5,-4,5.8,11.5,-21,1].forEach((x,i)=>person(LAND+x,-2.2-(i%3)*.4,i));
   for(const x of[-10,1,12]){add(Y(.07,.09,2.6,6),'#333a44',LAND+x,1.3,-1.8);add(Ball(.2),'#ffd978',LAND+x,2.7,-1.8).material.emissive.set('#c89020')}
   for(let i=0;i<14;i++)house(LAND-30+i*4.6,-10-(i%3)*3,i+2,false);
@@ -1273,8 +1273,13 @@ function entrance(){const G=x=>GOAL+x,brick=oldBrick();
 const oldBuild=build;build=function(n){window.factoryInside=false;h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();merge(h,new Set([...puffs,...fire,...flames,...burst,...gears,flag,...(skin.bits||[]),...people.flatMap(q=>q.snow||[])]));reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
 const hold=(p,x,y)=>Object.assign(p,{x,y,vx:0,vy:0,tx:x,ty:y});
+// a fall inside the factory sends both children back to the start of the climb
+function restartClimb(){lost=true;hold2=0;high=[0,0];grab=[-1,-1];sfx('fall');noise(.4,250,.4);
+  hold(P,GOAL-1.2-me*.7,0);P.on=plats[plats.length-1];if(solo)hold(F,GOAL-1.2-(1-me)*.7,0);
+  flash.style.opacity=.75;setTimeout(()=>flash.style.opacity=0,500)}
 // parachute: each phone tells the friend what it has bought and put on
 const chuteLink=connect;connect=function(...a){chuteLink(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
+  if(m.t==='ffall'&&m.level===level&&mine()&&walk&&inside&&!done)return restartClimb();
   if(m.t!=='chute'||m.level!==level||!mine()||walk)return;got[1-me]=m.got;worn[1-me]=m.worn})};
 setInterval(()=>{if(!solo&&playing&&mine()&&h&&!walk)send({t:'chute',level,got:got[me],worn:worn[me]})},400);
 const oldStep=step;step=function(dt,t){
@@ -1332,10 +1337,7 @@ const oldStep=step;step=function(dt,t){
         for(const[x,y,w]of STAIRS)if(p.y<y-.2&&p.x>G(x-w/2)-.25&&p.x<G(x+w/2)){p.x=G(x-w/2)-.25;p.vx=0}}
       const down=(p,stood)=>stood&&p.y<.05&&p.x>G(.4),mineFell=down(P,P.on),otherFell=solo&&down(F,!F.vy);
       if(P.x>G(20.3)){P.x=G(20.3);P.vx=0}
-      if(mineFell||otherFell){lost=true;hold2=0;sfx('fall');noise(.4,250,.4);
-        if(mineFell){high[i]=0;grab[i]=-1;hold(P,G(-1.2-i*.7),0);P.on=plats[plats.length-1]}
-        if(otherFell){high[f]=0;grab[f]=-1;hold(F,G(-1.2-f*.7),0)}
-        flash.style.opacity=.75;setTimeout(()=>flash.style.opacity=0,500)}}
+      if(mineFell||otherFell){restartClimb();if(!solo)send({t:'ffall',level})}}   // one falls, both start again
     const both=at9(P,0)&&at9(F,1)||at9(P,1)&&at9(F,0);
     if(!done){hold2=both?hold2+dt:Math.max(0,hold2-dt);if(both&&(tick-=dt)<0){tick=.35;clank(.07)}
       if(hold2>5){done=true;doneT=T;grab=[-1,-1];roar()}}
@@ -1376,7 +1378,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     shutter.scale.y=1-doorOpen*.92;
     people.forEach(q=>q.g.visible=!inside||!!q.work);   // villagers stay outside
     {const dark=inside&&!done;sun.intensity=lightBase[0]*(dark?.22:1);hemi.intensity=lightBase[1]*(dark?.36:1);
-      fireLights.forEach((q,n)=>q.intensity=inside?1.5+Math.sin(now*11+n*2)*.25+Math.sin(now*27+n)*.15:0);
+      fireLights.forEach((q,n)=>q.intensity=(q.visible=inside)?1.5+Math.sin(now*11+n*2)*.25+Math.sin(now*27+n)*.15:0);
       if(inside){c.position.z-=2.2;c.position.y-=1.1}}   // camera moves in, as if standing in the hall
     doorLamp.material.emissive.set(doorOpen>.9?'#1f7a2a':Math.sin(now*6)>0?'#c01010':'#300000');
     gears.forEach((q,n)=>q.rotation.z=now*(n%2?-.8:.6));
