@@ -707,22 +707,136 @@ function pad(cx,y,w,kind){const m=group(cx,y,0);
   for(const e of[-1,1]){add(B(.08,.2,1.14),'#3b4048',e*(w/2-.04),-.1,0,m);add(B(.07,.07,1),'#3b4048',e*w*.25,-.35,-.4,m).rotation.x=-.8;
     if(kind)add(Y(.015,.015,2.2,6),'#222222',e*(w/2-.08),1.1,-.5,m)}
   const q={a:cx-w/2,b:cx+w/2,top:y,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()};plats.push(q);if(kind)pads.push({q,m,kind,cx,y,w})}
+// canvas pictures for the factory: old sooty brick, steel chequer plate, warning stripes, arched iron window
+function paint(w,hh,draw){const c=document.createElement('canvas');c.width=w;c.height=hh;draw(c.getContext('2d'),w,hh);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+const rnd=n=>{const q=Math.sin(n*78.233)*43758.5453;return q-Math.floor(q)};
+const oldBrick=()=>paint(1024,512,(q,w,hh)=>{q.fillStyle='#8f7f72';q.fillRect(0,0,w,hh);
+  const tones=['#7a3426','#8c4030','#6b2d22','#9a4a33','#5c2a22','#83382a','#a3563a'];
+  for(let r=0,n=0;r<43;r++)for(let x=-(r%2)*14;x<w;x+=28){n++;q.fillStyle=tones[rnd(n)*tones.length|0];q.fillRect(x+1,r*12+1,26,10);
+    q.fillStyle='rgba(255,220,190,.16)';q.fillRect(x+1,r*12+1,26,2);q.fillStyle='rgba(0,0,0,.25)';q.fillRect(x+1,r*12+9,26,2);
+    if(rnd(n+.5)<.12){q.fillStyle='rgba(30,14,10,.4)';q.fillRect(x+3+rnd(n)*14,r*12+3,8,5)}}
+  for(let i=0;i<60;i++){const x=rnd(i+9)*w,y=rnd(i+19)*hh,rad=20+rnd(i+29)*60,g=q.createRadialGradient(x,y,0,x,y,rad);
+    g.addColorStop(0,`rgba(15,8,6,${.2+rnd(i)*.25})`);g.addColorStop(1,'rgba(15,8,6,0)');q.fillStyle=g;q.fillRect(x-rad,y-rad,rad*2,rad*2)}
+  const soot=q.createLinearGradient(0,0,0,hh);soot.addColorStop(0,'rgba(10,6,6,.55)');soot.addColorStop(.3,'rgba(10,6,6,0)');soot.addColorStop(.85,'rgba(10,6,6,0)');soot.addColorStop(1,'rgba(10,6,6,.45)');q.fillStyle=soot;q.fillRect(0,0,w,hh)});
+const chequer=()=>paint(128,128,q=>{q.fillStyle='#565d66';q.fillRect(0,0,128,128);
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){q.save();q.translate(x*16+8,y*16+8);q.rotate((x+y)%2?.78:-.78);q.fillStyle='#8a929c';q.fillRect(-6,-1.6,12,3.2);q.fillStyle='#343a42';q.fillRect(-6,1.6,12,1.2);q.restore()}
+  for(let i=0;i<90;i++){q.fillStyle=`rgba(${i%3?'20,14,10':'150,80,40'},.18)`;q.beginPath();q.arc(rnd(i+1)*128,rnd(i+2)*128,1+rnd(i+3)*5,0,7);q.fill()}
+  q.strokeStyle='#2b3038';q.lineWidth=2;q.strokeRect(0,0,128,128)});
+const hazard=()=>paint(64,32,q=>{q.fillStyle='#e0ab17';q.fillRect(0,0,64,32);q.fillStyle='#23262b';for(let x=-32;x<96;x+=32){q.beginPath();q.moveTo(x,32);q.lineTo(x+16,32);q.lineTo(x+48,0);q.lineTo(x+32,0);q.fill()}});
+const archGlass=()=>paint(128,256,q=>{q.beginPath();q.moveTo(8,250);q.lineTo(8,66);q.arc(64,66,56,Math.PI,0);q.lineTo(120,250);q.closePath();q.save();q.clip();
+  const g=q.createLinearGradient(0,0,0,256);g.addColorStop(0,'#ffe6a8');g.addColorStop(.55,'#ffb347');g.addColorStop(1,'#b8601c');q.fillStyle=g;q.fillRect(0,0,128,256);
+  for(let y=26;y<250;y+=32)for(let x=8;x<120;x+=28){q.fillStyle=`rgba(${rnd(x*y)<.5?'40,20,5':'255,250,220'},${rnd(x+y*3)*.3})`;q.fillRect(x,y,28,32)}
+  q.fillStyle='rgba(235,245,255,.75)';q.beginPath();q.moveTo(8,250);for(let x=8;x<=120;x+=14)q.lineTo(x,234-rnd(x)*14);q.lineTo(120,250);q.fill();
+  q.fillStyle='#23262b';for(let x=36;x<120;x+=28)q.fillRect(x-2,0,4,256);for(let y=58;y<250;y+=32)q.fillRect(0,y,128,4);q.restore();
+  q.strokeStyle='#23262b';q.lineWidth=9;q.beginPath();q.moveTo(8,250);q.lineTo(8,66);q.arc(64,66,56,Math.PI,0);q.lineTo(120,250);q.closePath();q.stroke()});
 function factory(){const x0=GOAL-2,x1=GOAL+21,mid=(x0+x1)/2,W=x1-x0,G=x=>GOAL+x;pads=[];gears=[];
-  wall(W,12,.3,'brick','#6e3b2e',mid,6,-2.4);add(B(W+.8,.35,3.2),'#3b4048',mid,12.1,-1.15);add(B(W+1,.22,3.3),'#f4f9ff',mid,12.38,-1.15);
-  for(const x of[x0,x1]){wall(.45,12,1,'brick','#96503c',x,6,-1.9);add(B(.3,3,.3),'#4f5661',x,1.5,-1.2)}
-  add(B(.45,8.8,2.5),'#96503c',x0,7.6,-.1);add(B(.45,12,2.5),'#96503c',x1,6,-.1);
-  add(B(W-15,.1,2.6),'#4a4f57',x1-(W-15)/2,.01,0);sign('HEAT FACTORY',G(1),4.2,1.3);
-  for(const[dx,hh]of[[4,3.5],[13,2.6],[18,3]]){add(Y(.36,.48,hh,14),'#7d3d2f',G(dx),12.3+hh/2,-1.6);
+  const IRON='#2f343c',STEEL='#4f5761',LIGHT='#8a939d',COPPER='#b87333',BRASS='#d8a13a',STONE='#8d857c';
+  const bolt=new THREE.OctahedronGeometry(.045),coal=new THREE.DodecahedronGeometry(.14),brick=oldBrick(),plate=chequer(),stripe=hazard();
+  const rivet=(x,y,z)=>add(bolt,'#aab2bc',x,y,z),box=(w,a,d,c,x,y,z)=>add(B(w,a,d),c,x,y,z),cyl=(r,len,c,x,y,z,n=12)=>add(Y(r,r,len,n),c,x,y,z);
+  const textured=(w,a,d,map,rx,ry,x,y,z)=>{const q=add(B(w,a,d),'#ffffff',x,y,z);q.material.map=map.clone();q.material.map.needsUpdate=true;q.material.map.repeat.set(rx,ry);return q};
+  const ring=(r,t,c,x,y,z,arc=Math.PI*2)=>add(new THREE.TorusGeometry(r,t,6,20,arc),c,x,y,z);
+  // pipes with bolted flanges
+  const pipeH=(x,y,z,len,r,c)=>{cyl(r,len,c,x,y,z).rotation.z=Math.PI/2;for(let d=-len/2+.2;d<len/2;d+=3.1){cyl(r*1.45,.12,STEEL,x+d,y,z).rotation.z=Math.PI/2;for(const k of[-1,1])rivet(x+d,y+k*r*1.2,z+r*.9)}};
+  const pipeV=(x,y0,y1,z,r,c)=>{cyl(r,y1-y0,c,x,(y0+y1)/2,z);for(let y=y0+.25;y<y1;y+=2.4){cyl(r*1.45,.12,STEEL,x,y,z);for(const k of[-1,1])rivet(x+k*r*1.2,y,z+r*.9)}};
+  const valve=(x,y,z)=>{ring(.2,.032,'#b3261e',x,y,z+.14);for(let n=0;n<3;n++)box(.38,.035,.03,'#b3261e',x,y,z+.14).rotation.z=n*Math.PI/3;cyl(.04,.2,LIGHT,x,y,z+.06).rotation.x=Math.PI/2};
+  const gauge=(x,y,z,turn=.6)=>{cyl(.19,.08,BRASS,x,y,z,18).rotation.x=Math.PI/2;cyl(.15,.02,'#f4f1e6',x,y,z+.05,18).rotation.x=Math.PI/2;
+    for(let n=0;n<7;n++){const a=-.5+n*.69;box(.015,.04,.01,IRON,x+Math.cos(a)*.115,y+Math.sin(a)*.115,z+.065).rotation.z=a-Math.PI/2}
+    box(.02,.13,.012,'#c62828',x-Math.sin(turn)*.05,y+Math.cos(turn)*.05,z+.072).rotation.z=turn};
+  const steam=(x,y,z)=>{for(let n=0;n<3;n++){const q=add(Ball(.16),'#dfe6ee',x,y,z);q.userData={x,y,o:n/3+x*.13};puffs.push(q)}};
+
+  // shell: brick back and side walls, stone footing, snow on the roof, icicles, banded chimneys
+  textured(W,12,.3,brick,1,1,mid,6,-2.4);
+  for(const x of[x0,x1]){textured(.45,x===x0?8.8:12,x===x0?2.5:2.5,brick,.11,x===x0?.73:1,x,x===x0?7.6:6,-.1);textured(.6,12,1,brick,.05,1,x,6,-1.9);
+    box(.3,3,.3,STEEL,x,1.5,-1.2);for(let y=.4;y<3;y+=.5)rivet(x,y,-1.03);
+    for(let y=x===x0?3.6:.3;y<12;y+=.8)box(.72,.34,.5,(y*10|0)%16<8?STONE:'#a0968b',x,y,x===x0?1.05:1.1)}
+  for(let x=.1,n=0;x<W;x+=.8,n++)box(.76,.34,.16,n%2?STONE:'#776f67',x0+x,.17,-2.2);
+  box(W+.8,.35,3.2,IRON,mid,12.1,-1.15);box(W+1,.22,3.3,'#f4f9ff',mid,12.38,-1.15);
+  for(let x=-.4,n=0;x<W+.4;x+=.42,n++){add(new THREE.ConeGeometry(.055,.2+rnd(n)*.45,5),'#cdeeff',x0+x,11.84-rnd(n)*.18,.42).rotation.x=Math.PI;
+    if(n%3===0)add(Ball(.24+rnd(n+1)*.2),'#f4f9ff',x0+x,12.45,.1+rnd(n+2)*.3).scale.y=.45}
+  for(const[dx,hh]of[[4,3.5],[13,2.6],[18,3]]){add(Y(.36,.5,hh,14),'#7d3d2f',G(dx),12.3+hh/2,-1.6);
+    for(let y=.5;y<hh;y+=.9)ring(.49-y/hh*.12,.04,IRON,G(dx),12.3+y,-1.6).rotation.x=Math.PI/2;
+    cyl(.46,.18,IRON,G(dx),12.3+hh,-1.6,14);add(Ball(.2),'#f4f9ff',G(dx)-.3,12.42+hh,-1.5).scale.y=.4;
     for(let n=0;n<5;n++){const q=add(Ball(.42),'#cfd6de',G(dx),12.5+hh,-1.6);q.userData={x:G(dx),y:12.4+hh,o:n/5+dx};puffs.push(q)}}
-  for(let n=0;n<5;n++)for(const y of[3.6,7.4,10.8])win(G(n*4.4),y,-2.18);
-  for(const y of[5.2,11.4])add(Y(.16,.16,W-1,12),'#b87333',mid,y,-2.02).rotation.z=Math.PI/2;
-  for(const x of[2,9,19])add(Y(.12,.12,11,10),'#8a939d',G(x),5.5,-2.1);
+
+  // tall arched windows with stone arches and sills
+  const glass=new THREE.MeshBasicMaterial({map:archGlass(),transparent:true}),pane=new THREE.PlaneGeometry(1.1,2.1);
+  for(let n=0;n<5;n++)for(const y of[3.3,7.2,10.15]){const x=G(n*4.4),m=new THREE.Mesh(pane,glass);m.position.set(x,y,-2.235);h.add(m);
+    for(let k=0;k<=8;k++){const t=k*Math.PI/8;box(.2,.17,.16,k%2?STONE:'#a0968b',x+Math.cos(t)*.61,y+.48+Math.sin(t)*.61,-2.2).rotation.z=t-Math.PI/2}
+    box(1.4,.14,.34,STONE,x,y-1.07,-2.13);box(1.3,.08,.3,'#f4f9ff',x,y-.96,-2.12)}
+
+  // riveted steel frame: columns, floor girders and the roof truss
+  for(const dx of[-1.6,2.2,6.6,11,15.4,20.6]){const x=G(dx);box(.14,11.9,.14,STEEL,x,5.95,-2.14);
+    for(const k of[-1,1])box(.07,11.9,.24,IRON,x+k*.13,5.95,-2.1);
+    for(let y=.45;y<11.8;y+=.65)for(const k of[-1,1])rivet(x+k*.13,y,-1.96);
+    box(.62,.18,.6,IRON,x,.09,-2.05);for(const y of[4.85,11.05])for(const k of[-1,1])box(.5,.08,.1,IRON,x+k*.27,y-.2,-2.04).rotation.z=k*.8}
+  for(const y of[5.55,11.75]){box(W-.4,.1,.3,STEEL,mid,y,-2.1);for(let x=.4;x<W-.3;x+=.55)rivet(x0+x,y,-1.93)}
+  for(let x=.5,n=0;x<W-1.2;x+=1.2,n++){box(1.55,.07,.07,IRON,x0+x+.6,11.45,-1.85).rotation.z=n%2?.68:-.68}
+  box(W-.4,.12,.12,IRON,mid,11,-1.85);
+
+  // pipework, valves, gauges and steam leaks
+  pipeH(mid,5.2,-1.92,W-1,.16,COPPER);pipeH(mid,11.4,-1.92,W-1,.16,COPPER);pipeH(mid,4.78,-2.05,W-1,.08,LIGHT);
+  for(const[dx,top]of[[3.4,11.4],[9.9,11.4],[19.3,5.2]]){pipeV(G(dx),.1,top,-1.98,.12,LIGHT);valve(G(dx),2.55,-1.98);gauge(G(dx)+.4,3.1,-2,dx);box(.3,.06,.06,LIGHT,G(dx)+.18,3.1,-2.05)}
+  steam(G(3.4),4.3,-1.85);steam(G(19.3),3.9,-1.85);steam(G(9.9),6.6,-1.85);
   for(const[dx,y,r]of[[11,2,.8],[12.2,2.9,.5],[4,7,.7]]){const g=group(G(dx),y,-2.05);add(new THREE.TorusGeometry(r,.1,8,24),'#59616b',0,0,0,g);
+    add(Y(r*.2,r*.2,.3,12),BRASS,0,0,0,g).rotation.x=Math.PI/2;
     for(let n=0;n<4;n++)add(B(r*2,.1,.08),'#59616b',0,0,0,g).rotation.z=n*Math.PI/4;
     for(let n=0;n<12;n++)add(B(.14,.14,.1),'#59616b',Math.cos(n*.524)*(r+.14),Math.sin(n*.524)*(r+.14),0,g).rotation.z=n*.524;gears.push(g)}
-  fire=[];for(const dx of[7.5,16]){wall(2,2,.9,'stone','#4a505a',G(dx),1,-1.75);add(B(1.2,.9,.06),'#120804',G(dx),.75,-1.27);
+
+  // steel plate floor, warning stripes at the front, rails for the coal cart
+  textured(W,.05,3.8,plate,W/1.3,3,mid,0,-.35);textured(W,.07,.22,stripe,W/.55,1,mid,.005,1.62);
+  for(const z of[-1.22,-.82])box(9,.05,.07,LIGHT,G(13),.05,z);for(let x=8.7;x<17.5;x+=.55)box(.16,.03,.62,'#4a3224',G(x),.035,-1.02);
+
+  // two furnaces: iron-banded brick, arched mouth with glowing coals, open door, hood and flue
+  fire=[];for(const dx of[7.5,16]){const x=G(dx);textured(2,2,.9,brick,.14,.3,x,1,-1.75);
+    for(const y of[.12,1.55,2]){box(2.14,.13,1.02,IRON,x,y,-1.75);for(let k=-.9;k<=.9;k+=.3)rivet(x+k,y,-1.22)}
+    box(1.2,.7,.06,'#120804',x,.6,-1.27);add(new THREE.CircleGeometry(.6,20,0,Math.PI),'#120804',x,.95,-1.265);
+    ring(.66,.09,IRON,x,.95,-1.24,Math.PI);for(const k of[-.66,.66])box(.18,.95,.12,IRON,x+k,.5,-1.24);
+    for(let k=0;k<=6;k++){const t=k*Math.PI/6;rivet(x+Math.cos(t)*.66,.95+Math.sin(t)*.66,-1.14)}
+    const door=group(x-.75,.62,-1.17);door.rotation.y=-1.15;add(B(.62,1,.07),STEEL,-.31,0,0,door);for(const y of[-.36,0,.36])add(B(.64,.07,.09),IRON,-.31,y,0,door);add(Ball(.05),BRASS,-.54,.12,.07,door);
+    for(let n=0;n<16;n++){const q=add(coal,n%3?'#2a1a14':'#ff5a12',x-.5+rnd(n+dx)*1,.1+rnd(n+1)*.12,-1.2+rnd(n+2)*.14);q.scale.setScalar(.7+rnd(n+3)*.5);if(n%3===0)q.material.emissive.set('#b83200')}
+    for(let k=-.4;k<=.41;k+=.2)cyl(.022,.5,IRON,x+k,.26,-1.08,6);box(1.1,.05,.06,IRON,x,.5,-1.08);
+    add(Y(.3,.95,.65,4),IRON,x,2.38,-1.8).rotation.y=Math.PI/4;pipeV(x,2.65,5.15,-1.85,.2,STEEL);gauge(x+.62,1.8,-1.24,-.8);gauge(x-.62,1.8,-1.24,.9);
     for(const d of[-.3,0,.3]){const q=add(new THREE.ConeGeometry(.17,.6,8),'#ff7a1a',G(dx+d),.6,-1.2);q.material.emissive.set('#c83c00');fire.push(q)}}
-  [[1,.5],[2,1],[3,1.5],[4,2],[5.2,2.5]].forEach(([x,y],n)=>{pad(G(x),y,n===4?1.4:1,0);wall(n===4?1.4:1,y-.12,1,'stone','#5f6670',G(x),(y-.12)/2,-.05)});
+
+  // the big boiler between the furnaces, and a standing tank by the far wall
+  {const x=G(11.8),z=-1.7;cyl(.55,2.2,'#6d4438',x,1.05,z,20).rotation.z=Math.PI/2;
+    for(const k of[-1.1,1.1])add(Ball(.55),'#6d4438',x+k,1.05,z).scale.x=.45;
+    for(const k of[-.9,-.3,.3,.9]){ring(.56,.035,IRON,x+k,1.05,z).rotation.y=Math.PI/2;for(let t=-.9;t<=1;t+=.45)rivet(x+k,1.05+Math.sin(t)*.6,z+Math.cos(t)*.6)}
+    for(const k of[-.75,.75]){box(.28,.6,.8,IRON,x+k,.3,z)}
+    cyl(.24,.35,COPPER,x-.45,1.7,z);add(Ball(.24),COPPER,x-.45,1.86,z).scale.y=.6;pipeV(x-.45,1.9,4.75,z-.2,.09,COPPER);
+    gauge(x+.05,1.15,z+.6,.3);valve(x+.62,1.02,z+.45);steam(x-.45,2.15,z+.1)}
+  {const x=G(20.1),z=-1.65;cyl(.5,2.6,'#5b6f73',x,1.55,z,18);add(Ball(.5),'#5b6f73',x,2.85,z).scale.y=.5;
+    for(const y of[.45,1.2,2,2.75]){ring(.51,.035,IRON,x,y,z).rotation.x=Math.PI/2;for(const t of[-.7,0,.7])rivet(x+Math.sin(t)*.55,y,z+Math.cos(t)*.55)}
+    for(const k of[-.32,.32])box(.12,.3,.12,IRON,x+k,.15,z+.2);pipeV(x,3.05,5.1,z,.1,LIGHT);gauge(x,1.62,z+.55,-.4)}
+
+  // coal heaps, coal cart, barrels, crates, anvil and shovels
+  const heap=(x,z,wide,tall)=>{for(let n=0;n<55;n++){const t=rnd(n+x),u=rnd(n*3+x+1)*(1-t*.8),a=rnd(n*7+x)*6.283,q=add(coal,n%4?'#17191e':'#262a32',x+Math.cos(a)*u*wide,.06+t*tall*(1-u),z+Math.sin(a)*u*.3);
+    q.scale.setScalar(.55+rnd(n+x+2)*.7);q.rotation.set(t*6,u*6,a)}};
+  heap(G(8.9),-1.75,.6,.6);heap(G(17.6),-1.7,.8,.75);
+  {const x=G(13.9),z=-1.02;box(1,.5,.56,'#6d4438',x,.5,z);box(1.08,.09,.62,IRON,x,.76,z);box(1.04,.07,.6,IRON,x,.34,z);
+    for(const k of[-.34,.34]){for(const d of[-.22,.22]){cyl(.17,.08,IRON,x+k,.2,z+d,14).rotation.x=Math.PI/2;cyl(.05,.1,LIGHT,x+k,.2,z+d,8).rotation.x=Math.PI/2}
+      for(let y=.42;y<.7;y+=.12)rivet(x+k*1.3,y,z+.3)}
+    for(let n=0;n<18;n++)add(coal,n%4?'#17191e':'#262a32',x-.4+rnd(n+4)*.8,.8+rnd(n+5)*.14,z-.2+rnd(n+6)*.4).rotation.set(n,n*2,0)}
+  for(const[dx,z,y]of[[-1.15,-1.7,0],[-.55,-1.8,0],[18.5,-1.1,0]]){add(Y(.24,.24,.72,12),'#7a5230',G(dx),.36+y,z);add(Y(.27,.27,.3,12),'#8a5f38',G(dx),.36+y,z);for(const k of[.12,.6])ring(.25,.025,IRON,G(dx),k+y,z).rotation.x=Math.PI/2}
+  for(const[dx,y,w]of[[.25,.28,.56],[.3,.76,.4]]){box(w,w,w,'#9a7040',G(dx),y,-1.75);for(const k of[-1,1]){box(w+.04,.07,w+.04,'#5c3d22',G(dx),y+k*w*.44,-1.75);box(.07,w,w+.04,'#5c3d22',G(dx)+k*w*.44,y,-1.75)}box(w*1.15,.06,.04,'#5c3d22',G(dx),y,-1.75+w/2+.02).rotation.z=.78}
+  {const x=G(10.4),z=-1.05;box(.34,.3,.28,'#4a2f1b',x,.15,z);box(.2,.14,.18,IRON,x,.37,z);box(.56,.13,.22,STEEL,x,.5,z);add(new THREE.ConeGeometry(.08,.24,8),STEEL,x-.39,.5,z).rotation.z=Math.PI/2}
+  for(const[dx,lean]of[[6.55,.22],[17.05,-.25]]){cyl(.025,1.15,'#8a5a32',G(dx),.62,-1.55,8).rotation.z=lean;box(.24,.3,.04,LIGHT,G(dx)+Math.sin(lean)*.6,.13,-1.55).rotation.z=lean}
+
+  // hanging chains with a crane hook, and lamps with a soft pool of light
+  const chain=(x,y1,y0,z)=>{for(let y=y1,n=0;y>y0;y-=.13,n++){const q=ring(.07,.016,LIGHT,x,y,z);q.scale.y=1.35;q.rotation.y=n%2?Math.PI/2:0}};
+  chain(G(1.1),5.1,3.1,-1.45);ring(.16,.045,BRASS,G(1.1),2.86,-1.45,4.4).rotation.z=2.2;box(.2,.18,.14,IRON,G(1.1),3.08,-1.45);
+  const beam=new THREE.MeshBasicMaterial({color:'#ffc46a',transparent:true,opacity:.11,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  for(const[dx,top,y]of[[5,5.05,3.9],[9,5.05,4.05],[14.2,5.05,3.2],[18.4,5.05,3.9],[5.5,11.3,10.7],[13.5,11.3,10.5]]){const x=G(dx),z=-1.4;chain(x,top,y+.2,z);
+    add(new THREE.ConeGeometry(.3,.26,14,1,true),'#2f4a42',x,y+.08,z).material.side=THREE.DoubleSide;
+    add(Ball(.09),'#ffe9a8',x,y-.05,z).material.emissive.set('#e0a020');
+    const q=new THREE.Mesh(new THREE.ConeGeometry(.85,1.9,16,1,true),beam);q.position.set(x,y-1,z);h.add(q)}
+  // sign over the door, on a riveted iron board
+  box(3.7,.86,.12,IRON,G(1),4.2,1.22);for(const k of[-1.75,1.75])for(const e of[-.34,.34])rivet(G(1)+k,4.2+e,1.3);
+  for(const k of[-1.4,1.4])chain(G(1)+k,5.6,4.6,1.22);sign('HEAT FACTORY',G(1),4.2,1.3);
+
+  [[1,.5],[2,1],[3,1.5],[4,2],[5.2,2.5]].forEach(([x,y],n)=>{pad(G(x),y,n===4?1.4:1,0);const w=n===4?1.4:1;wall(w,y-.12,1,'stone','#5f6670',G(x),(y-.12)/2,-.05);textured(w,.13,.04,stripe,w/.55,1,G(x),y-.22,.47);
+    for(const k of[-1,1]){box(.07,y-.12,.07,IRON,G(x)+k*(w/2-.02),(y-.12)/2,.47);for(let t=.18;t<y-.3;t+=.45)rivet(G(x)+k*(w/2-.02),t,.53)}});
   pad(G(7.6),3.2,.8,0);pad(G(9.6),3.9,.8,0);pad(G(11.5),4.6,.8,0);
   big=[[13.9,3.7,-.1],[17.6,6.95,-.9]].map(([gx,gy,gz])=>{const w=group(G(gx),gy,gz),R=1.2;
     add(new THREE.TorusGeometry(R,.16,10,40),'#6b737d',0,0,0,w);add(new THREE.TorusGeometry(R*.62,.07,8,32),'#8a939d',0,0,0,w);
@@ -803,7 +917,7 @@ function make(){
   for(let r=0;r<6;r++)for(let c=-1;c<5;c++){q.fillStyle=['#8b8f96','#777b84','#9a9ea4'][(r+c+3)%3];q.beginPath();q.ellipse(c*32+(r%2)*16+16,r*21+11,14,8.5,0,0,7);q.fill()}
   const tex=new THREE.CanvasTexture(rc);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(24,1);
   const road=new THREE.Mesh(new THREE.PlaneGeometry(60,2.4),new THREE.MeshPhongMaterial({map:tex}));road.rotation.x=-Math.PI/2;road.position.set(LAND+2,.012,0);road.receiveShadow=true;h.add(road);
-  for(const z of[-1.3,1.3])add(B(60,.1,.22),'#c9d3de',LAND+2,.03,z);
+  for(const z of[-1.3,1.3])add(B(43,.1,.22),'#c9d3de',LAND-6.5,.03,z);
   [-18,-12.5,-7,3.5,9,27].forEach((x,i)=>house(LAND+x,-4.4-(i%2)*1.5,i,true));
   factory();
   [-15,-9.5,-4,5.8,11.5,-21,1].forEach((x,i)=>person(LAND+x,-2.2-(i%3)*.4,i));
