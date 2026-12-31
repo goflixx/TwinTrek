@@ -317,7 +317,23 @@ function wildlife(){critters=[];whales=[];
   const o=owl();g.add(o);critters.push({m:o,kind:'owl',k:0,x:70});
   floes.slice(1,2).forEach((q,i)=>{const x=(floes[i].b+q.a)/2,m=orca();m.visible=false;g.add(m);
     const splash=Array.from({length:28},()=>add(S(.14),mat5('#e8f8ff',{emissive:'#5a7688'}),x,-3,-9));whales.push({m,x,splash,t:0,done:false})})}
+// soft, billowy clouds for this map, in place of the round-ball ones
+let sky=[];
+function cloudTex(seed){const c=document.createElement('canvas'),q=c.getContext('2d');c.width=512;c.height=256;
+  const puff=(x,y,r,al)=>{const d=q.createRadialGradient(x,y,0,x,y,r);d.addColorStop(0,`rgba(255,255,255,${al})`);d.addColorStop(.55,`rgba(255,255,255,${al*.6})`);d.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=d;q.fillRect(x-r,y-r,r*2,r*2)};
+  for(let i=0;i<70;i++){const u=R(seed+i*1.7)*2-1,h=1-u*u,r=18+h*38*(.5+R(seed+i*3.1));
+    puff(256+u*180,178-h*85*R(seed+i*5.3),r,.55)}   // heaped in the middle, flat underneath
+  for(let i=0;i<160;i++){const u=R(seed+i*7.9)*2-1;puff(256+u*215,180-(1-u*u)*120*R(seed+i*2.3),5+R(seed+i)*14,.22)}   // ragged wisps
+  q.globalCompositeOperation='source-atop';   // sunlit tops, blue-grey bellies
+  const d=q.createLinearGradient(0,50,0,210);[[0,'#ffffff'],[.45,'#eef4fb'],[.75,'#b9cbe0'],[1,'#8ea6c4']].forEach(([t,col])=>d.addColorStop(t,col));
+  q.fillStyle=d;q.fillRect(0,0,512,256);return new THREE.CanvasTexture(c)}
+function cloudBank(){const maps=[11,137,263,389].map(cloudTex);
+  sky=Array.from({length:12},(_,i)=>{const far=i%2,w=(far?7:11)+R(i+40)*5,m=new THREE.Sprite(new THREE.SpriteMaterial({map:maps[i%4],transparent:true,opacity:far?.7:.95,depthWrite:false,fog:false}));
+    m.scale.set(w,w*(.42+R(i+50)*.1),1);g.add(m);return{m,at:i*7.3+R(i+60)*5,y:(far?12.5:9.5)+R(i+70)*3,z:far?-36:-31,v:far?.3:.65}})}
+function drift(now){clouds.forEach(c=>c.visible=false);
+  for(const k of sky)k.m.position.set(camX-44+(k.at+now*k.v)%88,k.y,k.z)}
 function live(now,dt){
+  drift(now);
   for(const c of critters){const m=c.m;
     if(c.kind==='owl'){const w=now*.35+c.k;m.position.set(c.x+Math.sin(w)*11,6+Math.sin(w*2.3),-10+Math.cos(w)*3);m.rotation.y=Math.cos(w)>0?0:Math.PI;
       m.wings.forEach((q,i)=>q.rotation.x=(i?-1:1)*Math.sin(now*5+c.k)*.55);continue}
@@ -419,7 +435,7 @@ function make(){
     else{m.position.y=5.6;add(C(.45,2,6),spike,0,0,0,m).rotation.x=Math.PI;add(B(1.6,.6,1.2),white,0,1.2,0,m)}});
   for(const z of[-1.6,1])add(new THREE.CylinderGeometry(.16,.2,3.4,8),mat5('#6e4a28'),L.door,1.7,z-.4);   // exit arch
   add(B(.5,.35,3.4),white,L.door,3.55,-.7);for(const z of[-1.2,-.7,-.2])add(S(.17),new THREE.MeshBasicMaterial({color:'#ffd978'}),L.door,3.1,z);
-  scenery(white);snowLand(white,end);startWood();slide();lakeIce();broken();floating();stillRiver();wildlife();
+  scenery(white);snowLand(white,end);startWood();slide();lakeIce();broken();floating();stillRiver();cloudBank();wildlife();
   yeti=makeYeti();g.add(yeti);
   carcass(DEER+1.15,DZ);
   ATK.forEach(a=>{a.rock=add(new THREE.DodecahedronGeometry(.6),mat5('#cfefff',{shininess:140,emissive:'#1b4a66'}),a.x,.45,0);});
