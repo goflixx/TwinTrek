@@ -336,7 +336,7 @@ function drift(){clouds.forEach(c=>c.visible=false);
   for(const k of sky)k.m.position.set((k.at+t*k.v)%k.span-60,k.y,k.z);
   disc.position.set(34,15,-46)}   // the moon keeps its place in the sky
 function live(now,dt){
-  drift();
+  drift();snow.forEach(q=>q.visible=!window.factoryInside);
   for(const c of critters){const m=c.m;
     if(c.kind==='owl'){const w=now*.35+c.k;m.position.set(c.x+Math.sin(w)*11,6+Math.sin(w*2.3),-10+Math.cos(w)*3);m.rotation.y=Math.cos(w)>0?0:Math.PI;
       m.wings.forEach((q,i)=>q.rotation.x=(i?-1:1)*Math.sin(now*5+c.k)*.55);continue}
@@ -1156,7 +1156,7 @@ function make(){
   const road=new THREE.Mesh(new THREE.PlaneGeometry(60,2.4),new THREE.MeshPhongMaterial({map:tex}));road.rotation.x=-Math.PI/2;road.position.set(LAND+2,.012,0);road.receiveShadow=true;h.add(road);
   for(const z of[-1.3,1.3])add(B(43,.1,.22),'#c9d3de',LAND-6.5,.03,z);
   [-18,-12.5,-7,3.5,9,27].forEach((x,i)=>house(LAND+x,-4.4-(i%2)*1.5,i,true));
-  factory();
+  factory();entrance();
   [-15,-9.5,-4,5.8,11.5,-21,1].forEach((x,i)=>person(LAND+x,-2.2-(i%3)*.4,i));
   for(const x of[-10,1,12]){add(Y(.07,.09,2.6,6),'#333a44',LAND+x,1.3,-1.8);add(Ball(.2),'#ffd978',LAND+x,2.7,-1.8).material.emissive.set('#c89020')}
   for(let i=0;i<14;i++)house(LAND-30+i*4.6,-10-(i%3)*3,i+2,false);
@@ -1184,7 +1184,7 @@ function make(){
   burst=Array.from({length:24},(_,n)=>add(Ball(.12),'#ffffff',0,-50,0));
   chutes=[0,1].map(i=>{const q=canopy(0,-50,0,i?'#1e88e5':'#fdd835');q.visible=false;return q});
 }
-function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;worn=[false,false];hold2=0;thud=handDown=false;F.air=false;grab=[-1,-1];high=[0,0];lost=false;doneT=0;st=0;cnt=0;last=-1;armed=false;jumpT=[-9,-9];prevY=[0,0];L.end=END;T=0;done=popped=false;
+function reset(){inside=false;padT=0;got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;worn=[false,false];hold2=0;thud=handDown=false;F.air=false;grab=[-1,-1];high=[0,0];lost=false;doneT=0;st=0;cnt=0;last=-1;armed=false;jumpT=[-9,-9];prevY=[0,0];L.end=END;T=0;done=popped=false;
   if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);basket.rotation.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
 function merge(root,keep){root.children.filter(c=>c.isGroup).forEach(c=>merge(c,keep));const by={};
   for(const m of root.children){const t=m.material;if(!m.isMesh||keep.has(m)||m.children.length||t.map||t.transparent||t.vertexColors)continue;
@@ -1237,7 +1237,29 @@ function fallShreds(d){const floor=.08-balloon.position.y;
     for(let k=0;k<a.count;k++){const x=base[k*3],y=base[k*3+1];
       a.setZ(k,(down?0:base[k*3+2])+Math.sin(y/ht*7+x/Math.max(w,.3)*4-(down?0:d*11)+n)*amp)}
     a.needsUpdate=true;if(!down)q.geometry.computeVertexNormals()})}
-const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();merge(h,new Set([...puffs,...fire,...flames,...burst,...gears,flag,...(skin.bits||[]),...people.flatMap(q=>q.snow||[])]));reset()}};
+const PAD=-3.4;let inside=false,padT=0,front=null,shell=null,padM=null;
+function entrance(){const G=x=>GOAL+x,brick=oldBrick();
+  front=group(0,0,0);shell=group(0,0,0);
+  const wall=(p,w,a,x,y,tint)=>{const q=add(B(w,a,.2),tint,x,y,2.2,p);q.material.map=brick.clone();q.material.map.needsUpdate=true;q.material.map.repeat.set(w/9,a/11);q.castShadow=false};
+  const box=(p,w,a,d,c,x,y,z)=>{add(B(w,a,d),c,x,y,z,p).castShadow=false};
+  // outside: a whole brick building with roof, lit windows and a shut double door
+  wall(front,23.4,12.2,G(9.5),6.1,'#ffffff');
+  box(front,24,.4,1,'#2f343c',G(9.5),12.35,2);box(front,24.2,.24,1.2,'#f4f9ff',G(9.5),12.66,2);
+  box(front,23.6,.4,.5,'#8d857c',G(9.5),.2,2.35);
+  for(const x of[-2,4,10,16,21])box(front,.5,12.2,.35,'#6b5a52',G(x),6.1,2.4);
+  const glass=new THREE.MeshBasicMaterial({map:archGlass(),transparent:true}),pane=new THREE.PlaneGeometry(1.3,2.4);
+  for(const x of[1,7,13,18.5])for(const y of[4.6,8.8]){const m=new THREE.Mesh(pane,glass);m.position.set(G(x),y,2.32);front.add(m);
+    box(front,1.7,.16,.3,'#8d857c',G(x),y-1.25,2.4);box(front,1.6,.1,.3,'#f4f9ff',G(x),y-1.14,2.42)}
+  box(front,2.3,3,.2,'#2f343c',G(-.4),1.5,2.34);
+  for(const k of[-.52,.52]){box(front,.98,2.75,.14,'#5c3b22',G(-.4)+k,1.4,2.46);for(const y of[.45,1.45,2.45])box(front,.98,.12,.06,'#2f343c',G(-.4)+k,y,2.56);box(front,.12,.12,.08,'#d8a13a',G(-.4)+k*.25,1.3,2.58)}
+  sign('HEAT FACTORY',G(2.4),6.6,2.5);front.add(h.children[h.children.length-1]);
+  // inside: solid brickwork all round, so nothing outside the room shows
+  const dim='#6e605c';wall(shell,30,60,G(-17.3),10,dim);wall(shell,30,60,G(36.3),10,dim);
+  wall(shell,23.6,26,G(9.5),25.6,dim);wall(shell,23.6,12,G(9.5),-6.6,dim);
+  // the pad where both wait
+  const pad=group(G(PAD),.05,0);padM=add(B(2.3,.1,1.7),'#f2b51d',0,0,0,pad);
+  for(const k of[-1,1]){box(pad,.12,.16,1.8,'#2f343c',k*1.2,0,0);box(pad,2.5,.16,.12,'#2f343c',0,0,k*.9)}}
+const oldBuild=build;build=function(n){window.factoryInside=false;h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();merge(h,new Set([...puffs,...fire,...flames,...burst,...gears,flag,...(skin.bits||[]),...people.flatMap(q=>q.snow||[])]));reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
 const hold=(p,x,y)=>Object.assign(p,{x,y,vx:0,vy:0,tx:x,ty:y});
 const oldStep=step;step=function(dt,t){
@@ -1278,21 +1300,31 @@ const oldStep=step;step=function(dt,t){
     T+=dt;
     const G=x=>GOAL+x,at9=(p,n)=>Math.abs(p.x-G(WHEEL[n]))<.06&&Math.abs(p.y-9.4)<.2;
     if(keys.l||keys.r)grab[i]=-1;
+    if(!inside){
+      if(window.devFlying?.()){if(P.x>G(-2))inside=true}
+      else{if(P.x>G(-2.2)){P.x=G(-2.2);P.vx=0}
+        const on=p=>Math.abs(p.x-G(PAD))<1.2&&p.y<.3,friendIn=!solo&&F.x>G(-1.9)&&F.x<G(21);
+        padT=on(P)&&(on(F)||friendIn)?padT+dt:0;
+        if(on(P)&&friendIn||padT>1){inside=true;sfx('box');hold(P,G(-.3-i*.7),0);P.on=plats[plats.length-1];if(solo)hold(F,G(-.3-f*.7),0);
+          flash.style.background='#000';flash.style.opacity=1;setTimeout(()=>{flash.style.opacity=0;setTimeout(()=>flash.style.background='#8b0000',500)},350)}}
+      if(!inside){say(solo?'🏭 Bring both children onto the yellow pad':'🏭 Both players stand on the yellow pad to go in');return}}
+    else if(!window.devFlying?.()&&P.x<G(-1.7)){P.x=G(-1.7);P.vx=0}
     if(grab[i]>=0){hold(P,G(WHEEL[grab[i]])-(handDown||done?0:.3),9.4);P.on={t:'k',d:0,dy:0}}
     if(solo&&grab[f]>=0)hold(F,G(WHEEL[grab[f]])-(handDown?0:.3),9.4);
     // falling from the climb is deadly: back to the factory door
-    if(!done){let fell=false;
+    if(!done){
       {const p=P;
         for(const[x,y,w]of STAIRS)if(p.y<y-.2&&p.x>G(x-w/2)-.25&&p.x<G(x+w/2)){p.x=G(x-w/2)-.25;p.vx=0}}
-      for(const[p,n]of[[P,i],[F,f]]){const stood=p===P?p.on:solo?!p.vy:!p.air;if(stood&&p.y<.05&&p.x>G(.4))fell=true}
+      const down=(p,stood)=>stood&&p.y<.05&&p.x>G(.4),mineFell=down(P,P.on),otherFell=solo&&down(F,!F.vy);
       if(P.x>G(20.3)){P.x=G(20.3);P.vx=0}
-      if(fell){high=[0,0];lost=true;grab=[-1,-1];hold2=0;sfx('fall');noise(.4,250,.4);
-        hold(P,G(-1.2-i*.7),0);P.on=plats[plats.length-1];if(solo)hold(F,G(-1.2-f*.7),0);
+      if(mineFell||otherFell){lost=true;hold2=0;sfx('fall');noise(.4,250,.4);
+        if(mineFell){high[i]=0;grab[i]=-1;hold(P,G(-1.2-i*.7),0);P.on=plats[plats.length-1]}
+        if(otherFell){high[f]=0;grab[f]=-1;hold(F,G(-1.2-f*.7),0)}
         flash.style.opacity=.75;setTimeout(()=>flash.style.opacity=0,500)}}
     const both=at9(P,0)&&at9(F,1)||at9(P,1)&&at9(F,0);
     if(!done){hold2=both?hold2+dt:Math.max(0,hold2-dt);if(both&&(tick-=dt)<0){tick=.35;clank(.07)}
       if(hold2>5){done=true;doneT=T;grab=[-1,-1];roar()}}
-    say(done?'🔥 The fire is back! The whole village is happy!':P.x<G(0)?'🏭 Walk into the heat factory. A fall from the climb is deadly'
+    say(done?'🔥 The fire is back! The whole village is happy!':P.x<G(0)?'🏭 Inside the heat factory. A fall from the climb is deadly'
       :P.y<9?'Climb: pads, the giant gear (keep running!), sinking pads and the lift'
       :grab[i]<0?'Stand at a wheel and hold the hand button'
       :both?'Turning together… '+Math.min(100,Math.floor(hold2*20))+'%':!handDown?'Keep holding the hand button to turn':solo?'Switch, take the other wheel, then hold':'Your friend must hold the other wheel too');
@@ -1325,6 +1357,8 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
       if(!T&&p.x>LX-.3&&p.x<LX+.3&&p.y>.2&&p.y<H){k.rotation.y=Math.PI;   // climbing: hands and feet on the rungs
         k.limbs.forEach((l,m)=>l.rotation.x=(m<2?0:-2.5)+Math.sin(p.y*6+(m%2)*Math.PI)*.6)}});
     if(me!==lastMe){lastMe=me;kids.forEach(k=>{k.was=false;k.squash=0})}
+    front.visible=!inside;shell.visible=inside;window.factoryInside=inside;
+    {const lit=!inside&&walk&&[P,F].some(p=>Math.abs(p.x-GOAL-PAD)<1.2&&p.y<.3);padM.material.emissive.set(lit?'#2f8f3a':'#3a2a00')}
     gears.forEach((q,n)=>q.rotation.z=now*(n%2?-.8:.6));
     if(big)big.forEach((w,n)=>w.rotation.z=now*(n?-1.9:1.9));
     wheels.forEach(w=>w.rotation.z=-hold2*2.6);
