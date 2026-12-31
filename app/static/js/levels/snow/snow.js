@@ -503,8 +503,12 @@ for(const e of['pointerup','pointerleave','pointercancel'])$('j').addEventListen
 addEventListener('keydown',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=true});
 addEventListener('keyup',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=false});
 addEventListener('blur',()=>upKey=false);
-let bagged=false,inside=[0,0],doneAt=0;
+let bagged=false,carry=[0,0],fed=0,hold2=0,fire=[],valves=[],lumps=[];
+const at=(p,v,r=1)=>Math.abs(p.x-GOAL-v)<r;
+function job(p,n){   // coal: pick up at the pile, throw into the furnace
+  if(fed>=3)return;if(!carry[n]&&at(p,COAL,1.2)){carry[n]=1;sfx('box')}else if(carry[n]&&at(p,FIRE,1.3)){carry[n]=0;fed++;sfx('coin')}}
 function purchase(){
+  if(walk&&playing&&mine()&&!(freeze>0)){job(P,me);return}
   if(!mine()||!playing||freeze>0||got[me]||T>0||P.x<SHOP-1.8||P.x>SHOP+2.2)return;
   if(!paid){const c=Math.min(PRICE,S.coins);S.coins-=c;S.add-=c;paid=true;save();keep();hud()}
   got[me]=true;sfx('coin');Bag.show()}
@@ -570,17 +574,21 @@ function person(x,z,i){const g=group(x,0,z),coat=['#8e2b2b','#24508a','#2f6b45',
   add(new THREE.TorusGeometry(.1,.045,8,16),'#d9a21b',0,1.4,0,g).rotation.x=Math.PI/2;add(B(.1,.34,.05),'#d9a21b',.08,1.22,.21,g);
   const arms=[-1,1].map(e=>{const a=group(e*.29,1.3,0,g);cyl(.075,.055,.56,coat,-.28,a);ball(.065,'#4a3222',0,-.6,0,1,1.2,1,a);return a});
   g.scale.setScalar(i%4===3?.75:1);people.push({g,legs,arms,x,i,walk:i%2===0})}
-function factory(){const x=GOAL+1.5,z=-2.9,f=-1.38;
-  wall(7,4.6,3,'brick','#96503c',x,2.3,z);wall(7.2,.4,3.2,'stone','#59616b',x,.2,z);
-  for(let n=0;n<3;n++)roof(2.35,3.1,1,x-2.35+n*2.35,4.6,z);
-  for(const[dx,hh]of[[1.6,4],[2.9,3]]){const cx=x+dx;add(Y(.32,.42,hh,12),'#7d3d2f',cx,4.6+hh/2,z-.6);for(const y of[.3,.95])add(Y(.38,.38,.14,12),'#3b4048',cx,4.6+hh*y,z-.6);
-    for(let n=0;n<5;n++){const q=add(Ball(.4),'#cfd6de',cx,4.8+hh,z-.6);q.userData={x:cx,y:4.7+hh,o:n/5+dx};puffs.push(q)}}
-  add(B(2.3,2.5,.04),'#3b4048',GOAL,1.25,f);add(B(1.9,2.3,.04),'#2a0f06',GOAL,1.15,f+.03).material.emissive.set('#8a3208');
-  for(const e of[-1,1])add(B(.55,2.3,.08),'#4f5661',GOAL+e*1.45,1.15,f+.08);
-  for(const dx of[1.3,2.6,3.9])for(const y of[1.5,3.2])win(GOAL+dx,y,f+.04);win(GOAL,3.4,f+.04);
-  add(Y(.14,.14,7,10),'#b87333',x,4.15,f+.14).rotation.z=Math.PI/2;add(Y(.14,.14,4,10),'#b87333',x+3.2,2.1,f+.14);
-  add(new THREE.TorusGeometry(.3,.06,8,16),'#c62828',x+3.2,1.3,f+.32);
-  sign('HEAT FACTORY',GOAL,2.85,f+.2)}
+const COAL=1.5,FIRE=6,V1=9,V2=12;
+function factory(){const x0=GOAL-2,x1=GOAL+14,mid=(x0+x1)/2,W=x1-x0;
+  wall(W,5,.3,'brick','#7d4534',mid,2.5,-2.3);add(B(W+.6,.3,3),'#3b4048',mid,5.15,-1.1);add(B(W+.8,.2,3.1),'#f4f9ff',mid,5.4,-1.1);
+  for(const x of[x0,x1]){wall(.4,5,1,'brick','#96503c',x,2.5,-1.7);add(B(.4,2,2.4),'#96503c',x,4,-.1);add(B(.3,3,.3),'#4f5661',x,1.5,1.1)}
+  sign('HEAT FACTORY',x0+1.6,4.2,1.2);
+  for(const[dx,hh]of[[5,3.5],[11,2.6]]){const cx=x0+dx;add(Y(.34,.46,hh,12),'#7d3d2f',cx,5.3+hh/2,-1.6);
+    for(let n=0;n<5;n++){const q=add(Ball(.4),'#cfd6de',cx,5.5+hh,-1.6);q.userData={x:cx,y:5.4+hh,o:n/5+dx};puffs.push(q)}}
+  for(let n=0;n<4;n++)win(x0+2+n*4,3.4,-2.08);
+  add(Y(.15,.15,W-1,10),'#b87333',mid,4.5,-1.95).rotation.z=Math.PI/2;
+  for(let n=0;n<14;n++)add(new THREE.DodecahedronGeometry(.24),'#17181c',GOAL+COAL-.6+(n%5)*.3,.2+(n/5|0)*.22,-1.1);
+  wall(1.9,2.2,1,'stone','#4a505a',GOAL+FIRE,1.1,-1.55);add(B(1.1,.9,.06),'#120804',GOAL+FIRE,.8,-1.02);add(Y(.22,.22,2.4,10),'#3b4048',GOAL+FIRE,3.3,-1.6);
+  fire=[-.28,0,.28].map(d=>{const q=add(new THREE.ConeGeometry(.16,.55,7),'#ff7a1a',GOAL+FIRE+d,.65,-.96);q.material.emissive.set('#c83c00');return q});
+  valves=[V1,V2].map(v=>{add(B(1.1,.06,1),'#c9a227',GOAL+v,.05,0);add(Y(.1,.1,1.6,8),'#8a939d',GOAL+v,.8,-1.2);
+    const q=add(new THREE.TorusGeometry(.38,.07,8,18),'#c62828',GOAL+v,1.55,-1.1);for(const a of[0,Math.PI/2])add(B(.7,.06,.06),'#c62828',0,0,0,q).rotation.z=a;return q});
+  lumps=[0,1].map(()=>add(new THREE.DodecahedronGeometry(.22),'#17181c',0,-50,0))}
 function tower(){
   add(B(3.6,H,2.4),'#8b98a8',TX,H/2,-2.2);
   for(let r=0;r<H*2;r++)for(let c=0;c<4;c++)if((r*7+c*3)%3)add(B(.8,.4,.08),(r+c)%2?'#a3afbd':'#748092',TX-1.3+c*.9+(r%2)*.1,r*.5+.25,-.98);
@@ -603,6 +611,10 @@ function make(){
   sign('PARACHUTE: 10 COINS',SHOP,3.2,-1.2);
   // the big tower and its ladder
   people=[];puffs=[];tower();
+  { const x=TX+5.2,w=(a,b,d,y,z,col)=>{const q=add(B(a,b,d),'#ffffff',x,y,z);q.material.map=skin2('brick',col)};
+    w(.6,3.6,6,1.8,-1.6,'#9a4f3a');add(B(.85,.22,6.2),'#f4f9ff',x,3.7,-1.6);
+    for(const z of[-4.6,-1.6,1.4]){w(.85,3.9,.5,1.95,z,'#7d3d2f');add(Ball(.24),'#f4f9ff',x,4.1,z)}
+    for(let n=0;n<8;n++)add(new THREE.ConeGeometry(.05,.3,5),'#3b4048',x,3.95,-4+n*.7) }
   for(const x of[-.45,.45]){add(Y(.07,.09,H+1.2,8),'#7a5230',LX+x,(H+1.2)/2,-.5);add(Ball(.09),'#5c3d22',LX+x,H+1.2,-.5);
     add(B(.3,.12,.3),'#f4f9ff',LX+x,.06,-.5)}
   for(let n=0,y=.4;y<H;y+=.5,n++){add(Y(.05,.05,1.04,8),n%3?'#b98a54':'#a67845',LX,y,-.5).rotation.z=Math.PI/2;
@@ -637,7 +649,7 @@ function make(){
   if(!bagged&&typeof Bag!=='undefined'){bagged=true;Bag.add(()=>mine()&&got[me]&&T<DOWN?['🪂 Parachute']:[])}
   chutes=[0,1].map(i=>{const q=canopy(0,-50,0,i?'#1e88e5':'#fdd835');q.visible=false;return q});
 }
-function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;inside=[0,0];doneAt=0;L.end=END;T=0;done=popped=false;
+function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;carry=[0,0];fed=0;hold2=0;L.end=END;T=0;done=popped=false;
   if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
 const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
@@ -658,21 +670,24 @@ const oldStep=step;step=function(dt,t){
     const near=!up[i]&&got[i]&&(hy[i]>0||Math.abs(P.x-LX)<.8&&P.y<.3);
     if(near&&upKey){hy[i]=Math.min(H,Math.max(.25,hy[i])+3*dt);if(hy[i]>=H){up[i]=true;hy[i]=0;sfx('box')}}
     if(hy[i]){hold(P,LX,hy[i]);P.on=null}
-    else if(!up[i]&&P.x>LX+.2&&P.x<TX+4)P.x=LX+.2;   // the tower wall
+    else if(!up[i]&&P.x>TX+4.4&&P.x<TX+7)P.x=TX+4.4;   // compound wall
     if(up[i]){hold(P,seat(i),H+.1);P.on=null}
     if(solo){if(up[f])hold(F,seat(f),H+.1);else if(hy[f])hold(F,LX,hy[f])}
     else up[f]=F.y>H-.5&&Math.abs(F.x-TX)<2;
-    if(near&&!hy[i])say('Hold the up button to climb the ladder');
+    if(!up[i]&&!hy[i]&&P.x>TX+4)say('🧱 A compound wall! Go back and climb the ladder');
+    else if(near&&!hy[i])say('Hold the up button to climb the ladder');
     else if(up[i]&&!up[f])say(solo?'Now switch and climb with your friend':'Wait in the balloon for your friend');
     else if(P.x>L.door&&P.x<LX&&!got[i])say('Buy your parachute at the shop: 10 coins');
     if(up[0]&&up[1]){T=.001;sfx('win')}
     return}
   if(walk){
-    T+=dt;say(inside[0]&&inside[1]?'🔥 Warm inside the heat factory':'🏭 Both walk into the heat factory');
-    for(const[p,n]of[[P,i],[F,f]]){if(!inside[n]&&p.x>GOAL-.5)inside[n]=T;if(inside[n]&&(solo||n===i)){hold(p,GOAL+1.3,0);p.on=plats[plats.length-1]}}
-    if(solo&&inside[me]&&!inside[1-me]){const x=P.x;Object.assign(P,{x:F.x,y:F.y,vx:0,vy:0});Object.assign(F,{x,y:0,tx:x,ty:0,vy:0});Object.assign(lastF,{x,y:0});reach.reverse();me=1-me}
-    if(inside[0]&&inside[1]&&!doneAt)doneAt=T;
-    if(!done&&doneAt&&T>doneAt+2&&(solo||!me)){done=true;playing=false;finish(level+1)}
+    T+=dt;
+    if(!solo){const q=F;if(at(q,COAL,.6))job(q,f);else if(carry[f]&&at(q,FIRE,.8))job(q,f)}
+    const open=fed>=3&&(at(P,V1,.7)&&at(F,V2,.7)||at(P,V2,.7)&&at(F,V1,.7));hold2=open?hold2+dt:0;
+    say(P.x<GOAL-2&&!fed?'🏭 Walk into the heat factory'
+      :fed<3?(carry[i]?'Take the coal to the furnace and press the hand button':'Task 1: pick up coal with the hand button ('+fed+'/3)')
+      :open?'Steam is building…':'Task 2: one player on each yellow valve plate'+(solo?' (switch to move your friend)':''));
+    if(!done&&hold2>2){done=true;sfx('win');if(solo||!me){playing=false;finish(level+1)}}
     return}
   T+=dt;
   const k=Math.min(1,T/POP),bx=TX+40*k*k*(3-2*k),by=H+5*Math.min(1,T/4);
@@ -684,14 +699,14 @@ const oldStep=step;step=function(dt,t){
     for(const[p,n]of[[P,i],[F,f]]){const x=bx+(n?.5:-.5);hold(p,x+(LAND+(n?.7:-.7)-x)*e,(by+.1)*(1-u))}
     P.on=u>=1?plats[plats.length-1]:null;
     say(u<1?'💥 Pop! Parachutes open!':'🏘 Safe in the snow village');
-    if(u>=1){walk=true;L.end=GOAL+6;up=[false,false]}}
+    if(u>=1){walk=true;L.end=GOAL+14;up=[false,false]}}
 };
 const oldIntro=window.TwinTrekIntro;window.TwinTrekIntro=x=>{x=oldIntro?oldIntro(x):x;if(mine()&&playing&&(T>0&&!walk||up[me]||hy[me]>0))zoom=Math.max(zoom,6);return x};
 const render=gl.render.bind(gl);gl.render=(s,c)=>{
   if(s===scene&&mine()&&h){const now=performance.now()/1000;
     [0,1].forEach(n=>{const p=n===me?P:F,k=kids[n],falling=T>=POP&&T<DOWN;
-      packs[n].visible=got[n]&&k.visible&&!inside[n];packs[n].position.set(p.x-p.face*.3,p.y+.75,k.position.z);packs[n].rotation.y=p.face<0?Math.PI:0;
-      if(inside[n]){const e=Math.min(1,(T-inside[n])/1.2);k.position.x=GOAL;k.position.z=-2.6*e;k.rotation.y=Math.PI}
+      packs[n].visible=got[n]&&k.visible;packs[n].position.set(p.x-p.face*.3,p.y+.75,k.position.z);packs[n].rotation.y=p.face<0?Math.PI:0;
+
       chutes[n].visible=falling;chutes[n].position.set(p.x,p.y,k.position.z);chutes[n].rotation.z=Math.sin(now*2+n)*.12;
       if(!T&&p.x>LX-.3&&p.x<LX+.3&&p.y>.2&&p.y<H){k.rotation.y=Math.PI;   // climbing: hands and feet on the rungs
         k.limbs.forEach((l,m)=>l.rotation.x=(m<2?0:-2.5)+Math.sin(p.y*6+(m%2)*Math.PI)*.6)}});
@@ -701,6 +716,9 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
       else q.arms[1].rotation.z=2.5+Math.sin(now*6+q.i)*.35});   // waving
     puffs.forEach(q=>{const u=(now*.35+q.userData.o)%1;q.position.set(q.userData.x+u*.7,q.userData.y+u*1.6,q.position.z);q.scale.setScalar(.5+u)});
     flag.rotation.y=Math.sin(now*4)*.3;
+    fire.forEach((q,n)=>{q.visible=fed>0;q.scale.setScalar((.4+fed*.25)*(1+Math.sin(now*11+n*2)*.15))});
+    valves.forEach(q=>q.rotation.z=hold2*5);
+    lumps.forEach((q,n)=>{const p=n===me?P:F;q.position.set(p.x+p.face*.25,carry[n]?p.y+1.05:-50,n?.4:-.2)});
     birds.forEach((b,n)=>{const d=T-POP;b.visible=T>5&&d<4;if(!b.visible)return;
       const bx=balloon.position.x,y=balloon.position.y+3.6+(n%4)*.7;
       b.position.set(d<0?bx+2-d*(5+n*.4):bx+2-d*9,y+Math.sin(now*4+n)*.3+Math.max(0,d)*(n%3),(n%3-1)*.7);
