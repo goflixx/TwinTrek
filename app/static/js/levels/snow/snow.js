@@ -419,7 +419,7 @@ function make(){
     else{m.position.y=5.6;add(C(.45,2,6),spike,0,0,0,m).rotation.x=Math.PI;add(B(1.6,.6,1.2),white,0,1.2,0,m)}});
   for(const z of[-1.6,1])add(new THREE.CylinderGeometry(.16,.2,3.4,8),mat5('#6e4a28'),L.door,1.7,z-.4);   // exit arch
   add(B(.5,.35,3.4),white,L.door,3.55,-.7);for(const z of[-1.2,-.7,-.2])add(S(.17),new THREE.MeshBasicMaterial({color:'#ffd978'}),L.door,3.1,z);
-  scenery(white);snowLand(white,end);startWood();slide();lakeIce();broken();floating();wildlife();
+  scenery(white);snowLand(white,end);startWood();slide();lakeIce();broken();floating();stillRiver();wildlife();
   yeti=makeYeti();g.add(yeti);
   carcass(DEER+1.15,DZ);
   ATK.forEach(a=>{a.rock=add(new THREE.DodecahedronGeometry(.6),mat5('#cfefff',{shininess:140,emissive:'#1b4a66'}),a.x,.45,0);});
@@ -472,6 +472,36 @@ function broken(){const rim=mat5('#eaf8ff',{emissive:'#24485c'}),slab=mat5('#bfe
     for(let i=0;i<16;i++)chunk(slab,a+R(i*3+n)*(b-a),inner-sd*(1+R(i*5+n)*6),.3+R(i+n*9)*.7,i*4+n);
     for(let k=0;k<5;k++){let x=a-1,z=inner-sd*(.6+k*1.1);   // cracks spreading ahead of the hole warn you early
       for(let j=0;j<6;j++){const len=.8+R(k*9+j+n),dz=(R(k*5+j*3+n)-.5)*.9,c=add(B(Math.hypot(len,dz),.015,.13-j*.015),crack,x-len/2,.03,z+dz/2);c.rotation.y=Math.atan2(dz,len);c.castShadow=false;x-=len;z+=dz}}})}
+// the still river under the icebergs: rippled water, deep in the middle and clear green-blue by the shores
+function rippleMap(){const c=document.createElement('canvas'),q=c.getContext('2d'),N=256;c.width=c.height=N;const d=q.createImageData(N,N),T=6.2832/N;
+  const W=[[3,1,1],[-2,5,.6],[7,4,.35],[11,-9,.2],[-17,6,.12]];   // whole numbers, so the tile has no seams
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){let dx=0,dy=0;for(const[a,b,h]of W){const k=Math.cos((a*x+b*y)*T+a*b)*h/Math.hypot(a,b);dx+=a*k;dy+=b*k}
+    const n=new THREE.Vector3(-dx*.22,-dy*.22,1).normalize(),i=(y*N+x)*4;d.data.set([n.x*127+128,n.y*127+128,n.z*127+128,255],i)}
+  q.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+function stillRiver(){const x0=floes[floes.length-2].b,x1=SHORE,w=x1-x0,mid=(x0+x1)/2,Y=-.79;
+  const geo=new THREE.PlaneGeometry(w,40,90,60).rotateX(-Math.PI/2).translate(mid,Y,1),a=geo.attributes.position,col=[];
+  const deep=new THREE.Color('#0a2c45'),shallow=new THREE.Color('#4fa3b5'),c=new THREE.Color();
+  for(let i=0;i<a.count;i++){const e=Math.min(a.getX(i)-x0,x1-a.getX(i));c.copy(shallow).lerp(deep,Math.min(1,Math.max(0,e/4.5)));col.push(c.r,c.g,c.b)}
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  const nm=rippleMap();nm.repeat.set(w/7,6);
+  const water=add(geo,new THREE.MeshPhongMaterial({vertexColors:true,normalMap:nm,normalScale:new THREE.Vector2(.55,.55),shininess:140,specular:'#cfe9ff',emissive:'#061722',transparent:true,opacity:.94}),0,0,0);
+  water.castShadow=false;water.frustumCulled=false;
+  water.onBeforeRender=()=>{const t=performance.now()/1000;nm.offset.set(t*.018,t*.011);
+    for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i);a.setY(i,Y+Math.sin(x*1.3+t*1.1)*.022+Math.sin(z*1.9-t*.9+x*.4)*.018)}a.needsUpdate=true};
+  // foam ringing each iceberg, and icicles under its rim
+  const foamM=new THREE.MeshBasicMaterial({color:'#e8f8ff',transparent:true,opacity:.45,depthWrite:false,side:THREE.DoubleSide}),
+    iceM=mat5('#cdeeff',{emissive:'#1d4a63',transparent:true,opacity:.88,shininess:160}),crackM=new THREE.MeshBasicMaterial({color:'#6ba9c6'});
+  for(const{m,i}of bergsAfloat){const q=L.p[i],r=(q.b-q.a)/2;
+    for(const[k,wide]of[[1.12,.09],[1.3,.045],[1.5,.025]]){const ring=add(new THREE.RingGeometry(r*k,r*k+wide,40),foamM,m.position.x,Y+.04,0);ring.rotation.x=-Math.PI/2;ring.scale.y=1.6;ring.castShadow=false}
+    for(let k=0;k<26;k++){const t=k/26*6.283,len=.14+R(i*31+k)*.4;add(C(.035+R(k+i)*.035,len,5),iceM,Math.cos(t)*(r+.06),-.38-len/2,Math.sin(t)*(r+.06)*1.7,m).rotation.x=Math.PI}
+    for(let k=0;k<5;k++){const c=add(B(.2+R(k+i)*.4,.006,.018),crackM,(R(i+k*3)-.5)*r,.008,(R(i+k*7)-.5)*r*2,m);c.rotation.y=R(k*5+i)*3;c.castShadow=false}}
+  // both shores: snow-capped rocks, dry grass and broken ice, kept clear of the path
+  const{r,between,rock,cluster,tuft,pebble,put,bake}=woodKit();
+  for(const[edge,into]of[[x0,1],[x1,-1]])for(let z=-17;z<9;z+=1.25){if(z>-2.6&&z<2.4)continue;const low=z>0;
+    if(r()<.3&&!low)cluster(edge-into*between(.2,.9),z,between(.45,.8));else rock(edge-into*between(0,.5),z,between(.2,low?.3:.55),-.8);
+    tuft(edge-into*between(.8,1.6),z+between(-.5,.5),between(.2,.45));
+    for(let k=0;k<3;k++)put(k?'#d8f0fb':'#a9d8ee',pebble,edge+into*between(.3,2),Y+.02,z+between(-.6,.6),between(.12,.34),.04,between(.1,.3),0,r()*6,0)}
+  bake()}
 // the icebergs you cross at the end. They ride the engine's bobbing platforms
 let bergsAfloat=[];
 function floating(){const top=mat5('#f6fcff',{emissive:'#2a3d4c'}),deep=mat5('#7fcbe8',{emissive:'#10394e',shininess:150});
