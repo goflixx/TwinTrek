@@ -40,7 +40,7 @@ $('pub').onclick=()=>{
       others.replaceChildren(...(m.others||[]).filter(p=>LEVELS[p.map]).map(p=>{const moved=p.map!==pick;
         return el('button',p.name+(moved?' is on Map '+(p.map+1)+': join':' is in another region: join'),()=>{
           if(moved){if(p.map>saved()&&!window.devOn)return note.textContent=otherMap(p.map);pick=p.map;cards()}
-          if(p.region&&matchRegion&&p.region!==matchRegion){matchRegion='';try{localStorage.setItem('tt-region','')}catch{}$('region').textContent='Region: Auto'}
+          if(p.region&&matchRegion&&p.region!==matchRegion){matchRegion=Object.keys(REGIONS)[0];try{localStorage.setItem('tt-region',matchRegion)}catch{}$('region').textContent='Region: '+REGIONS[matchRegion]}
           $('pub').onclick()})}));
       list.replaceChildren(...m.list.map(p=>el('button',p.name,()=>{want=p.id;tx({t:'invite',id:p.id});connecting('Waiting for '+p.name+' to accept…',()=>{want='';tx({t:'cancel',id:p.id});unjoin()})})))}
     else if(m.t==='invite'){unjoin();const row=el('div','');row.className='btns';
@@ -88,8 +88,11 @@ say=function(text){unjoin();notice(text)};   // errors and "friend left" must no
 $('msgBtn').onclick=()=>openMessages();
 
 // Match region: the six Koyeb locations, plus Auto
-const REGIONS={'':'Auto',fra:'Frankfurt',par:'Paris',sfo:'San Francisco',sin:'Singapore',tyo:'Tokyo',was:'Washington, D.C.'};
-let matchRegion='';
+const PLACES={fra:'Frankfurt',par:'Paris',sfo:'San Francisco',sin:'Singapore',tyo:'Tokyo',was:'Washington, D.C.'};
+// Only regions with a running server are offered. Add an id here when you deploy one.
+const LIVE=['sin'];
+const REGIONS=Object.fromEntries([...(LIVE.length>1?[['','Auto']]:[]),...LIVE.map(id=>[id,PLACES[id]])]);
+let matchRegion=Object.keys(REGIONS)[0];
 try{const v=localStorage.getItem('tt-region');if(v in REGIONS)matchRegion=v}catch{}
 (()=>{
 const dlg=$('regionDlg');
