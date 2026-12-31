@@ -504,7 +504,8 @@ addEventListener('keydown',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=true});
 addEventListener('keyup',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=false});
 addEventListener('blur',()=>upKey=false);
 let bagged=false,worn=[false,false],fire=[],pads=[],gears=[],drops=[],lastMe=0,hold2=0;
-let lastBeat=0,grab=[-1,-1],high=[0,0],lost=false,wheels=[],big=null,flames=[],glow=null,tick=0,doneT=0;
+const STAIRS=[[1,.5,1],[2,1,1],[3,1.5,1],[4,2,1],[5.2,2.5,1.4]];
+let handDown=false,burst=[],thud=false,lastBeat=0,grab=[-1,-1],high=[0,0],lost=false,wheels=[],big=null,flames=[],glow=null,tick=0,doneT=0;
 const WHEEL=[7,12],flash=document.createElement('div');
 flash.style.cssText='position:fixed;inset:0;background:#8b0000;opacity:0;pointer-events:none;z-index:40;transition:opacity .5s';document.body.appendChild(flash);
 // sounds are made here, so there are no files to load
@@ -518,6 +519,8 @@ const clank=v=>{beep(520,.12,v);beep(1270,.08,v*.6);noise(.08,3000,v,'highpass')
 const roar=()=>{noise(3,500,.35);noise(2,1800,.12,'bandpass',.2);[523,659,784,1047].forEach((f,n)=>beep(f,.7,.08,'triangle',.4+n*.18))};
 let st=0,cnt=0,last=-1,lastT=0,armed=false,jumpT=[-9,-9],prevY=[0,0];
 const at=(p,v,r=1)=>Math.abs(p.x-GOAL-v)<r;
+$('a').addEventListener('pointerdown',()=>handDown=true);for(const e of['pointerup','pointerleave','pointercancel'])$('a').addEventListener(e,()=>handDown=false);
+addEventListener('keydown',e=>{if(e.key==='e')handDown=true});addEventListener('keyup',e=>{if(e.key==='e')handDown=false});addEventListener('blur',()=>handDown=false);
 function purchase(){
   if(walk&&playing&&mine()){const n=WHEEL.findIndex(x=>Math.abs(P.x-GOAL-x)<.8&&Math.abs(P.y-9.4)<.2);if(n>=0){grab[me]=n;clank(.08)}return}
   if(!mine()||!playing||freeze>0||got[me]||T>0||P.x<SHOP-1.8||P.x>SHOP+2.2)return;
@@ -610,7 +613,7 @@ function factory(){const x0=GOAL-2,x1=GOAL+21,mid=(x0+x1)/2,W=x1-x0,G=x=>GOAL+x;
     for(let n=0;n<12;n++)add(B(.14,.14,.1),'#59616b',Math.cos(n*.524)*(r+.14),Math.sin(n*.524)*(r+.14),0,g).rotation.z=n*.524;gears.push(g)}
   fire=[];for(const dx of[7.5,16]){wall(2,2,.9,'stone','#4a505a',G(dx),1,-1.75);add(B(1.2,.9,.06),'#120804',G(dx),.75,-1.27);
     for(const d of[-.3,0,.3]){const q=add(new THREE.ConeGeometry(.17,.6,8),'#ff7a1a',G(dx+d),.6,-1.2);q.material.emissive.set('#c83c00');fire.push(q)}}
-  [[1,.5],[2,1],[3,1.5],[4,2],[5.2,2.5]].forEach(([x,y],n)=>{pad(G(x),y,n===4?1.4:1,0);add(B(.14,y,.14),'#3b4048',G(x),y/2,-.55)});
+  [[1,.5],[2,1],[3,1.5],[4,2],[5.2,2.5]].forEach(([x,y],n)=>{pad(G(x),y,n===4?1.4:1,0);wall(n===4?1.4:1,y-.12,1,'stone','#5f6670',G(x),(y-.12)/2,-.05)});
   pad(G(7.6),3.2,.8,0);pad(G(9.6),3.9,.8,0);pad(G(11.5),4.6,.8,0);
   big=[[13.9,3.7,-.1],[17.6,6.95,-.9]].map(([gx,gy,gz])=>{const w=group(G(gx),gy,gz),R=1.2;
     add(new THREE.TorusGeometry(R,.16,10,40),'#6b737d',0,0,0,w);add(new THREE.TorusGeometry(R*.62,.07,8,32),'#8a939d',0,0,0,w);
@@ -705,9 +708,10 @@ function make(){
     add(Y(.025,.025,1.25,8),'#8a5a32',0,.62,.5,q.g).rotation.x=-.65;add(B(.5,.1,.16),'#5c3d22',0,.14,.9,q.g);
     for(let n=0;n<9;n++)add(Y(.012,.028,.18,5),'#d9b45a',-.2+n*.05,.05,.9,q.g);
     q.snow=[0,1,2,3,4].map(()=>add(Ball(.05),'#ffffff',0,.1,1.05,q.g))}
+  burst=Array.from({length:24},(_,n)=>add(Ball(.12),'#ffffff',0,-50,0));
   chutes=[0,1].map(i=>{const q=canopy(0,-50,0,i?'#1e88e5':'#fdd835');q.visible=false;return q});
 }
-function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;worn=[false,false];hold2=0;F.air=false;grab=[-1,-1];high=[0,0];lost=false;doneT=0;st=0;cnt=0;last=-1;armed=false;jumpT=[-9,-9];prevY=[0,0];L.end=END;T=0;done=popped=false;
+function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;worn=[false,false];hold2=0;thud=handDown=false;F.air=false;grab=[-1,-1];high=[0,0];lost=false;doneT=0;st=0;cnt=0;last=-1;armed=false;jumpT=[-9,-9];prevY=[0,0];L.end=END;T=0;done=popped=false;
   if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
 const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
@@ -750,11 +754,14 @@ const oldStep=step;step=function(dt,t){
     T+=dt;
     const G=x=>GOAL+x,at9=(p,n)=>Math.abs(p.x-G(WHEEL[n]))<.06&&Math.abs(p.y-9.4)<.2;
     if(keys.l||keys.r)grab[i]=-1;
-    if(grab[i]>=0){hold(P,G(WHEEL[grab[i]]),9.4);P.on={t:'k',d:0,dy:0}}
-    if(solo&&grab[f]>=0)hold(F,G(WHEEL[grab[f]]),9.4);
+    if(grab[i]>=0){hold(P,G(WHEEL[grab[i]])-(handDown||done?0:.3),9.4);P.on={t:'k',d:0,dy:0}}
+    if(solo&&grab[f]>=0)hold(F,G(WHEEL[grab[f]])-(handDown?0:.3),9.4);
     // falling from the climb is deadly: back to the factory door
     if(!done){let fell=false;
-      for(const[p,n]of[[P,i],[F,f]]){const stood=p===P?p.on:solo?!p.vy:!p.air;if(stood&&p.y>high[n])high[n]=p.y;if(high[n]>1.2&&p.y<.05)fell=true}
+      {const p=P;
+        for(const[x,y,w]of STAIRS)if(p.y<y-.2&&p.x>G(x-w/2)-.25&&p.x<G(x+w/2)){p.x=G(x-w/2)-.25;p.vx=0}}
+      for(const[p,n]of[[P,i],[F,f]]){const stood=p===P?p.on:solo?!p.vy:!p.air;if(stood&&p.y<.05&&p.x>G(.4))fell=true}
+      if(P.x>G(20.3)){P.x=G(20.3);P.vx=0}
       if(fell){high=[0,0];lost=true;grab=[-1,-1];hold2=0;sfx('fall');noise(.4,250,.4);
         hold(P,G(-1.2-i*.7),0);P.on=plats[plats.length-1];if(solo)hold(F,G(-1.2-f*.7),0);
         flash.style.opacity=.75;setTimeout(()=>flash.style.opacity=0,500)}}
@@ -763,19 +770,20 @@ const oldStep=step;step=function(dt,t){
       if(hold2>5){done=true;doneT=T;grab=[-1,-1];roar()}}
     say(done?'🔥 The fire is back! The whole village is happy!':P.x<G(0)?'🏭 Walk into the heat factory. A fall from the climb is deadly'
       :P.y<9?'Climb: pads, the giant gear (keep running!), sinking pads and the lift'
-      :grab[i]<0?'Stand at a wheel and press the hand button'
-      :both?'Turning together… '+Math.min(100,Math.floor(hold2*20))+'%':solo?'Now switch and take the other wheel':'Wait for your friend at the other wheel');
+      :grab[i]<0?'Stand at a wheel and hold the hand button'
+      :both?'Turning together… '+Math.min(100,Math.floor(hold2*20))+'%':!handDown?'Keep holding the hand button to turn':solo?'Switch, take the other wheel, then hold':'Your friend must hold the other wheel too');
     if(done&&T-doneT>7&&(solo||!me)&&playing){playing=false;finish(level+1)}
     return}
   T+=dt;
   const k=Math.min(1,T/POP),bx=TX+40*k*k*(3-2*k),by=H+5*Math.min(1,T/4);
   if(T<POP){balloon.position.set(bx,by,0);hold(P,bx+(i?.5:-.5),by+.1);hold(F,bx+(f?.5:-.5),by+.1);P.on=null;say(T<6?'🎈 Up, up and away!':'🐦 Look out! Birds!')}
   else{
-    if(!popped){popped=true;skin.visible=false;sfx('fall')}
+    if(!popped){popped=true;skin.visible=false;sfx('fall');if(!worn[me])noise(1.8,900,.2,'bandpass')}
     const u=Math.min(1,(T-POP)/(DOWN-POP)),e=u*u*(3-2*u);
     basket.position.y=Math.max(.1-balloon.position.y,-7*(T-POP)**2);basket.rotation.z=basket.position.y>.2-balloon.position.y?(T-POP)*2:.5;
     for(const[p,n]of[[P,i],[F,f]]){const x=bx+(n?.5:-.5);
-      if((solo||n===i)&&!worn[n]){const y=by+.1-12*(T-POP)**2;hold(p,x,Math.max(0,y));if(y<=0)return die()}
+      if((solo||n===i)&&!worn[n]){const q=T-POP,hit=Math.sqrt((by+.1)/6);hold(p,x+1.2*Math.min(q,hit)*(n?1:.6),Math.max(0,by+.1-6*q*q));
+        if(q>=hit){if(!thud){thud=true;noise(.5,180,.5);beep(70,.4,.2,'sine')}if(q>hit+1.5)return die()}}
       else hold(p,x+(LAND+(n?.7:-.7)-x)*e,(by+.1)*(1-u))}
     P.on=u>=1?plats[plats.length-1]:null;
     say(u<1?'💥 Pop! Parachutes open!':'🏘 Safe in the snow village');
@@ -796,7 +804,11 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     gears.forEach((q,n)=>q.rotation.z=now*(n%2?-.8:.6));
     if(big)big.forEach((w,n)=>w.rotation.z=now*(n?-1.9:1.9));
     wheels.forEach(w=>w.rotation.z=-hold2*2.6);
-    kids.forEach((k,n)=>{const p=n===me?P:F;if(walk&&!done&&WHEEL.some(x=>Math.abs(p.x-GOAL-x)<.06)&&p.y>9){k.rotation.y=Math.PI;k.rotation.z=Math.sin(hold2*5)*.12}else k.rotation.z=0});
+    kids.forEach((k,n)=>{const p=n===me?P:F;if(walk&&!done&&WHEEL.some(x=>Math.abs(p.x-GOAL-x)<.06)&&p.y>9){k.rotation.y=Math.PI;k.rotation.z=Math.sin(hold2*5)*.12}else k.rotation.z=0;
+      const q=T-POP,hit=Math.sqrt((H+5.1)/6);if(walk||T<=POP||worn[n]||!solo&&n!==me)return;   // tumbling down, then lying in the snow
+      if(q<hit){k.rotation.z=q*q*4*(n?-1:1);k.rotation.y=Math.sin(q*7)}else{k.rotation.z=(n?-1:1)*Math.PI/2;k.position.y=.25}});
+    burst.forEach((d,n)=>{const p=n%2&&solo?F:P,u=T-POP-Math.sqrt((H+5.1)/6);d.visible=!walk&&!worn[me]&&u>0&&u<1;
+      if(d.visible)d.position.set(p.x+Math.cos(n*2.4)*u*2,Math.max(0,Math.sin(Math.PI*u)*(.4+(n%5)*.22)),Math.sin(n*2.4)*u)});
     flames.forEach((q,n)=>{q.visible=done;if(!done)return;const u=(now*1.3+n*.137)%1,src=[[7.5,2.1,-1.5],[16,2.1,-1.5],[4,15.5,-1.6],[13,14.7,-1.6],[18,15,-1.6],[9.4,9.5,-1.8],[2,0,-1.3]][n%7];
       q.position.set(GOAL+src[0]+Math.sin(n*7+now*5)*.35*(1-u*.5),src[1]+u*2.4,src[2]+Math.cos(n*3)*.2);q.scale.setScalar((1.5-u)*(.8+Math.sin(now*14+n)*.2));q.material.opacity=1-u*u});
     if(glow)glow.intensity=done?1.8+Math.sin(now*12)*.4:0;
