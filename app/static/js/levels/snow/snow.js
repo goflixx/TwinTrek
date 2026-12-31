@@ -504,7 +504,7 @@ addEventListener('keydown',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=true});
 addEventListener('keyup',e=>{if(e.key===' '||e.key==='ArrowUp')upKey=false});
 addEventListener('blur',()=>upKey=false);
 let bagged=false,worn=[false,false],fire=[],pads=[],gears=[],drops=[],lastMe=0,hold2=0;
-let lastBeat=0,grab=-1,high=[0,0],lost=false,wheels=[],big=null,flames=[],glow=null,tick=0,doneT=0;
+let lastBeat=0,grab=[-1,-1],high=[0,0],lost=false,wheels=[],big=null,flames=[],glow=null,tick=0,doneT=0;
 const WHEEL=[7,12],flash=document.createElement('div');
 flash.style.cssText='position:fixed;inset:0;background:#8b0000;opacity:0;pointer-events:none;z-index:40;transition:opacity .5s';document.body.appendChild(flash);
 // sounds are made here, so there are no files to load
@@ -519,7 +519,7 @@ const roar=()=>{noise(3,500,.35);noise(2,1800,.12,'bandpass',.2);[523,659,784,10
 let st=0,cnt=0,last=-1,lastT=0,armed=false,jumpT=[-9,-9],prevY=[0,0];
 const at=(p,v,r=1)=>Math.abs(p.x-GOAL-v)<r;
 function purchase(){
-  if(walk&&playing&&mine()){const n=WHEEL.findIndex(x=>Math.abs(P.x-GOAL-x)<.8&&Math.abs(P.y-9.4)<.2);if(n>=0){grab=n;clank(.08)}return}
+  if(walk&&playing&&mine()){const n=WHEEL.findIndex(x=>Math.abs(P.x-GOAL-x)<.8&&Math.abs(P.y-9.4)<.2);if(n>=0){grab[me]=n;clank(.08)}return}
   if(!mine()||!playing||freeze>0||got[me]||T>0||P.x<SHOP-1.8||P.x>SHOP+2.2)return;
   if(!paid){const c=Math.min(PRICE,S.coins);S.coins-=c;S.add-=c;paid=true;save();keep();hud()}
   got[me]=true;sfx('coin')}
@@ -554,7 +554,7 @@ function skin2(kind,col){const c=document.createElement('canvas');c.width=c.heig
   for(let r=0;r<rows;r++)for(let x=-(r%2)*bw/2;x<128;x+=bw){q.fillStyle=`rgba(${(r+x)%3?0:255},${(r+x)%3?0:255},${(r+x)%3?0:255},.1)`;q.fillRect(x,r*rh,bw,rh);
     q.strokeStyle=kind==='brick'?'#d8cfc4':'rgba(0,0,0,.45)';q.lineWidth=2;q.strokeRect(x,r*rh,bw,rh)}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
-const wall=(w,a,d,kind,col,x,y,z)=>{const q=add(B(w,a,d),'#ffffff',x,y,z);q.material.map=skin2(kind,col);return q};
+const wall=(w,a,d,kind,col,x,y,z)=>{const q=add(B(w,a,d),'#ffffff',x,y,z);q.material.map=skin2(kind,col);q.material.map.repeat.set(Math.max(1,Math.round(w/3)),Math.max(1,Math.round(a/2)));return q};
 // four kinds of house: log cabin, two-storey brick, stone cottage, A-frame. near ones get the fine detail
 function house(x,z,i,near){const k=i%4,w=[3.2,2.8,3.6,3][k],H2=[1.8,3.4,1.7,.6][k],d=2.4,f=z+d/2+.04,rise=k===3?3.2:1.4;
   wall(w,H2,d,['wood','brick','stone','wood'][k],['#8a5a32','#a4513c','#858d96','#76492a'][k],x,H2/2,z);
@@ -597,7 +597,7 @@ function pad(cx,y,w,kind){const m=group(cx,y,0);
   const q={a:cx-w/2,b:cx+w/2,top:y,off:0,d:0,dy:0,t:'s',solid:true,m:new THREE.Group()};plats.push(q);if(kind)pads.push({q,m,kind,cx,y,w})}
 function factory(){const x0=GOAL-2,x1=GOAL+21,mid=(x0+x1)/2,W=x1-x0,G=x=>GOAL+x;pads=[];gears=[];
   wall(W,12,.3,'brick','#6e3b2e',mid,6,-2.4);add(B(W+.8,.35,3.2),'#3b4048',mid,12.1,-1.15);add(B(W+1,.22,3.3),'#f4f9ff',mid,12.38,-1.15);
-  for(const x of[x0,x1]){wall(.45,12,1,'brick','#96503c',x,6,-1.9);add(B(.3,3,.3),'#4f5661',x,1.5,1.1)}
+  for(const x of[x0,x1]){wall(.45,12,1,'brick','#96503c',x,6,-1.9);add(B(.3,3,.3),'#4f5661',x,1.5,-1.2)}
   add(B(.45,8.8,2.5),'#96503c',x0,7.6,-.1);add(B(.45,12,2.5),'#96503c',x1,6,-.1);
   add(B(W-15,.1,2.6),'#4a4f57',x1-(W-15)/2,.01,0);sign('HEAT FACTORY',G(1),4.2,1.3);
   for(const[dx,hh]of[[4,3.5],[13,2.6],[18,3]]){add(Y(.36,.48,hh,14),'#7d3d2f',G(dx),12.3+hh/2,-1.6);
@@ -612,14 +612,16 @@ function factory(){const x0=GOAL-2,x1=GOAL+21,mid=(x0+x1)/2,W=x1-x0,G=x=>GOAL+x;
     for(const d of[-.3,0,.3]){const q=add(new THREE.ConeGeometry(.17,.6,8),'#ff7a1a',G(dx+d),.6,-1.2);q.material.emissive.set('#c83c00');fire.push(q)}}
   [[1,.5],[2,1],[3,1.5],[4,2],[5.2,2.5]].forEach(([x,y],n)=>{pad(G(x),y,n===4?1.4:1,0);add(B(.14,y,.14),'#3b4048',G(x),y/2,-.55)});
   pad(G(7.6),3.2,.8,0);pad(G(9.6),3.9,.8,0);pad(G(11.5),4.6,.8,0);
-  big=group(G(13.9),3.7,-.1);{const R=1.2;
-    add(new THREE.TorusGeometry(R,.16,10,40),'#6b737d',0,0,0,big);add(new THREE.TorusGeometry(R*.62,.07,8,32),'#8a939d',0,0,0,big);
-    for(let n=0;n<20;n++){const a=n*Math.PI/10;add(B(.2,.24,.55),n%2?'#59616b':'#646c76',Math.cos(a)*(R+.16),Math.sin(a)*(R+.16),0,big).rotation.z=a+Math.PI/2}
-    for(let n=0;n<6;n++){const a=n*Math.PI/3;add(B(R,.16,.2),'#7a828c',Math.cos(a)*R/2,Math.sin(a)*R/2,0,big).rotation.z=a;add(Ball(.06),'#d8c49a',Math.cos(a)*R*.62,Math.sin(a)*R*.62,.14,big)}
-    add(Y(.28,.28,.7,16),'#b87333',0,0,0,big).rotation.x=Math.PI/2}
+  big=[[13.9,3.7,-.1],[17.6,6.95,-.9]].map(([gx,gy,gz])=>{const w=group(G(gx),gy,gz),R=1.2;
+    add(new THREE.TorusGeometry(R,.16,10,40),'#6b737d',0,0,0,w);add(new THREE.TorusGeometry(R*.62,.07,8,32),'#8a939d',0,0,0,w);
+    for(let n=0;n<20;n++){const a=n*Math.PI/10;add(B(.2,.24,.55),n%2?'#59616b':'#646c76',Math.cos(a)*(R+.16),Math.sin(a)*(R+.16),0,w).rotation.z=a+Math.PI/2}
+    for(let n=0;n<6;n++){const a=n*Math.PI/3;add(B(R,.16,.2),'#7a828c',Math.cos(a)*R/2,Math.sin(a)*R/2,0,w).rotation.z=a;add(Ball(.06),'#d8c49a',Math.cos(a)*R*.62,Math.sin(a)*R*.62,.14,w)}
+    add(Y(.28,.28,.7,16),'#b87333',0,0,0,w).rotation.x=Math.PI/2;return w});
   plats.push({a:G(13),b:G(14.8),top:5.05,off:0,d:0,dy:0,t:'s',solid:true,gear:true,m:new THREE.Group()});
-  pads.push({q:plats[plats.length-1],kind:'gear',m:new THREE.Group()});
-  pad(G(16.3),5.7,.8,'sink');pad(G(18.4),6.5,.9,'move');pad(G(19.9),7.4,.7,0);pad(G(17.7),8.1,.7,0);pad(G(15.4),8.8,.9,'sink');pad(G(9.4),9.4,7,0);
+  pads.push({q:plats[plats.length-1],kind:'gear',push:-2.3,m:new THREE.Group()});
+  pad(G(16.3),5.7,.8,'sink');pad(G(18.4),6.5,.9,'move');pad(G(20.2),7.4,.7,0);
+  plats.push({a:G(16.7),b:G(18.5),top:8.3,off:0,d:0,dy:0,t:'s',solid:true,gear:true,m:new THREE.Group()});
+  pads.push({q:plats[plats.length-1],kind:'gear',push:2.3,m:new THREE.Group()});pad(G(15.4),8.8,.9,'sink');pad(G(9.4),9.4,7,0);
   for(let x=6;x<=13;x+=1.4)add(B(.07,.9,.07),'#c9a227',G(x),9.85,-.55);add(B(7,.08,.08),'#c9a227',G(9.4),10.3,-.55);
   wheels=WHEEL.map(x=>{add(B(.8,.12,.5),'#3b4048',G(x),9.46,-.75);add(Y(.09,.13,1.1,10),'#8a939d',G(x),10,-.75);
     const w=group(G(x),10.55,-.55);add(new THREE.TorusGeometry(.5,.065,10,32),'#3a2415',0,0,0,w);add(new THREE.TorusGeometry(.5,.02,6,32),'#d8a13a',0,0,.06,w);
@@ -698,9 +700,10 @@ function make(){
       const mid=s.clone().lerp(e,.5);mid.y=.02;mid.z+=Math.sin(i*2)*.3;pts.push(s,mid,mid,e)}
     g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:'#2b2b2b'})));
     const mats=[];g.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;mats.push(o.material)}});g.visible=false;return{g,cloth,mats}});
+  puffs.forEach(q=>Object.assign(q.material,{transparent:true,opacity:.55,flatShading:false,depthWrite:false}));
   chutes=[0,1].map(i=>{const q=canopy(0,-50,0,i?'#1e88e5':'#fdd835');q.visible=false;return q});
 }
-function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;worn=[false,false];hold2=0;F.air=false;grab=-1;high=[0,0];lost=false;doneT=0;st=0;cnt=0;last=-1;armed=false;jumpT=[-9,-9];prevY=[0,0];L.end=END;T=0;done=popped=false;
+function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;worn=[false,false];hold2=0;F.air=false;grab=[-1,-1];high=[0,0];lost=false;doneT=0;st=0;cnt=0;last=-1;armed=false;jumpT=[-9,-9];prevY=[0,0];L.end=END;T=0;done=popped=false;
   if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
 const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
@@ -714,8 +717,8 @@ const oldStep=step;step=function(dt,t){
   const onFoot=!up[me]&&worn[me]&&(hy[me]>0||Math.abs(P.x-LX)<.8&&P.y<.3);
   if(ride||up[me]||onFoot){P.buf=0;wantSwap=0}
   if(live&&hy[me]&&keys.r-keys.l){P.x=LX+(keys.r-keys.l)*.95;P.vy=0;hy[me]=0}
-  if(mine()&&walk&&playing)for(const{q,m,kind,cx,y,w}of pads){
-    if(kind==='gear'){q.d=-2.3*dt;continue}
+  if(mine()&&walk&&playing)for(const{q,m,kind,cx,y,w,push}of pads){
+    if(kind==='gear'){q.d=P.on===q?push*dt:0;continue}
     if(kind==='move'){const o=Math.sin(t*1.6)*1.1;q.d=o-q.off;q.off=o}
     else{const occ=[P,F].some(p=>Math.abs(p.x-cx)<w/2+.2&&Math.abs(p.y-q.top)<.15),top=Math.max(y-.9,Math.min(y,q.top+(occ?-.6:.8)*dt));q.dy=top-q.top;q.top=top}
     m.position.set(cx+q.off,q.top,0)}
@@ -741,19 +744,21 @@ const oldStep=step;step=function(dt,t){
   if(walk){
     T+=dt;
     const G=x=>GOAL+x,at9=(p,n)=>Math.abs(p.x-G(WHEEL[n]))<.06&&Math.abs(p.y-9.4)<.2;
-    if(grab>=0){if(keys.l||keys.r)grab=-1;else{hold(P,G(WHEEL[grab]),9.4);P.on={t:'k',d:0,dy:0}}}
+    if(keys.l||keys.r)grab[i]=-1;
+    if(grab[i]>=0){hold(P,G(WHEEL[grab[i]]),9.4);P.on={t:'k',d:0,dy:0}}
+    if(solo&&grab[f]>=0)hold(F,G(WHEEL[grab[f]]),9.4);
     // falling from the climb is deadly: back to the factory door
-    if(!done)for(const[p,n]of[[P,i],[F,f]]){if(!solo&&n!==i)continue;if(p.on&&p.y>high[n])high[n]=p.y;
-      if(high[n]>1.2&&p.y<.05&&p.x>G(-.5)){high[n]=0;lost=true;grab=-1;sfx('fall');noise(.4,250,.4);hold(p,G(-1.2-n*.7),0);p.on=plats[plats.length-1];
+    if(!done)for(const[p,n]of[[P,i],[F,f]]){if(!solo&&n!==i)continue;if((p===P?p.on:!p.vy)&&p.y>high[n])high[n]=p.y;
+      if(high[n]>1.2&&p.y<.05&&p.x>G(-.5)){high[n]=0;lost=true;grab[n]=-1;sfx('fall');noise(.4,250,.4);hold(p,G(-1.2-n*.7),0);p.on=plats[plats.length-1];
         flash.style.opacity=.75;setTimeout(()=>flash.style.opacity=0,500)}}
-    const both=!solo&&(at9(P,0)&&at9(F,1)||at9(P,1)&&at9(F,0));
+    const both=at9(P,0)&&at9(F,1)||at9(P,1)&&at9(F,0);
     if(!done){hold2=both?hold2+dt:Math.max(0,hold2-dt);if(both&&(tick-=dt)<0){tick=.35;clank(.07)}
-      if(hold2>5){done=true;doneT=T;grab=-1;roar()}}
+      if(hold2>5){done=true;doneT=T;grab=[-1,-1];roar()}}
     say(done?'🔥 The fire is back! The whole village is happy!':P.x<G(0)?'🏭 Walk into the heat factory. A fall from the climb is deadly'
       :P.y<9?'Climb: pads, the giant gear (keep running!), sinking pads and the lift'
-      :solo?'The two steering wheels need 2 players':grab<0?'Each player: stand at a wheel and press the hand button'
-      :both?'Turning together… '+Math.min(100,Math.floor(hold2*20))+'%':'Wait for your friend at the other wheel');
-    if(done&&T-doneT>7&&!me&&playing){playing=false;finish(level+1)}
+      :grab[i]<0?'Stand at a wheel and press the hand button'
+      :both?'Turning together… '+Math.min(100,Math.floor(hold2*20))+'%':solo?'Now switch and take the other wheel':'Wait for your friend at the other wheel');
+    if(done&&T-doneT>7&&(solo||!me)&&playing){playing=false;finish(level+1)}
     return}
   T+=dt;
   const k=Math.min(1,T/POP),bx=TX+40*k*k*(3-2*k),by=H+5*Math.min(1,T/4);
@@ -780,7 +785,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
         k.limbs.forEach((l,m)=>l.rotation.x=(m<2?0:-2.5)+Math.sin(p.y*6+(m%2)*Math.PI)*.6)}});
     if(me!==lastMe){lastMe=me;kids.forEach(k=>{k.was=false;k.squash=0})}
     gears.forEach((q,n)=>q.rotation.z=now*(n%2?-.8:.6));
-    if(big)big.rotation.z=now*1.9;
+    if(big)big.forEach((w,n)=>w.rotation.z=now*(n?-1.9:1.9));
     wheels.forEach(w=>w.rotation.z=-hold2*2.6);
     kids.forEach((k,n)=>{const p=n===me?P:F;if(walk&&!done&&WHEEL.some(x=>Math.abs(p.x-GOAL-x)<.06)&&p.y>9){k.rotation.y=Math.PI;k.rotation.z=Math.sin(hold2*5)*.12}else k.rotation.z=0});
     flames.forEach((q,n)=>{q.visible=done;if(!done)return;const u=(now*1.3+n*.137)%1,src=[[7.5,2.1,-1.5],[16,2.1,-1.5],[4,15.5,-1.6],[13,14.7,-1.6],[18,15,-1.6],[9.4,9.5,-1.8],[2,0,-1.3]][n%7];
