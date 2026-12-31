@@ -137,7 +137,7 @@ function igloo(x,z,r){const tones=['#f7fbff','#e3eef8','#d3e3f1'].map(c=>mat5(c,
   const t=r*.42,tun=add(new THREE.CylinderGeometry(t,t,r*.6,12,1,false,Math.PI/2,Math.PI),tones[1],x,0,z+r);tun.rotation.x=Math.PI/2;
   add(new THREE.TorusGeometry(t,.13,6,14,Math.PI),tones[0],x,0,z+r*1.3);
   add(new THREE.CircleGeometry(t*.8,16,0,Math.PI),new THREE.MeshBasicMaterial({color:'#ffb347'}),x,.02,z+r*1.31)}
-let waters=[],foam=[];
+let waters=[],foam=[],spray=[];
 function waterTex(base,rx,ry){const c=document.createElement('canvas'),q=c.getContext('2d');c.width=c.height=256;q.fillStyle=base;q.fillRect(0,0,256,256);
   for(let i=0;i<260;i++){const x=R(i)*256,y=R(i+300)*256,l=8+R(i+7)*34;q.strokeStyle=`rgba(${i%5?'150,215,245':'255,255,255'},${.1+R(i+11)*.35})`;q.lineWidth=.6+R(i+2)*2;
     for(const d of[-256,0]){q.beginPath();q.moveTo(x+d,y);q.quadraticCurveTo(x+d+l/2,y-3-R(i)*4,x+d+l,y);q.stroke()}}
@@ -148,7 +148,7 @@ function snowLand(white,end){
   add(B(FINAL-SL[1],.7,32),white,(FINAL+SL[1])/2,-.32,-7);
   const spots=[];
   for(let x=-4,i=0;x<FINAL-3;x+=3.4,i++){   // trees close to the road, and a few small ones in front
-    if(Math.abs(x-DEER)<6||(x>YSTOP-1&&x<95))continue;
+    if(Math.abs(x-DEER)<6||(x>YSTOP-1&&x<95)||(x>SL[0]-4&&x<SL[1]+3))continue;
     spots.push([x+R(i+21)*1.5,-4.6-R(i+22)*2,.55+R(i+23)*.4,false]);
     if(i%3===0)spots.push([x+1.7,4.6+R(i+24),.3+R(i+25)*.15,false])}
   for(let x=-16,i=0;x<end+30;x+=2.6,i++){
@@ -329,9 +329,108 @@ function floating(){const top=mat5('#f6fcff',{emissive:'#2a3d4c'}),deep=mat5('#7
     return{m,i}})}
 const PATH=[[98,0],[108,0],[116,1.8],[128,1.8],[136,-1.8],[146,-1.8],[154,0],[160,0]];
 const bend=x=>{for(let i=1;i<PATH.length;i++){const[a,za]=PATH[i-1],[b,zb]=PATH[i];if(x>=a&&x<=b){const t=(x-a)/(b-a);return za+(zb-za)*t*t*(3-2*t)}}return 0};
-function slide(){const w=SL[1]-SL[0],x=(SL[0]+SL[1])/2,q=new THREE.PlaneGeometry(w,2.8,160,1).rotateX(-Math.PI/2),a=q.attributes.position;
-  for(let i=0;i<a.count;i++)a.setZ(i,a.getZ(i)+bend(x+a.getX(i)));q.computeVertexNormals();
-  waters.push(add(q,mat5('#ffffff',{map:waterTex('#2f93c4',w/6,1),shininess:220,specular:'#ffffff',flatShading:false}),x,.04,0))}
+const mouth=x=>Math.sqrt(Math.max(.03,Math.min(1,(x-SL[0]+.2)/3,(SL[1]+.2-x)/3)));
+function slide(){const w=SL[1]-SL[0],x=(SL[0]+SL[1])/2;
+  const ribbon=(wide,y,m)=>{const q=new THREE.PlaneGeometry(w,wide,200,4).rotateX(-Math.PI/2),a=q.attributes.position;
+    for(let i=0;i<a.count;i++)a.setZ(i,a.getZ(i)*mouth(x+a.getX(i))+bend(x+a.getX(i)));q.computeVertexNormals();
+    const o=add(q,m,x,y,0);o.castShadow=false;waters.push(o);return o};
+  ribbon(2.9,.04,mat5('#ffffff',{map:riverTex(false,w/8),shininess:220,specular:'#ffffff',flatShading:false}));
+  ribbon(2.7,.055,mat5('#ffffff',{map:riverTex(true,w/5),transparent:true,depthWrite:false,shininess:200,specular:'#ffffff',flatShading:false}));
+  riverbank();
+  spray=[0,1].map(()=>{const d=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.04,0),mat5('#f2fbff',{emissive:'#5a7688',transparent:true,opacity:.8}),24);d.frustumCulled=false;d.visible=false;g.add(d);return d})}
+// flowing water: pale shallows at the edges, deep blue in the middle. foamOnly: the loose white streaks on top
+function riverTex(foamOnly,rx){const c=document.createElement('canvas'),q=c.getContext('2d');c.width=512;c.height=128;
+  if(!foamOnly){const d=q.createLinearGradient(0,0,0,128);
+    [[0,'#bfe6f2'],[.12,'#5fb4d6'],[.33,'#1f7aa8'],[.52,'#155f8c'],[.72,'#2585b2'],[.9,'#67bbda'],[1,'#c8ecf5']].forEach(([t,col])=>d.addColorStop(t,col));
+    q.fillStyle=d;q.fillRect(0,0,512,128)}
+  q.lineCap='round';
+  for(let i=0;i<(foamOnly?70:150);i++){const x=R(i+61)*512,edge=foamOnly&&i%2,y=edge?(i%4===1?5+R(i)*14:109+R(i)*14):8+R(i+91)*112,l=14+R(i+13)*(edge?30:70);
+    q.strokeStyle=`rgba(${i%3?'225,246,255':'255,255,255'},${(foamOnly?.3:.08)+R(i+5)*(foamOnly?.55:.28)})`;q.lineWidth=.8+R(i+3)*(edge?3:1.8);
+    for(const d of[-512,0]){q.beginPath();q.moveTo(x+d,y);q.bezierCurveTo(x+d+l*.3,y-4*R(i),x+d+l*.7,y+4*R(i+1),x+d+l,y);q.stroke()}}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,1);return t}
+// snowy banks with boulders, pines, fallen timber and dry grass along the whole slide
+function riverbank(){
+  const parts={},m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),up=new THREE.Vector3(0,1,0),V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  let n=0;const r=()=>R(++n*2.71+.37),between=(a,b)=>a+r()*(b-a);
+  const put=(col,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0,quat)=>{const g2=geo.index?geo.toNonIndexed():geo.clone();
+    g2.applyMatrix4(m.compose(V(x,y,z),quat||q.setFromEuler(e.set(rx,ry,rz)),V(sx,sy,sz)));(parts[col]||=[]).push(g2)};
+  // lumpy stone: the same corner always moves the same way, so there are no holes
+  const lumpy=(seed,detail)=>{const g2=new THREE.IcosahedronGeometry(1,detail),a=g2.attributes.position;
+    for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),z=a.getZ(i),k=.72+R(Math.round(x*97)*3.1+Math.round(y*89)*5.7+Math.round(z*83)*7.3+seed)*.55;a.setXYZ(i,x*k,y*k,z*k)}
+    g2.computeVertexNormals();return g2};
+  const stones=[0,1,2,3].map(i=>lumpy(i*19+3,1)),pebble=lumpy(5,0),limb=new THREE.CylinderGeometry(.6,1,1,6).translate(0,.5,0),
+    trunk=new THREE.CylinderGeometry(1,1,1,10),disc=new THREE.CircleGeometry(1,10),bough=new THREE.ConeGeometry(1,1,6,1,true).rotateZ(-Math.PI/2).translate(.5,0,0),blade=new THREE.ConeGeometry(1,1,3).translate(0,.5,0);
+  const stick=(col,a,b,rad)=>{const d=b.clone().sub(a),len=d.length();put(col,limb,a.x,a.y,a.z,rad,len,rad,0,0,0,q.setFromUnitVectors(up,d.normalize()))};
+  function rock(x,z,s,y=0){const g2=stones[r()*4|0],turn=r()*6,col=['#5f6b78','#6f7a86','#54606c','#7d858d'][r()*4|0],sy=between(.55,.85);
+    put(col,g2,x,y+s*sy*.45,z,s,s*sy,s*between(.75,1),0,turn,0);
+    put('#f6fbff',g2,x-s*.04,y+s*sy*.95,z,s*.82,s*sy*.42,s*.72,0,turn,0)}   // snow cap
+  function cluster(x,z,s){rock(x,z,s);for(let k=0;k<3;k++)rock(x+between(-1.1,1.1)*s*1.4,z+between(-.5,.6)*s,s*between(.25,.55));
+    for(let k=0;k<6;k++)put('#66727e',pebble,x+between(-1.6,1.6)*s,.04,z+between(-.9,.9)*s,.07,.05,.07,r(),r()*6,0)}
+  function pine(x,z,h){const tiers=11;
+    stick('#4a3327',V(x,0,z),V(x,h*.93,z),.06*h);
+    for(let i=0;i<tiers;i++){const t=i/(tiers-1),y=h*(.2+t*.72),len=h*(.33-t*.25)*between(.85,1.15),arms=Math.round(9-t*3);
+      for(let k=0;k<arms;k++){const a=k*6.283/arms+i*.9+r()*.4,l=len*between(.75,1.15),dip=-between(.22,.42);
+        put(['#1d3b32','#24483b','#2b5243'][r()*3|0],bough,x,y,z,l,l*.17,l*.27,0,a,dip);
+        if(r()<.7)put('#eef6fc',bough,x,y+l*.09,z,l*.8,l*.08,l*.19,0,a,dip)}}
+    put('#1d3b32',blade,x,h*.9,z,.05*h,.14*h,.05*h);put('#f4f9ff',blade,x,h*.98,z,.025*h,.07*h,.025*h);
+    put('#f2f8fd',stones[1],x,0,z,h*.17,h*.05,h*.15)}
+  function bare(x,z,h){const base=V(x,0,z),top=V(x+between(-.2,.2),h,z);stick('#4d3b31',base,top,.035*h+.04);
+    for(let k=0;k<6;k++){const from=base.clone().lerp(top,between(.35,.95)),to=from.clone().add(V(between(-.9,.9),between(.2,.75),between(-.6,.6)).multiplyScalar(h*.3));
+      stick('#4d3b31',from,to,.02*h);stick('#55443a',from.clone().lerp(to,.6),to.clone().add(V(between(-.3,.3),between(0,.35),between(-.2,.2))),.008*h);
+      put('#f2f7fc',pebble,(from.x+to.x)/2,(from.y+to.y)/2+.04,(from.z+to.z)/2,.16,.04,.06,0,r()*3,0)}}
+  function cut(x,y,z,s,ry,rz){const d=q.setFromEuler(e.set(0,ry,rz,'XYZ')).clone();   // the sawn face, with a growth ring
+    for(const[col,k,o]of[['#c99a66',1,.002],['#a97a4a',.62,.004],['#d9b282',.3,.006]]){const face=d.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up,0));
+      put(col,disc,x+Math.cos(ry)*o,y,z-Math.sin(ry)*o,s*k,s*k,s*k,0,0,0,face.multiply(new THREE.Quaternion().setFromAxisAngle(up,Math.PI/2)))}}
+  function log(x,z,len,rad,turn){const d=V(Math.cos(turn),0,-Math.sin(turn)),a=V(x,rad*.8,z).addScaledVector(d,-len/2),b=a.clone().addScaledVector(d,len),qq=new THREE.Quaternion().setFromUnitVectors(up,d);
+    put('#5a3d28',trunk,x,rad*.8,z,rad,len,rad,0,0,0,qq);put('#f4f9ff',trunk,x,rad*1.55,z,rad*.66,len*.9,rad*.5,0,0,0,qq);
+    cut(b.x,b.y,b.z,rad,turn,0);cut(a.x,a.y,a.z,rad,turn+Math.PI,0);
+    for(let k=0;k<4;k++){const from=a.clone().lerp(b,between(.15,.85));stick('#4a3224',from,from.clone().add(V(between(-.3,.3),between(.25,.6),between(-.4,.4))),rad*.22)}}
+  function stump(x,z,rad){put('#553a27',limb,x,0,z,rad*1.15,rad*1.7,rad*1.15);
+    put('#c99a66',disc,x,rad*1.71,z,rad*.69,rad*.69,1,-Math.PI/2,0,0);put('#a97a4a',disc,x,rad*1.715,z,rad*.4,rad*.4,1,-Math.PI/2,0,0);
+    for(let k=0;k<4;k++){const a=k*1.6+r();stick('#4a3224',V(x,rad*.4,z),V(x+Math.cos(a)*rad*2,0,z+Math.sin(a)*rad*2),rad*.3)}}
+  function tuft(x,z,h){for(let k=0;k<9;k++)put(k%3?'#a58a55':'#c2a96f',blade,x+between(-.14,.14),0,z+between(-.1,.1),.022,h*between(.5,1.1),.022,between(-.45,.45),0,between(-.55,.55))}
+  function bush(x,z,s){for(let k=0;k<9;k++){const a=V(x,0,z),b=V(x+between(-1,1)*s,between(.5,1.2)*s,z+between(-.6,.6)*s);stick('#6b4a3a',a,b,.022);
+    put('#b23a3a',pebble,b.x,b.y,b.z,.045,.045,.045);if(k%2)put('#f4f9ff',pebble,b.x,b.y+.06,b.z,.11,.06,.09)}}
+
+  // the snow banks: a soft ridge on each side that follows every bend
+  const banks=(side,cross,seed)=>{const step=.45,cols=Math.ceil((SL[1]-SL[0]+2)/step),pos=[],ix=[],N=cross.length;
+    for(let i=0;i<=cols;i++){const x=SL[0]-1+i*step,fade=Math.min(1,Math.max(.1,Math.min(x-SL[0]+1,SL[1]+1-x)/3));
+      cross.forEach(([off,h],j)=>{const inner=j===0,edge=inner||j===N-1,wob=Math.sin(x*1.7+seed+j)*.07+(R(i*7+j*13+seed)-.5)*.14;
+        pos.push(x,edge?(inner?.02:0):h*fade*(1+wob*2.4),bend(x)+side*(off*mouth(x)+(edge&&!inner?0:wob*(inner?.6:1.2))))})}
+    for(let i=0;i<cols;i++)for(let j=0;j<N-1;j++){const a=i*N+j,b=a+N;side>0?ix.push(a,a+1,b,a+1,b+1,b):ix.push(a,b,a+1,a+1,b,b+1)}
+    const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g2.setIndex(ix);g2.computeVertexNormals();
+    add(g2,mat5('#f4f9ff',{flatShading:false,emissive:'#243242'}),0,0,0).castShadow=false};
+  banks(1,[[1.34,0],[1.5,.17],[1.8,.24],[2.25,.15],[2.9,0]],2);
+  banks(-1,[[1.34,0],[1.55,.28],[2.05,.52],[2.8,.38],[3.9,0]],9);
+
+  for(let x=SL[0]-1,i=0;x<SL[1]+1;x+=2.1,i++){   // stones right at the water line, on both sides
+    const a=x+between(-.5,.5),b=x+between(.3,1.4);
+    rock(a,bend(a)-between(1.5,1.8),between(.34,.62));rock(b,bend(b)+between(1.55,1.85),between(.2,.36));
+    if(i%3===0){rock(a+.9,bend(a+.9)-between(1.15,1.3),between(.16,.26));rock(b+.8,bend(b+.8)+between(1.2,1.35),between(.1,.16))}
+    for(let k=0;k<3;k++){const c=x+r()*2.1;put('#5d6874',pebble,c,.07,bend(c)+(k%2?1:-1)*between(1.22,1.42),between(.07,.15),.07,between(.07,.13),r(),r()*6,0)}
+    tuft(x+r()*2,bend(x+1)-between(2,2.7),between(.35,.6));if(i%2)tuft(x+r()*2,bend(x+1)+between(2,2.6),between(.22,.36))}
+  for(let x=SL[0]+2,i=0;x<SL[1];x+=4.4,i++){const z=bend(x),kind=i%5;   // the far bank, where tall things never hide the children
+    pine(x+between(-.8,.8),z-between(3.6,5),between(3,4.4));
+    if(i%2)pine(x+2+between(-.4,.4),z-between(5.6,7),between(2.2,3.2));
+    if(kind===0)cluster(x+2.2,z-2.7,.8);
+    else if(kind===1)log(x+2.2,z-2.8,between(2.2,3),.24,between(-.35,.35));
+    else if(kind===2)bare(x+2.2,z-3.2,between(2.2,3));
+    else if(kind===3){stump(x+1.9,z-2.6,.3);bush(x+2.8,z-2.9,.6)}
+    else{cluster(x+2.3,z-2.5,.55);bush(x+1,z-3,.5)}}
+  for(let x=SL[0]+4,i=0;x<SL[1];x+=6.5,i++){const z=bend(x),kind=i%4;   // the near side stays low
+    if(kind===0)cluster(x,z+3,.5);else if(kind===1)log(x,z+3.1,1.8,.17,between(-.5,.5));
+    else if(kind===2){stump(x,z+2.9,.22);tuft(x+.7,z+3,.35)}else{bush(x,z+3,.42);rock(x+.9,z+2.8,.26)}
+    if(i%3===1)pine(x+3,z+between(5.2,6),between(.9,1.3))}
+
+  const chunks={},tint=new THREE.Color();
+  for(const[col,list]of Object.entries(parts)){tint.set(col);
+    for(const g2 of list){const pos=g2.attributes.position.array,nor=g2.attributes.normal.array,c=chunks[Math.floor((pos[0]-SL[0])/21)]||={p:[],n:[],c:[]};
+      for(let i=0;i<pos.length;i++){c.p.push(pos[i]);c.n.push(nor[i]);c.c.push(i%3===0?tint.r:i%3===1?tint.g:tint.b)}}}
+  const solid=mat5('#ffffff',{vertexColors:true,emissive:'#0c141d',side:THREE.DoubleSide});
+  for(const c of Object.values(chunks)){const out=new THREE.BufferGeometry();
+    for(const[name,data]of[['position',c.p],['normal',c.n],['color',c.c]])out.setAttribute(name,new THREE.Float32BufferAttribute(data,3));
+    add(out,solid,0,0,0)}}
+
 const sliding=p=>run&&p.x>SL[0]&&p.x<SL[1]&&p.y<.4;
 const oldHud=hud;hud=function(){oldHud();if(mine())$('hud').textContent=$('hud').textContent.replace(/ · ⚑ \d+\/\d+/,'')};
 // snow crunch while walking, blade swish while skating, long hiss while sliding
@@ -441,7 +540,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
       for(let i=0;i<p.count;i++){let y=p.getY(i)-dt*(.8+n*.9+i%5*.15),x=p.getX(i)-dt*(.7+Math.sin(now+i)*.5);if(y<-1)y+=16;if(x<-23)x+=46;p.setXY(i,x,y)}p.needsUpdate=true});
     live(now,dt);
     foam.forEach((q,i)=>{q.position.x=q.bx+Math.sin(now*2+i)*.18;q.scale.x=q.scale.z=1+Math.sin(now*3+i*1.7)*.3});
-    waters.forEach((w,n)=>{w.material.map.offset.x=(now*(n===0?.12:n===1?-.2:.9))%1;w.material.map.offset.y=Math.sin(now*.6)*.03});
+    waters.forEach((w,n)=>{w.material.map.offset.x=(now*(n===0?.12:n===1?-.2:n===2?-.55:-1.1))%1;w.material.map.offset.y=Math.sin(now*.6)*.03});
     const sea=waters[0].geometry.attributes.position;   // rolling waves
     for(let i=0;i<sea.count;i++){const x=sea.getX(i),y=sea.getY(i);sea.setZ(i,Math.sin(x*.9+now*2)*.07+Math.cos(y*1.3+now*1.6)*.06)}
     sea.needsUpdate=true;waters[0].geometry.computeVertexNormals();
@@ -485,10 +584,19 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     swapT=Math.max(0,swapT-dt*3);
     [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i];
       if(swapT){const d=i===me?-1:1;k.position.x+=d*.9*swapT;k.position.z+=d*Math.sin(swapT*Math.PI)*.8}
-      if(!sliding(p))return;   // sitting: legs forward, arms back
-      const ease=Math.min(1,(p.x-SL[0])/3),lean5=(bend(p.x+.5)-bend(p.x-.5))*.5;
-      k.position.y-=.35*ease;k.body.rotation.set(.3*ease,0,lean5);
-      k.limbs.forEach((l,n)=>{if(n<2){l.rotation.set(.7,0,(n%2?-1:1)*.3);l.joint.rotation.x=.2}else{l.rotation.set(-1.5,0,0);l.joint.rotation.x=.15}})});
+      spray[i].visible=false;
+      if(!sliding(p))return;   // sitting: legs out in front, body leaning back on the hands
+      const ease=Math.min(1,(p.x-SL[0])/2),lean5=(bend(p.x+.5)-bend(p.x-.5))*.5,back=-.55*ease,mix=(o,to)=>o+(to-o)*ease;
+      k.position.y-=.34*ease;k.body.rotation.set(back,0,lean5);
+      k.body.position.set(0,(1-Math.cos(back))*.74,-Math.sin(back)*.74);   // lean from the hips, not the feet
+      k.head.rotation.x=.38*ease;   // chin down, eyes on the way ahead
+      k.limbs.forEach((l,n)=>{const d=n%2?-1:1,kick=Math.sin(now*7+i*2+n*2.6)*.05;
+        if(n<2){l.rotation.set(mix(l.rotation.x,-1.5+kick+(n?.09:0)),0,mix(l.rotation.z,-d*.07));l.joint.rotation.x=mix(l.joint.rotation.x,n?.08:.3);l.foot.rotation.x=-.25*ease}
+        else{l.rotation.set(mix(l.rotation.x,.62),0,mix(l.rotation.z,-d*.3));l.joint.rotation.x=mix(l.joint.rotation.x,-.12)}});
+      const fine=spray[i],o=new THREE.Object3D();fine.visible=true;
+      for(let n=0;n<24;n++){const u=(now*1.9+n/24)%1,side=n%2?1:-1,x=p.x-.05-u*1.8,arc=Math.sin(u*Math.PI);
+        o.position.set(x,.08+arc*(.1+(n%5)*.04),bend(x)+k.position.z+side*(.12+u*.55));o.scale.setScalar((1-u*.8)*(.6+(n%3)*.3));o.updateMatrix();fine.setMatrixAt(n,o.matrix)}
+      fine.instanceMatrix.needsUpdate=true});
     [0,1].forEach(i=>{const p=i===me?P:F;kids[i].position.z+=bend(p.x)});   // stay inside the winding slide
     if(shake>0){shake-=dt;c.position.x+=Math.sin(now*70)*shake*.25;c.position.y+=Math.cos(now*55)*shake*.2}
   }
