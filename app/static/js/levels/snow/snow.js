@@ -328,12 +328,15 @@ function cloudTex(seed){const c=document.createElement('canvas'),q=c.getContext(
   const d=q.createLinearGradient(0,50,0,210);[[0,'#ffffff'],[.45,'#eef4fb'],[.75,'#b9cbe0'],[1,'#8ea6c4']].forEach(([t,col])=>d.addColorStop(t,col));
   q.fillStyle=d;q.fillRect(0,0,512,256);return new THREE.CanvasTexture(c)}
 function cloudBank(){const maps=[11,137,263,389].map(cloudTex);
-  sky=Array.from({length:12},(_,i)=>{const far=i%2,w=(far?7:11)+R(i+40)*5,m=new THREE.Sprite(new THREE.SpriteMaterial({map:maps[i%4],transparent:true,opacity:far?.7:.95,depthWrite:false,fog:false}));
-    m.scale.set(w,w*(.42+R(i+50)*.1),1);g.add(m);return{m,at:i*7.3+R(i+60)*5,y:(far?12.5:9.5)+R(i+70)*3,z:far?-36:-31,v:far?.3:.65}})}
-function drift(now){clouds.forEach(c=>c.visible=false);
-  for(const k of sky)k.m.position.set(camX-44+(k.at+now*k.v)%88,k.y,k.z)}
+  const span=L.end+120;
+  sky=Array.from({length:48},(_,i)=>{const far=i%2,w=(far?7:11)+R(i+40)*5,m=new THREE.Sprite(new THREE.SpriteMaterial({map:maps[(i*3)%4],transparent:true,opacity:far?.7:.95,depthWrite:false,fog:false}));
+    m.scale.set(w,w*(.42+R(i+50)*.1),1);g.add(m);return{m,at:(i+R(i+60)*.6)*span/48,y:(far?12.5:9.5)+R(i+70)*3,z:far?-36:-31,v:far?.12:.25,span}})}
+function drift(){clouds.forEach(c=>c.visible=false);
+  const t=shared()/1000%100000;   // the same clock on both phones
+  for(const k of sky)k.m.position.set((k.at+t*k.v)%k.span-60,k.y,k.z);
+  disc.position.set(34,15,-46)}   // the moon keeps its place in the sky
 function live(now,dt){
-  drift(now);
+  drift();
   for(const c of critters){const m=c.m;
     if(c.kind==='owl'){const w=now*.35+c.k;m.position.set(c.x+Math.sin(w)*11,6+Math.sin(w*2.3),-10+Math.cos(w)*3);m.rotation.y=Math.cos(w)>0?0:Math.PI;
       m.wings.forEach((q,i)=>q.rotation.x=(i?-1:1)*Math.sin(now*5+c.k)*.55);continue}
@@ -506,11 +509,10 @@ function stillRiver(){const x0=floes[floes.length-2].b,x1=SHORE,w=x1-x0,mid=(x0+
     for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i);a.setY(i,Y+Math.sin(x*1.3+t*1.1)*.022+Math.sin(z*1.9-t*.9+x*.4)*.018)}a.needsUpdate=true};
   // foam ringing each iceberg, and icicles under its rim
   const foamM=new THREE.MeshBasicMaterial({color:'#e8f8ff',transparent:true,opacity:.45,depthWrite:false,side:THREE.DoubleSide}),
-    iceM=mat5('#cdeeff',{emissive:'#1d4a63',transparent:true,opacity:.88,shininess:160}),crackM=new THREE.MeshBasicMaterial({color:'#6ba9c6'});
+    iceM=mat5('#cdeeff',{emissive:'#1d4a63',transparent:true,opacity:.88,shininess:160});
   for(const{m,i}of bergsAfloat){const q=L.p[i],r=(q.b-q.a)/2;
     for(const[k,wide]of[[1.12,.09],[1.3,.045],[1.5,.025]]){const ring=add(new THREE.RingGeometry(r*k,r*k+wide,40),foamM,m.position.x,Y+.04,0);ring.rotation.x=-Math.PI/2;ring.scale.y=1.6;ring.castShadow=false}
-    for(let k=0;k<26;k++){const t=k/26*6.283,len=.14+R(i*31+k)*.4;add(C(.035+R(k+i)*.035,len,5),iceM,Math.cos(t)*(r+.06),-.38-len/2,Math.sin(t)*(r+.06)*1.7,m).rotation.x=Math.PI}
-    for(let k=0;k<5;k++){const c=add(B(.2+R(k+i)*.4,.006,.018),crackM,(R(i+k*3)-.5)*r,.008,(R(i+k*7)-.5)*r*2,m);c.rotation.y=R(k*5+i)*3;c.castShadow=false}}
+    for(let k=0;k<26;k++){const t=k/26*6.283,len=.14+R(i*31+k)*.4;add(C(.035+R(k+i)*.035,len,5),iceM,Math.cos(t)*(r+.06),-.2-len/2,Math.sin(t)*(r+.06)*1.7,m).rotation.x=Math.PI}}
   // both shores: snow-capped rocks, dry grass and broken ice, kept clear of the path
   const{r,between,rock,cluster,tuft,pebble,put,bake}=woodKit();
   for(const[edge,into]of[[x0,1],[x1,-1]])for(let z=-17;z<9;z+=1.25){if(z>-2.6&&z<2.4)continue;const low=z>0;
@@ -518,15 +520,34 @@ function stillRiver(){const x0=floes[floes.length-2].b,x1=SHORE,w=x1-x0,mid=(x0+
     tuft(edge-into*between(.8,1.6),z+between(-.5,.5),between(.2,.45));
     for(let k=0;k<3;k++)put(k?'#d8f0fb':'#a9d8ee',pebble,edge+into*between(.3,2),Y+.02,z+between(-.6,.6),between(.12,.34),.04,between(.1,.3),0,r()*6,0)}
   bake()}
+// close-up detail on each iceberg: packed snow with blue cracks on top, a lumpy snow lip, crystals and loose ice
+function capTex(seed){const c=document.createElement('canvas'),q=c.getContext('2d');c.width=c.height=256;
+  const d=q.createRadialGradient(128,128,20,128,128,128);d.addColorStop(0,'#f4f9fd');d.addColorStop(.7,'#e6f2fa');d.addColorStop(1,'#a9d6ea');q.fillStyle=d;q.fillRect(0,0,256,256);
+  for(let i=0;i<1400;i++){q.fillStyle=i%3?'rgba(255,255,255,.9)':'rgba(130,170,205,.35)';q.fillRect(R(seed+i)*256,R(seed+i*1.9)*256,2,2)}   // grain and sparkle
+  for(let k=0;k<6;k++){let x=40+R(seed+k*3)*176,y=40+R(seed+k*5)*176,an=R(seed+k*7)*6.3;
+    const pts=[[x,y]];for(let n=0;n<6;n++){an+=(R(seed+k*11+n)-.5)*1.4;x+=Math.cos(an)*14;y+=Math.sin(an)*14;pts.push([x,y])}
+    for(const[col,wd,o]of[['rgba(70,150,190,.65)',2.4,0],['rgba(255,255,255,.9)',1,2]]){q.strokeStyle=col;q.lineWidth=wd;q.beginPath();pts.forEach(([a,b],n)=>n?q.lineTo(a,b+o):q.moveTo(a,b+o));q.stroke()}}
+  return new THREE.CanvasTexture(c)}
+function dressBerg(m,i,w){const r=w/2,snowM=mat5('#f7fbff',{flatShading:false,emissive:'#2c3e4e'}),
+    gem=mat5('#bfeaff',{transparent:true,opacity:.82,shininess:180,specular:'#ffffff',emissive:'#1c5270'});
+  const cap=add(new THREE.CircleGeometry(r*1.02,44),new THREE.MeshPhongMaterial({map:capTex(i*17+3),shininess:70,emissive:'#1c2a36'}),0,.006,0,m);cap.rotation.x=-Math.PI/2;cap.scale.y=1.7;
+  for(let k=0;k<34;k++){const t=k/34*6.283,sz=.07+R(i*13+k)*.11,b=add(S(sz),snowM,Math.cos(t)*r*1.03,-.05,Math.sin(t)*r*1.75,m);b.scale.set(1.3,.6,1.1)}
+  for(let k=0;k<7;k++){const h=.22+R(i+k*9)*.55,c=add(C(.07+R(k+i*2)*.09,h,6),gem,(k/6-.5)*w*.85,h/2-.03,-r*1.45+R(k*4+i)*.25,m);c.rotation.z=(R(k+i*5)-.5)*.7}
+  for(let k=0;k<12;k++){const t=k/12*6.283+R(i+k),d=1.3+R(k*3+i)*.3,c=add(new THREE.DodecahedronGeometry(.07+R(k+i*8)*.14),k%3?snowM:gem,Math.cos(t)*r*d,-.77,Math.sin(t)*r*d*1.7,g);
+    c.position.x+=m.position.x;c.scale.y=.45;c.rotation.y=k*2}}
 // the icebergs you cross at the end. They ride the engine's bobbing platforms
 let bergsAfloat=[];
-function floating(){const top=mat5('#f6fcff',{emissive:'#2a3d4c'}),deep=mat5('#7fcbe8',{emissive:'#10394e',shininess:150});
+function floating(){const top=mat5('#f6fcff',{emissive:'#2a3d4c'});
   bergsAfloat=L.p.map((q,i)=>({q,i})).filter(o=>o.q.t==='s').map(({q,i})=>{const m=new THREE.Group(),w=q.b-q.a;m.position.x=(q.a+q.b)/2;g.add(m);
-    const rough=(rt,rb,h,mt,y,n)=>{const geo=new THREE.CylinderGeometry(rt,rb,h,11,2),a=geo.attributes.position;
-      for(let k=0;k<a.count;k++){const vx=a.getX(k),vz=a.getZ(k),j=1+(R(Math.round(vx*9)*7+Math.round(vz*9)*13+i)-.5)*.28;a.setX(k,vx*j);a.setZ(k,vz*j)}
-      geo.computeVertexNormals();add(geo,mt,0,y,0,m).scale.z=1.7};
-    rough(w/2,w/2+.2,.4,top,-.2);rough(w/2+.1,w*.3,.6,deep,-.7);rough(w*.3,w*.12,.9,deep,-1.4);
+    const ROWS=[[0,1.04,'#fbfeff'],[-.1,1.13,'#eef8ff'],[-.22,.98,'#a9dcef'],[-.45,1.08,'#cdeefa'],[-.58,.88,'#6fbcd9'],[-.85,.8,'#8fd0e6'],[-1.2,.62,'#3f8fb5'],[-1.65,.42,'#24688f'],[-2.05,.14,'#14486b']];
+    const geo=new THREE.CylinderGeometry(1,1,1,44,8),a=geo.attributes.position,col=[],tint=new THREE.Color();
+    for(let k=0;k<a.count;k++){const vx=a.getX(k),vz=a.getZ(k),row=Math.round((.5-a.getY(k))*8),[y,f,hex]=ROWS[row],an=Math.atan2(vz,vx),
+        j=1+Math.sin(an*5+i)*.06+Math.sin(an*11+i*3+row)*.04+(R(Math.round(an*7)*13+row*31+i*7)-.5)*(row?.18:.08);
+      a.setXYZ(k,vx*w/2*f*j,y,vz*w/2*f*j);tint.set(hex);col.push(tint.r,tint.g,tint.b)}
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();
+    add(geo,new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,shininess:90,specular:'#9fd4ff',emissive:'#0d2a3a'}),0,0,0,m).scale.z=1.7;
     for(let k=0;k<9;k++){const c=add(new THREE.DodecahedronGeometry(.16+R(i+k)*.22),top,(k/8-.5)*w*.85,.02,(k%2?1:-1)*(1.6+R(k+i)*.8),m);c.scale.y=.6;c.rotation.set(R(k),R(k+3)*6,0)}
+    dressBerg(m,i,w);
     return{m,i}})}
 const PATH=[[98,0],[108,0],[116,1.8],[128,1.8],[136,-1.8],[146,-1.8],[154,0],[160,0]];
 const bend=x=>{for(let i=1;i<PATH.length;i++){const[a,za]=PATH[i-1],[b,zb]=PATH[i];if(x>=a&&x<=b){const t=(x-a)/(b-a);return za+(zb-za)*t*t*(3-2*t)}}return 0};
