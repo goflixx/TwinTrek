@@ -35,13 +35,16 @@ function cards(){const open=Math.min(saved(),LEVELS.length-1);$('done').textCont
   const seasons=Math.max(SEASONS_SHOWN,Math.ceil(LEVELS.length/PER_SEASON));
   const kept=[...$('levels').querySelectorAll('.maps')].map(m=>m.scrollLeft);   // redrawing must not jump back to the first card
   $('levels').innerHTML=Array.from({length:seasons},(_,n)=>{const from=n*PER_SEASON,maps=LEVELS.slice(from,from+PER_SEASON);
-    return `<section class="season"><h3 aria-label="Season ${n+1}">S${String(n+1).padStart(2,'0')}</h3><div class="maps">${maps.map((L,k)=>card(L,from+k)).join('')}${maps.length<PER_SEASON?soon:''}</div></section>`}).join('');
-  $('levels').querySelectorAll('.maps').forEach((m,i)=>m.scrollLeft=kept[i]||0)}
+    return `<section class="season"><h3 aria-label="Season ${n+1}">S${String(n+1).padStart(2,'0')}</h3>${arrow(maps,-1)}<div class="maps">${maps.map((L,k)=>card(L,from+k)).join('')}${maps.length<PER_SEASON?soon:''}</div>${arrow(maps,1)}</section>`}).join('');
+  $('levels').querySelectorAll('.maps').forEach((m,i)=>{const s=m.querySelector('.sel');m.scrollLeft=kept[i]??(s?s.offsetLeft-m.offsetLeft-s.offsetWidth:0)})}
 const PER_SEASON=5,SEASONS_SHOWN=3;
+// a row holds three cards; rows with more get an arrow on each side
+const arrow=(maps,d)=>maps.length<3?'':`<button class="nav" data-d="${d}" aria-label="${d<0?'Previous':'More'} maps">${d<0?'‹':'›'}</button>`;
 // a mouse wheel scrolls a row of cards sideways, until the row reaches its end
 $('levels').addEventListener('wheel',e=>{const m=e.target.closest('.maps');if(!m||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
   const x=m.scrollLeft;m.scrollBy({left:e.deltaY,behavior:'instant'});if(m.scrollLeft!==x)e.preventDefault()},{passive:false});
-$('levels').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){pick=+b.dataset.i;cards()}};
+$('levels').onclick=e=>{const b=e.target.closest('button');if(b?.dataset.d){const m=b.parentNode.querySelector('.maps');m.scrollBy({left:b.dataset.d*(m.clientWidth+10),behavior:'smooth'})}
+  else if(b&&!b.disabled){pick=+b.dataset.i;cards()}};
 // picture and name of the selected map, shown on the room screens
 const mapTag=i=>{const e=el('div','','mtag');e.innerHTML=`${thumb(i)}<span><small>Map ${i+1}</small>${LEVELS[i].name}</span>`;return e};
 const otherMap=i=>`That room is playing Map ${i+1}, ${LEVELS[i].name}. `+(i>saved()?'Clear the maps before it to unlock it.':'Select that map, then tap Join friend.');
