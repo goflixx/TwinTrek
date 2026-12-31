@@ -726,7 +726,7 @@ function make(){
   chutes=[0,1].map(i=>{const q=canopy(0,-50,0,i?'#1e88e5':'#fdd835');q.visible=false;return q});
 }
 function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;worn=[false,false];hold2=0;thud=handDown=false;F.air=false;grab=[-1,-1];high=[0,0];lost=false;doneT=0;st=0;cnt=0;last=-1;armed=false;jumpT=[-9,-9];prevY=[0,0];L.end=END;T=0;done=popped=false;
-  if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
+  if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);basket.rotation.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
 function merge(root,keep){root.children.filter(c=>c.isGroup).forEach(c=>merge(c,keep));const by={};
   for(const m of root.children){const t=m.material;if(!m.isMesh||keep.has(m)||m.children.length||t.map||t.transparent||t.vertexColors)continue;
     (by[[t.color.getHex(),t.emissive.getHex(),t.flatShading,t.side,root===h?Math.floor(m.position.x/16):0]]??=[]).push(m)}
@@ -831,7 +831,7 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
       if(q<hit){k.rotation.z=q*q*4*(n?-1:1);k.rotation.y=Math.sin(q*7)}else{k.rotation.z=(n?-1:1)*Math.PI/2;k.position.y=.25}});
     burst.forEach((d,n)=>{const p=n%2&&solo?F:P,u=T-POP-Math.sqrt((H+5.1)/6);d.visible=!walk&&!worn[me]&&u>0&&u<1;
       if(d.visible)d.position.set(p.x+Math.cos(n*2.4)*u*2,Math.max(0,Math.sin(Math.PI*u)*(.4+(n%5)*.22)),Math.sin(n*2.4)*u)});
-    flames.forEach((q,n)=>{q.visible=done;if(!done)return;const u=(now*1.3+n*.137)%1,src=[[7.5,2.1,-1.5],[16,2.1,-1.5],[4,15.5,-1.6],[13,14.7,-1.6],[18,15,-1.6],[9.4,9.5,-1.8],[2,0,-1.3]][n%7];
+    flames.forEach((q,n)=>{q.visible=done;if(!done)return;const u=(now*1.3+n*.137)%1,src=[[7.5,2.1,-1.5],[16,2.1,-1.5],[4,15.5,-1.6],[13,14.7,-1.6],[18,15,-1.6],[2,0,-1.3]][n%6];
       q.position.set(GOAL+src[0]+Math.sin(n*7+now*5)*.35*(1-u*.5),src[1]+u*2.4,src[2]+Math.cos(n*3)*.2);q.scale.setScalar((1.5-u)*(.8+Math.sin(now*14+n)*.2));q.material.opacity=1-u*u});
     if(glow)glow.intensity=done?1.8+Math.sin(now*12)*.4:0;
     if(walk&&mine()&&playing&&P.x>GOAL-3&&Math.floor(now*1.4)!==lastBeat){lastBeat=Math.floor(now*1.4);noise(.9,160,.12);if(lastBeat%2)clank(.025);
