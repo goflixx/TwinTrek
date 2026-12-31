@@ -271,9 +271,9 @@ function scenery(snowM){
     s.position.set(0,h,-55);s.ph=ph;g.add(s);return s});
   smoke=[];
   for(const[x,z,r]of[[-9.3,-6,2.6],[-14.5,-9.5,2],[L.door+14,-7,2.7]])igloo(x,z,r);
-  floes.slice(1,-1).forEach((q,n)=>{const x=q.b+2.5;   // frozen waterfall behind each gap
-    for(let i=0;i<11;i++){const h=4+R(n*11+i)*5;add(C(.45,h,6),mat5('#bfe8fb',{transparent:true,opacity:.85,shininess:140}),x-2.5+i*.5,7-h/2,-19).rotation.x=Math.PI}
-    add(B(7,1.6,2),snowM,x,7.4,-19.5)});}
+}
+
+
 // snow animals. All face +x, so turning them round is one rotation
 function animal(kind){const a=new THREE.Group(),ball=(m,r,x,y,z,sx=1,sy=1,sz=1,p=a)=>{const q=add(S(r),m,x,y,z,p);q.scale.set(sx,sy,sz);return q};
   a.legs=[];const legs=(m,w,h,dx,dz)=>{for(const x of[-dx,dx])for(const z of[-dz,dz]){const l=new THREE.Group();l.position.set(x,h,z);a.add(l);add(B(w,h,w),m,0,-h/2,0,l);a.legs.push(l)}};
@@ -330,7 +330,7 @@ function cloudTex(seed){const c=document.createElement('canvas'),q=c.getContext(
 function cloudBank(){const maps=[11,137,263,389].map(cloudTex);
   const span=L.end+120;
   sky=Array.from({length:48},(_,i)=>{const far=i%2,w=(far?7:11)+R(i+40)*5,m=new THREE.Sprite(new THREE.SpriteMaterial({map:maps[(i*3)%4],transparent:true,opacity:far?.7:.95,depthWrite:false,fog:false}));
-    m.scale.set(w,w*(.42+R(i+50)*.1),1);g.add(m);return{m,at:(i+R(i+60)*.6)*span/48,y:(far?12.5:9.5)+R(i+70)*3,z:far?-36:-31,v:far?.12:.25,span}})}
+    m.scale.set(w,w*(.42+R(i+50)*.1),1);g.add(m);return{m,at:(i+R(i+60)*.6)*span/48,y:(far?12.5:9.5)+R(i+70)*3,z:far?-36:-31,v:far?.7:1.4,span}})}
 function drift(){clouds.forEach(c=>c.visible=false);
   const t=shared()/1000%100000;   // the same clock on both phones
   for(const k of sky)k.m.position.set((k.at+t*k.v)%k.span-60,k.y,k.z);
@@ -498,14 +498,14 @@ function rippleMap(){const c=document.createElement('canvas'),q=c.getContext('2d
     const n=new THREE.Vector3(-dx*.22,-dy*.22,1).normalize(),i=(y*N+x)*4;d.data.set([n.x*127+128,n.y*127+128,n.z*127+128,255],i)}
   q.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 function stillRiver(){const x0=floes[floes.length-2].b,x1=SHORE,w=x1-x0,mid=(x0+x1)/2,Y=-.79;
-  const geo=new THREE.PlaneGeometry(w,40,90,60).rotateX(-Math.PI/2).translate(mid,Y,1),a=geo.attributes.position,col=[];
+  const geo=new THREE.PlaneGeometry(w,40,60,40).rotateX(-Math.PI/2).translate(mid,Y,1),a=geo.attributes.position,col=[];
   const deep=new THREE.Color('#0a2c45'),shallow=new THREE.Color('#4fa3b5'),c=new THREE.Color();
   for(let i=0;i<a.count;i++){const e=Math.min(a.getX(i)-x0,x1-a.getX(i));c.copy(shallow).lerp(deep,Math.min(1,Math.max(0,e/4.5)));col.push(c.r,c.g,c.b)}
   geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
   const nm=rippleMap();nm.repeat.set(w/7,6);
   const water=add(geo,new THREE.MeshPhongMaterial({vertexColors:true,normalMap:nm,normalScale:new THREE.Vector2(.55,.55),shininess:140,specular:'#cfe9ff',emissive:'#061722',transparent:true,opacity:.94}),0,0,0);
-  water.castShadow=false;water.frustumCulled=false;
-  water.onBeforeRender=()=>{const t=performance.now()/1000;nm.offset.set(t*.018,t*.011);
+  water.castShadow=false;
+  water.onBeforeRender=()=>{if(Math.abs(camX-mid)>w/2+30)return;const t=performance.now()/1000;nm.offset.set(t*.018,t*.011);
     for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i);a.setY(i,Y+Math.sin(x*1.3+t*1.1)*.022+Math.sin(z*1.9-t*.9+x*.4)*.018)}a.needsUpdate=true};
   // foam ringing each iceberg, and icicles under its rim
   const foamM=new THREE.MeshBasicMaterial({color:'#e8f8ff',transparent:true,opacity:.45,depthWrite:false,side:THREE.DoubleSide}),
