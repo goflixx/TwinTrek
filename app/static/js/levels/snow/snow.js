@@ -30,7 +30,7 @@ function berg(m,kind){const pale=mat5('#eefaff',{emissive:'#35536a',shininess:12
   if(kind==='bob'){add(C(.55,1.5,5),pale,-.1,-.75,0,m);add(C(.35,1,5),blue,.4,-.9,.5,m);add(C(.3,.8,4),pale,-.45,-.85,-.6,m)}
   else if(kind==='drift'){lump(pale,.7,0,-.55,0,1,.8,1.1);lump(blue,.35,.3,-.3,.4,1,.9,1)}
   else for(let i=0;i<5;i++)add(C(.22,1.1+(i%2)*.4,4),i%2?pale:blue,-.5+i*.25,-.55-(i%2?0:.2),(i%3-1)*.5,m)}
-let see=0,v=0,yx=0,run=false,crossed=false,g,snow,yeti,trail=[],shake=0,clock=0,blades=[],waiting=false,critters=[],whales=[],aurora=[],smoke=[],throwing=0;
+let ravens=[],see=0,v=0,yx=0,run=false,crossed=false,g,snow,yeti,trail=[],shake=0,clock=0,blades=[],waiting=false,critters=[],whales=[],aurora=[],smoke=[],throwing=0;
 const ATK=[];   // the yeti no longer throws ice   // where the yeti's ice boulders land
 const R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
 const mat5=(c,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
@@ -92,42 +92,143 @@ function range(end){
     c.copy(rock).lerp(snowC,cover).lerp(haze,Math.max(.12,.8-y/11));col.push(c.r,c.g,c.b)}
   geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
   add(geo,new THREE.MeshLambertMaterial({vertexColors:true,emissive:'#111c2b'}),end/2,-1.2,-58).castShadow=false}
-// a ball of body with shaggy fur strands that hang down and sweep back
-function furry(p,r,x,y,z,sx,sy,sz,n){
-  const fur=mat5('#e4ebf0',{flatShading:false}),m=add(new THREE.SphereGeometry(r,18,14),fur,x,y,z,p);m.scale.set(sx,sy,sz);
-  if(!n)return m;
-  const h=new THREE.InstancedMesh(new THREE.ConeGeometry(.05,.3,3).translate(0,.15,0),mat5('#ffffff',{emissive:'#141c24'}),n),
-    o=new THREE.Object3D(),up=new THREE.Vector3(0,1,0),d=new THREE.Vector3();
-  for(let i=0;i<n;i++){const v=1-2*(i+.5)/n,q=Math.sqrt(1-v*v),a=i*2.39996,cx=Math.cos(a)*q,cz=Math.sin(a)*q;
-    o.position.set(x+cx*r*sx*.94,y+v*r*sy*.94,z+cz*r*sz*.94);d.set(cx*.6-.55,v*.6-.75,cz*.6).normalize();o.quaternion.setFromUnitVectors(up,d);
-    o.scale.setScalar(.6+R(i+n)*.8);o.updateMatrix();h.setMatrixAt(i,o.matrix);h.setColorAt(i,new THREE.Color(['#f4f7f8','#dde5ea','#c3cfd8','#ebe7da'][R(i*3)*4|0]))}
-  p.add(h);return m}
-function makeYeti(){const y=new THREE.Group(),skin=mat5('#5d7488',{flatShading:false}),black=mat5('#141a22'),
-    horn=mat5('#b9a47e'),tooth=mat5('#fffdf2'),eye=new THREE.MeshBasicMaterial({color:'#ff2a14'});
-  const ball=(r,m,x,h,z,sx=1,sy=1,sz=1,p=y)=>{const q=add(new THREE.SphereGeometry(r,14,10),m,x,h,z,p);q.scale.set(sx,sy,sz);return q};
-  furry(y,.9,-.35,1.75,0,1.1,.95,.9,520);furry(y,1.05,.25,2.35,0,1,1.05,1.05,750);   // hips and a huge chest
-  furry(y,.52,.95,3.15,0,1,1,1,240);
-  ball(.38,skin,1.32,3.08,0,.6,1,1);ball(.2,skin,1.5,2.96,0,1,.8,1.2);ball(.08,black,1.69,3.02,0);   // face and nose
-  for(const k of[-1,1]){ball(.075,black,1.5,3.22,k*.17);ball(.045,eye,1.57,3.22,k*.17);
-    ball(.14,skin,1.47,3.34,k*.17,.8,.45,1.3).rotation.x=k*.35;   // angry brow
-    const h=add(C(.14,.55,8),horn,.85,3.68,k*.36,y);h.rotation.set(k*.6,0,.25)}
-  const jaw=y.jaw=new THREE.Group();jaw.position.set(1.28,2.86,0);y.add(jaw);
-  ball(.24,black,.2,-.04,0,.9,.45,1,jaw);ball(.25,skin,.18,-.14,0,1,.45,1.05,jaw);
-  for(const k of[-1,1]){add(C(.035,.18,6),tooth,1.6,2.82,k*.14,y).rotation.x=Math.PI;add(C(.04,.16,6),tooth,.38,.04,k*.15,jaw)}
-  y.limbs=[[-.55,1.45,.55,0],[-.55,1.45,-.55,1],[.45,2.6,1.1,1],[.45,2.6,-1.1,0]].map(([x,h,z,o],n)=>{
-    const a=new THREE.Group(),arm=n>1;a.position.set(x,h,z);a.o=o;a.arm=arm;y.add(a);
-    furry(a,.36,0,-.35,0,1,1.7,1,170);
-    const low=new THREE.Group();low.position.set(0,arm?-.85:-.65,0);low.rotation.z=a.bend=arm?.35:-.15;a.add(low);a.low=low;
-    furry(low,arm?.34:.29,0,-.45,0,1,1.7,1,150);
-    const foot=arm?-1.15:-.95;ball(.27,skin,.12,foot,0,1.3,.65,1.1,low);
-    for(const k of[-1,0,1])add(C(.05,.24,5),black,.5,foot-.06,k*.15,low).rotation.z=-1.9;
-    return a});
-  const blood=mat5('#8e1418',{shininess:60}),stain=(x,h,z,r,p=y,sx=1,sy=1,sz=1)=>ball(r,blood,x,h,z,sx,sy,sz,p);
-  for(const[x,h,z,r]of[[1.66,2.9,.08,.09],[1.62,2.86,-.12,.08],[1.55,2.78,.16,.07],[1.45,3.02,.25,.06]])stain(x,h,z,r);
-  for(const[x,h,z,r]of[[1.12,2.55,.62,.17],[1.25,2.25,.4,.2],[.95,2.0,.85,.13],[1.3,2.6,.1,.14],[.55,2.45,1.12,.1]])stain(x,h,z,r,y,.7,1.5,.7);
-  stain(.34,-.08,0,.13,jaw,1,.6,1.4);y.limbs.slice(2).forEach(a=>stain(.2,-1.1,.12,.2,a.low,1.3,.8,1.1));
+// the yeti. A jointed body (hips, chest, neck, jaw, two-part arms and legs) under a coat of hanging fur
+const FUR=['#d6dbde','#bcc5cc','#9ba8b3','#c6bfae','#83929f'];
+let furGeo,furMat,hideMat;
+function coat(p,n,at){   // at(i) gives the strand's root and the way the skin faces there
+  const h=new THREE.InstancedMesh(furGeo,furMat,n),o=new THREE.Object3D(),up=new THREE.Vector3(0,1,0),d=new THREE.Vector3(),c=new THREE.Color();
+  for(let i=0;i<n;i++){const[pos,nor,flow]=at(i);o.position.copy(pos);d.copy(flow).normalize();d.addScaledVector(nor,Math.max(0,.34-d.dot(nor)));d.x+=(R(i*1.3)-.5)*.35;d.y+=(R(i*2.1)-.5)*.25;d.z+=(R(i*3.7)-.5)*.35;
+    o.quaternion.setFromUnitVectors(up,d.normalize());const k=.55+R(i*5.3)*.75;o.scale.set(k,k*(.8+R(i*7.9)*.6),k);o.updateMatrix();h.setMatrixAt(i,o.matrix);h.setColorAt(i,c.set(FUR[R(i*11.3)*FUR.length|0]).multiplyScalar(.82+.25*Math.max(-.6,Math.min(.8,nor.y))))}
+  h.frustumCulled=false;p.add(h);return h}
+// a lump of muscle, furred all over
+function mass(p,x,y,z,rx,ry,rz,n,flow=[-.7,-.75,0]){
+  add(new THREE.SphereGeometry(1,16,12),hideMat,x,y,z,p).scale.set(rx,ry,rz);
+  const f=new THREE.Vector3(...flow);
+  coat(p,n,i=>{const v=1-2*(i+.5)/n,q=Math.sqrt(1-v*v),a=i*2.39996,cx=Math.cos(a)*q,cz=Math.sin(a)*q;
+    return[new THREE.Vector3(x+cx*rx*.93,y+v*ry*.93,z+cz*rz*.93),new THREE.Vector3(cx/rx,v/ry,cz/rz).normalize(),f]})}
+// one length of arm or leg hanging from its joint: thick at the top, tapering, with shaggy hair
+function limbPart(p,len,r0,r1,n){
+  add(new THREE.CylinderGeometry(r0,r1,len,12,1,true),hideMat,0,-len/2,0,p);
+  add(new THREE.SphereGeometry(r0*.72,12,10),hideMat,0,0,0,p);add(new THREE.SphereGeometry(r1,12,10),hideMat,0,-len,0,p);
+  const f=new THREE.Vector3(-.15,-1,0);
+  coat(p,n,i=>{const t=(i+.5)/n*1.12-.12,a=i*2.39996,rad=(r0+(r1-r0)*Math.max(0,t)+Math.sin(Math.PI*Math.max(0,t))*.07)*(t<0?1+t*4:1);
+    return[new THREE.Vector3(Math.cos(a)*rad*.93,-t*len,Math.sin(a)*rad*.93),new THREE.Vector3(Math.cos(a),0,Math.sin(a)),f]})}
+const YA=1.15,YL1=.82,YL2=.78;   // arm and leg bone lengths
+function makeYeti(){
+  furGeo=new THREE.ConeGeometry(.036,.2,3,1,true).translate(0,.1,0);
+  furMat=mat5('#ffffff',{emissive:'#0a1016',side:THREE.DoubleSide,shininess:4});hideMat=mat5('#aab5be',{flatShading:false,emissive:'#0c131a',shininess:4});
+  const y=new THREE.Group(),skin=mat5('#46535f',{flatShading:false,shininess:18}),deep=mat5('#2b3540',{flatShading:false}),black=mat5('#0e1218',{flatShading:false,shininess:90,specular:'#8899aa'}),
+    horn=mat5('#8d7a58'),tip=mat5('#e8dcc0'),tooth=mat5('#f1e9d0',{shininess:80}),gum=mat5('#6a1d22',{flatShading:false}),tongue=mat5('#a8454c',{flatShading:false}),
+    eye=new THREE.MeshBasicMaterial({color:'#ffab1a'}),blood=mat5('#6e0d12',{shininess:90,flatShading:false});
+  const ball=(r,m,x,h,z,sx=1,sy=1,sz=1,p=y.head)=>{const q=add(new THREE.SphereGeometry(r,14,10),m,x,h,z,p);q.scale.set(sx,sy,sz);return q};
+  const group=(x,h,z,p=y)=>{const q=new THREE.Group();q.position.set(x,h,z);p.add(q);return q};
+  const claw=(p,x,h,z,len,rz)=>{const c=add(C(len*.22,len,6),black,x,h,z,p);c.rotation.z=rz};
+  // trunk: built round the hips, so rearing up turns the whole body there
+  const torso=y.torso=group(-.65,1.45,0);
+  const chest=y.chest=group(0,0,0,torso);
+  mass(torso,0,.06,0,.68,.68,.68,850);            // hips
+  mass(torso,.55,.36,0,.8,.7,.66,800);            // belly
+  mass(chest,1.05,.72,0,.94,.9,.92,1700);         // ribcage
+  mass(chest,.95,1.22,0,.66,.5,.82,800);          // shoulder hump
+  for(const k of[-1,1]){mass(chest,1.2,.95,k*.68,.46,.5,.4,420);ball(.36,skin,1.72,.66,k*.3,.55,.8,1,chest)}   // shoulders, bare chest plates
+  mass(torso,-.62,.12,0,.2,.2,.2,90,[-1,-.3,0]);  // stub tail
+  // head
+  const neck=y.neck=group(1.8,1.18,0,torso),head=y.head=group(.3,.08,0,neck);head.scale.setScalar(1.32);
+  mass(neck,0,0,0,.5,.48,.52,300);
+  mass(head,.06,.14,0,.43,.45,.43,380,[-1,-.35,0]);
+  ball(.3,skin,.42,.03,0,.66,1.05,1.02);                                  // bare face
+  for(const k of[-1,1]){ball(.085,deep,.57,.13,k*.135,.6,.8,1.05);ball(.042,eye,.625,.135,k*.135,.55,.85,1);ball(.02,black,.652,.135,k*.135,.45,1,.55);
+    const brow=ball(.13,skin,.57,.235,k*.14,.72,.42,1.2);brow.rotation.x=k*.34;
+    ball(.11,skin,.5,-.02,k*.2,.7,.75,.8);                                // cheek
+    ball(.09,skin,.12,.2,k*.45,.45,1,.55);ball(.055,deep,.15,.2,k*.485,.4,.9,.5);   // ear
+    // a ridged horn that sweeps back
+    let at=new THREE.Vector3(.14,.46,k*.27),dir=new THREE.Vector3(.12,.9,k*.45).normalize();
+    for(let n=0;n<6;n++){const len=.14,seg=add(new THREE.CylinderGeometry(.092-n*.014,.105-n*.014,len,8),n>3?tip:horn,0,0,0,head);
+      seg.position.copy(at).addScaledVector(dir,len/2);seg.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+      add(new THREE.TorusGeometry(.098-n*.014,.009,5,10),horn,at.x,at.y,at.z,head).quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
+      at.addScaledVector(dir,len*.93);dir.x-=.24;dir.y-=.04;dir.normalize()}}
+  ball(.17,skin,.62,-.07,0,1.05,.72,1.1);ball(.095,deep,.76,-.02,0,.8,.7,1.15);    // muzzle and broad nose
+  for(const k of[-1,1])ball(.028,black,.832,-.025,k*.048,.6,.8,1);
+  ball(.15,gum,.6,-.165,0,1.05,.35,1.05);
+  for(let n=-3;n<=3;n++){const fang=Math.abs(n)===2,len=fang?.17:.065;add(C(fang?.034:.022,len,6),tooth,.74-Math.abs(n)*.025,-.18-len/2,n*.043,head).rotation.x=Math.PI}
+  const jaw=y.jaw=group(.3,-.17,0,head);
+  ball(.2,skin,.22,-.09,0,1.15,.45,.92,jaw);ball(.16,gum,.24,-.045,0,1.15,.3,.92,jaw);ball(.11,tongue,.27,-.025,0,1.4,.28,.78,jaw);
+  for(let n=-3;n<=3;n++){const fang=Math.abs(n)===2,len=fang?.14:.05;add(C(fang?.03:.018,len,6),tooth,.43-Math.abs(n)*.022,-.045+len/2,n*.042,jaw)}
+  coat(jaw,90,i=>[new THREE.Vector3(.05+R(i)*.34,-.15,(R(i+4)-.5)*.34),new THREE.Vector3(0,-1,0),new THREE.Vector3(-.2,-1,0)]);   // beard
+  // fresh from its meal
+  ball(.075,blood,.73,-.14,.07,.5,1,1.2,head);ball(.06,blood,.7,-.13,-.11,.5,1.2,1,head);ball(.085,blood,.4,-.11,0,1,.3,1.3,jaw);
+  for(let n=0;n<14;n++)ball(.018+R(n)*.022,blood,.5+R(n+1)*.24,-.2-R(n+2)*.12,(R(n+3)-.5)*.4,1,1.8,1,head);
+  const meat=y.meat=group(.7,-.2,0,head);ball(.11,blood,0,0,0,1.2,.6,.8,meat);ball(.075,blood,.02,-.13,.02,.6,1.6,.7,meat);ball(.035,tooth,.06,-.02,.05,2,.7,.7,meat);
+  // arms: long and heavy, ending in knuckled hands
+  y.arms=[-1,1].map(k=>{const up=group(0,0,k*.98),low=group(0,-YA,0,up),hand=group(0,-YA,0,low);
+    limbPart(up,YA,.36,.25,430);limbPart(low,YA,.25,.19,380);
+    ball(.2,skin,.04,-.05,0,1.05,.85,1.05,hand);coat(hand,70,i=>[new THREE.Vector3((R(i)-.6)*.2,.1,(R(i+2)-.5)*.34),new THREE.Vector3(-.3,0,0),new THREE.Vector3(-.2,-1,0)]);
+    const fingers=up.fingers=[-.135,-.045,.045,.135].map(z=>{const f=group(.12,-.08,z,hand),m=group(.13,0,0,f);
+      add(new THREE.CylinderGeometry(.052,.058,.16,8),skin,.065,0,0,f).rotation.z=Math.PI/2;ball(.056,skin,.13,0,0,1,1,1,f);
+      add(new THREE.CylinderGeometry(.035,.05,.13,8),skin,.055,0,0,m).rotation.z=Math.PI/2;claw(m,.16,-.012,0,.13,-1.75);return{f,m}});
+    const thumb=group(.04,-.04,-k*.19,hand);add(new THREE.CylinderGeometry(.04,.055,.16,8),skin,.06,-.03,0,thumb).rotation.z=1.2;claw(thumb,.15,-.08,0,.1,-1.9);
+    ball(.07,blood,.12,-.13,0,1.2,.5,1.6,hand);
+    Object.assign(up,{low,hand,side:k});return up});
+  // legs: thick thighs, long flat feet
+  y.legs=[-1,1].map(k=>{const up=group(-.65,1.45,k*.5),low=group(0,-YL1,0,up),foot=group(0,-YL2,0,low);
+    limbPart(up,YL1,.4,.26,360);limbPart(low,YL2,.26,.17,260);
+    ball(.2,skin,.14,-.07,0,1.6,.62,1.12,foot);coat(foot,90,i=>[new THREE.Vector3((R(i)-.5)*.34,.04,(R(i+2)-.5)*.34),new THREE.Vector3(0,1,0),new THREE.Vector3(-.3,-.8,0)]);
+    for(const z of[-.14,-.047,.047,.14]){ball(.062,skin,.44,-.12,z,1.3,.85,.9,foot);claw(foot,.55,-.135,z,.11,-1.75)}
+    Object.assign(up,{low,foot,side:k});return up});
   y.puffs=Array.from({length:22},()=>add(new THREE.SphereGeometry(.22,6,5),mat5('#ffffff',{transparent:true,opacity:.7,depthWrite:false}),0,0,0,y));
-  y.scale.setScalar(1.05);return y}
+  y.breath=Array.from({length:8},()=>add(new THREE.SphereGeometry(.13,8,6),mat5('#eef6ff',{transparent:true,opacity:.3,depthWrite:false}),0,0,0,y));
+  window.TwinTrekCharacter.weld(y,[...y.puffs,...y.breath]);
+  y.phase=0;y.lastX=null;y.now={};y.scale.setScalar(1.05);return y}
+// bends a two-part limb so its end reaches (tx,ty); side +1 puts the joint forward (knee), -1 back (elbow)
+function reachTo(up,low,a,b,tx,ty,side){
+  const dx=tx-up.position.x,dy=ty-up.position.y,d=Math.max(Math.abs(a-b)+.02,Math.min(a+b-.005,Math.hypot(dx,dy))),
+    base=Math.atan2(dy,dx),al=Math.acos(Math.max(-1,Math.min(1,(a*a+d*d-b*b)/(2*a*d)))),A=base+side*al,
+    B2=Math.atan2(Math.sin(base)*d-Math.sin(A)*a,Math.cos(base)*d-Math.cos(A)*a);
+  up.rotation.z=A+Math.PI/2;low.rotation.z=B2-A;return B2+Math.PI/2}
+// one stride of a foot or hand: planted and sliding back, then lifted and swung forward
+function stride(ph,front,len,lift){const u=((ph%1)+1)%1,DUTY=.55;
+  if(u<DUTY)return[front-len*u/DUTY,.24,0];
+  const t=(u-DUTY)/(1-DUTY),e=t*t*(3-2*t);return[front-len+len*e,.24+Math.sin(Math.PI*t)*lift,Math.sin(Math.PI*t)]}
+// every frame: pick the pose for what it is doing, ease towards it, then place the joints
+function poseYeti(y,act,now,dt,extra={}){
+  const T={hx:-.65,hy:1.45,pitch:0,head:0,yaw:0,roll:0,jaw:.08,curl:.5,
+    h0x:.85,h0y:.26,h1x:1.05,h1y:.26,h0a:0,h1a:0,f0x:-.6,f0y:.24,f1x:-.4,f1y:.24},breathe=Math.sin(now*2.2);
+  let rate=12,meat=false;
+  if(act==='eat'){   // head down tearing, a hard backward wrench, chewing, then a wary look round
+    const u=now%7.2,bite=u<2.4,pull=u>=2.4&&u<3.3,chew=u>=3.3&&u<5.6,look=u>=5.6,tug=Math.sin(now*11);
+    Object.assign(T,{hy:1.02,pitch:-.16,head:-.72,f0x:-.35,f1x:.1,h0x:1.55,h0y:.62,h1x:1.85,h1y:.5,h0a:-.3,h1a:-.3,curl:1.1});
+    if(bite){T.head=-.8+tug*.07;T.yaw=Math.sin(now*6)*.14;T.pitch=-.22;T.jaw=.2+Math.max(0,Math.sin(now*9))*.35}
+    if(pull){const k=Math.sin((u-2.4)/.9*Math.PI);Object.assign(T,{head:-.72+k*.78,pitch:-.16+k*.34,hy:1.02+k*.14,jaw:.16,yaw:Math.sin(now*17)*.3*k,roll:Math.sin(now*13)*.12*k,h1x:1.7});meat=true}
+    if(chew){Object.assign(T,{head:-.18,pitch:-.02,jaw:.06+Math.abs(Math.sin(now*8))*.26,h1x:1.5,h1y:.8+Math.sin(now*3)*.04});meat=u<4.5}
+    if(look){Object.assign(T,{head:.05,pitch:.02,yaw:Math.sin((u-5.6)*3.9)*.7,jaw:.05})}}
+  else if(act==='notice'){Object.assign(T,{hy:1.25,pitch:.18,head:.05,yaw:1,f0x:-.5,h0x:1.2,h1x:1.35,h0y:.3,h1y:.3,jaw:.18});rate=8}
+  else if(act==='roar'||act==='halt'){   // reared up: arms wide, then drumming its chest
+    const beat=act==='halt'&&now%3.6>1.7,sh=Math.sin(now*38)*.025;
+    Object.assign(T,{hx:-.45,hy:1.5+breathe*.02,pitch:.92,head:beat?-.55:-.3,jaw:beat?.3:.8+sh*3,curl:beat?1.3:.1,
+      h0x:1.25,h0y:3.75+sh,h1x:1.55,h1y:3.5-sh,h0a:2.1,h1a:2.1,f0x:-.85,f1x:-.05,roll:sh});
+    if(beat){const k=Math.sin(now*13);Object.assign(T,{h0x:.95+Math.max(0,k)*.5,h0y:2.45,h1x:.95+Math.max(0,-k)*.5,h1y:2.45,h0a:1.1,h1a:1.1});rate=26}}
+  else if(act==='run'){rate=30;const ph=y.phase,s2=Math.sin(ph*6.283),c2=Math.cos(ph*6.283);
+    Object.assign(T,{hy:1.4+.15*s2,pitch:.02+.13*c2,head:.02-.1*c2,jaw:.22+Math.max(0,s2)*.25,curl:.75});
+    [0,1].forEach(i=>{const[hx,hy,l]=stride(ph+i*.13,1.6,1.45,.75),[fx,fy,m]=stride(ph+.5+i*.11,0,1.45,.5);
+      T['h'+i+'x']=hx;T['h'+i+'y']=hy;T['h'+i+'a']=-l*1.1;T['f'+i+'x']=fx;T['f'+i+'y']=fy;T['f'+i+'a']=-m*.8})}
+  else if(act==='leap'){Object.assign(T,{hy:1.55,pitch:.12,head:-.1,jaw:.5,curl:.1,h0x:1.95,h1x:2.15,h0y:1.25,h1y:1.05,h0a:-.3,h1a:-.3,f0x:-1.45,f1x:-1.3,f0y:.75,f1y:.6,f0a:-.9,f1a:-.9});rate=16}
+  else{Object.assign(T,{hy:1.42+breathe*.035,pitch:.04+breathe*.02,head:.02,yaw:Math.sin(now*.7)*.3})}
+  if(extra.swipe){const k=(now*1.7)%1,wind=k<.45?k/.45:1-(k-.45)/.55;   // raise the claw and rake it down
+    Object.assign(T,{h1x:k<.45?1.2:1.2+(1-wind)*1.5,h1y:.6+wind*2.9,h1a:wind*1.8,jaw:.7,curl:.15})}
+  const c=y.now,m=1-Math.exp(-dt*rate);
+  for(const k in T){const v=T[k]??0;c[k]=c[k]===undefined||extra.snap?v:c[k]+(v-c[k])*m}
+  for(const k of['f0a','f1a','h0a','h1a'])c[k]=(c[k]||0)+((T[k]||0)-(c[k]||0))*(extra.snap?1:m);
+  y.torso.position.set(c.hx,c.hy,0);y.torso.rotation.z=c.pitch;y.chest.scale.set(1+breathe*.012,1+breathe*.022,1+breathe*.018);
+  y.neck.rotation.set(0,c.yaw*.45,c.head*.45);y.head.rotation.set(c.roll,c.yaw*.55,c.head*.55-c.pitch*.45);
+  y.jaw.rotation.z=-c.jaw;y.meat.visible=meat;
+  const co=Math.cos(c.pitch),si=Math.sin(c.pitch),sx=c.hx+1.22*co-.82*si,sy=c.hy+1.22*si+.82*co;   // where the shoulders are now
+  y.arms.forEach((a,i)=>{a.position.set(sx,sy,a.side*.98);a.rotation.x=a.side*-.07;
+    const down=reachTo(a,a.low,YA,YA,c['h'+i+'x'],c['h'+i+'y'],-1);a.hand.rotation.z=c['h'+i+'a']-down;
+    a.fingers.forEach(q=>{q.f.rotation.z=-c.curl*.55;q.m.rotation.z=-c.curl*.8})});
+  y.legs.forEach((l,i)=>{l.position.set(c.hx,c.hy-.04,l.side*.5);const down=reachTo(l,l.low,YL1,YL2,c['f'+i+'x'],c['f'+i+'y'],1);l.foot.rotation.z=(c['f'+i+'a']||0)-down});
+  // hot breath in the cold air
+  const mx=c.hx+2.55*co-1.05*si,my=c.hy+2.55*si+1.05*co+c.head*.4,loud=act==='roar'||act==='run'||act==='halt';
+  y.breath.forEach((q,i)=>{const k=(now*(loud?1.3:.45)+i/8)%1;q.visible=loud||k<.5;q.position.set(mx+k*(loud?1.5:.7),my+k*.35+Math.sin(i*2.3)*.12*k,c.yaw*(.6+k)+Math.cos(i*3.1)*.2*k);q.scale.setScalar((.35+k*1.6)*(loud?1:.6))})}
 // a dome of separate snow blocks, with a low entrance tunnel and warm light inside
 function igloo(x,z,r){const tones=['#f7fbff','#e3eef8','#d3e3f1'].map(c=>mat5(c,{emissive:'#1b2836'}));
   add(new THREE.SphereGeometry(r*.97,20,10,0,Math.PI*2,0,Math.PI/2),mat5('#8ea9c2'),x,0,z);   // shadow in the joints
@@ -148,7 +249,7 @@ function snowLand(white,end){
   add(B(FINAL-SL[1],.7,32),white,(FINAL+SL[1])/2,-.32,-7);
   const spots=[];
   for(let x=-4,i=0;x<FINAL-3;x+=3.4,i++){   // trees close to the road, and a few small ones in front
-    if(Math.abs(x-DEER)<6||(x>YSTOP-1&&x<95)||(x>SL[0]-4&&x<SL[1]+3))continue;
+    if(Math.abs(x-DEER)<6||(x>YSTOP-1&&x<95)||(x>SL[0]-4&&x<SL[1]+3)||x<SNOWEND)continue;
     spots.push([x+R(i+21)*1.5,-4.6-R(i+22)*2,.55+R(i+23)*.4,false]);
     if(i%3===0)spots.push([x+1.7,4.6+R(i+24),.3+R(i+25)*.15,false])}
   for(let x=-16,i=0;x<end+30;x+=2.6,i++){
@@ -232,6 +333,61 @@ function live(now,dt){
     w.splash.forEach((d,i)=>{const end=i%2,u=w.t-(end?1.75:.12),a=i*2.4;d.visible=u>0&&u<.9;
       if(d.visible)d.position.set(w.x+(end?1.7:-1.7)+Math.cos(a)*u*(1+i%5*.5),-.3+u*(5+i%4)-9*u*u,-9+Math.sin(a)*u*2)});
     if(w.t>2.8)w.t=0}}
+// the yeti's kill: a stag on its side, ribs open, in trampled and stained snow, with ravens waiting
+function carcass(x,z){
+  const k=new THREE.Group();k.position.set(x,0,z);g.add(k);
+  const hide=mat5('#7c5436',{flatShading:false,shininess:6}),dark=mat5('#553824',{flatShading:false}),belly=mat5('#d9ccb6',{flatShading:false}),horn=mat5('#c4a87c'),
+    hoof=mat5('#1f1712',{shininess:60}),bone=mat5('#e6dcc4',{shininess:40}),flesh=mat5('#8c1a20',{shininess:80,flatShading:false}),gore=mat5('#4f080d',{shininess:110}),
+    stain=mat5('#8c141b',{shininess:40,transparent:true,opacity:.88,depthWrite:false}),pink=mat5('#c98a80',{transparent:true,opacity:.55,depthWrite:false}),trod=mat5('#c5d6e6',{transparent:true,opacity:.75,depthWrite:false});
+  const ball=(m,x,y,z,sx,sy,sz,p=k)=>{const q=add(new THREE.SphereGeometry(1,16,12),m,x,y,z,p);q.scale.set(sx,sy,sz);return q};
+  // a tapered length between two points, with rounded ends
+  const bone2=(m,a,b,r0,r1,p=k)=>{const A=new THREE.Vector3(...a),d=new THREE.Vector3(...b).sub(A),q=add(new THREE.CylinderGeometry(r1,r0,d.length(),9),m,0,0,0,p);
+    q.position.copy(A).addScaledVector(d,.5);q.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());ball(m,...a,r0,r0,r0,p);ball(m,...b,r1,r1,r1,p)};
+  const blot=(m,cx,cz,rad,y,seed)=>{const pts=Array.from({length:18},(_,i)=>{const a=i/18*6.283,r=rad*(.6+R(i*3.3+seed)*.75);return new THREE.Vector2(Math.cos(a)*r,Math.sin(a)*r*.62)});
+    const q=add(new THREE.ShapeGeometry(new THREE.Shape(pts)),m,cx,y,cz,k);q.rotation.x=-Math.PI/2;q.castShadow=false};
+  blot(trod,-.4,0,2.3,.02,1);blot(pink,-.15,.1,1.45,.028,7);blot(stain,-.2,.15,.85,.036,13);blot(stain,.9,.75,.4,.038,21);
+  for(let i=0;i<34;i++)blot(stain,-.3+(R(i)-.5)*3.6,(R(i+5)-.5)*2.2,.03+R(i+9)*.07,.042,i);
+  for(let i=0;i<9;i++)blot(stain,1.5+i*.34,.45+Math.sin(i*1.3)*.2,.2-i*.012,.04,i+40);   // where it was dragged
+  // body
+  ball(hide,.05,.4,0,.8,.4,.48);ball(hide,.55,.42,-.02,.48,.42,.46);ball(hide,-.55,.36,0,.46,.36,.4);ball(belly,.05,.26,.24,.72,.26,.34);ball(belly,.95,.42,-.05,.2,.3,.32);
+  ball(dark,.2,.66,-.16,.75,.14,.2);ball(belly,.98,.5,-.14,.17,.2,.2);ball(dark,1.12,.55,-.14,.12,.07,.07);   // back stripe, rump, tail
+  // the opened flank
+  ball(gore,-.32,.66,.12,.46,.16,.3);ball(flesh,-.3,.7,.1,.38,.13,.24);
+  for(let i=0;i<6;i++){const rib=add(new THREE.TorusGeometry(.27,.026,6,16,Math.PI*.86),bone,-.62+i*.14,.6,.1,k);rib.rotation.set(0,Math.PI/2,(i%2)*.06);rib.rotation.z+=.22;rib.scale.set(1,.92-Math.abs(i-2.5)*.05,1)}
+  for(let i=0;i<22;i++)ball(i%3?flesh:gore,-.34+(R(i+50)-.5)*.85,.68+R(i+51)*.1,.14+(R(i+52)-.5)*.5,.04+R(i)*.05,.03+R(i+1)*.03,.04+R(i+2)*.05);
+  // legs, folded and stiff
+  for(const[hx,hz,kx,kz,fx,fz]of[[-.55,.24,-.98,.7,-.62,1.12],[-.35,.3,-.5,.85,-.02,1],[.58,.24,1.05,.62,.8,1.08],[.72,.14,1.38,.3,1.55,.85]]){
+    bone2(hide,[hx,.36,hz],[kx,.17,kz],.15,.075);bone2(dark,[kx,.17,kz],[fx,.09,fz],.07,.045);
+    bone2(hoof,[fx,.09,fz],[fx+(fx-kx)*.22,.07,fz+(fz-kz)*.22],.055,.075)}
+  // neck stretched on the snow, head with a full rack
+  bone2(hide,[-.85,.4,-.02],[-1.42,.2,.22],.27,.14);ball(belly,-1.1,.22,.2,.3,.12,.16);
+  const head=new THREE.Group();head.position.set(-1.62,.2,.3);head.rotation.y=-.25;k.add(head);
+  ball(hide,0,0,0,.26,.17,.18,head);bone2(hide,[-.1,0,0],[-.44,-.06,.02],.13,.075,head);ball(dark,-.5,-.05,.02,.07,.06,.075,head);ball(belly,-.34,-.11,.03,.16,.05,.09,head);
+  ball(bone,-.1,.07,.155,.038,.024,.02,head);ball(hoof,-.1,.07,.17,.026,.008,.012,head);   // half-closed eye
+  ball(flesh,-.47,-.13,.07,.09,.02,.04,head);
+  for(const s of[-1,1]){const ear=ball(hide,.13,.11,s*.17,.06,.19,.045,head);ear.rotation.set(s*.95,0,-.5);
+    const at=[.07,.15,s*.09],a=[.3,.34,s*.34],b=[.58,.34,s*.55],c=[.72,.16,s*.78],lift=s>0?0:.2,up=q=>[q[0],q[1]+(q[1]>.2?lift:0),q[2]];
+    bone2(horn,at,up(a),.045,.038,head);bone2(horn,up(a),up(b),.038,.03,head);bone2(horn,up(b),up(c),.03,.012,head);
+    for(const[q,dx,dy,dz]of[[a,-.24,.2,0],[b,-.1,.3,s*.03],[up(b),.16,.22,s*.1]]){const v=up(q);bone2(horn,v,[v[0]+dx,v[1]+dy,v[2]+dz],.026,.008,head)}}
+  // scraps thrown about
+  for(let i=0;i<8;i++){const px=-.4+(R(i+70)-.5)*3,pz=.35+R(i+71)*.9;ball(i%2?flesh:gore,px,.07,pz,.07+R(i)*.07,.045,.06+R(i+1)*.05);
+    if(i%3===0)bone2(bone,[px,.06,pz],[px+.3,.07,pz-.1],.025,.035)}
+  // tufts of pulled hair and the yeti's footprints
+  for(let i=0;i<40;i++){const q=add(new THREE.ConeGeometry(.012,.14,3),i%3?hide:belly,(R(i+80)-.5)*3.4,.05,(R(i+81)-.4)*2,k);q.rotation.set(1.45,0,R(i+82)*6)}
+  for(let i=0;i<10;i++){const px=-2.9-i*.62,pz=-.2+(i%2?.42:-.1)-i*.14;ball(trod,px,.02,pz,.24,.02,.16);for(const t of[-.1,0,.1])ball(trod,px+.28,.02,pz+t,.06,.02,.04)}
+  // ravens: they hop in, peck and flap back
+  const black=mat5('#15181f',{shininess:90,specular:'#7a8cc0'}),beak=mat5('#3a3f4a');
+  ravens=[[1.95,.55],[-2.25,.85],[1.6,-.85]].map(([rx,rz],i)=>{const b=new THREE.Group();b.position.set(rx,0,rz);b.rotation.y=Math.atan2(rz,-rx);k.add(b);
+    const body=new THREE.Group();body.position.y=.2;b.add(body);ball(black,0,0,0,.17,.11,.1,body);ball(black,-.2,-.02,0,.14,.03,.07,body);
+    const head=new THREE.Group();head.position.set(.14,.08,0);body.add(head);ball(black,0,0,0,.075,.07,.065,head);
+    add(C(.032,.13,6),beak,.11,-.01,0,head).rotation.z=-Math.PI/2;for(const s of[-1,1])ball(belly,.04,.02,s*.056,.012,.012,.008,head);
+    const wings=[-1,1].map(s=>{const w=new THREE.Group();w.position.set(0,.05,s*.08);body.add(w);ball(black,-.06,0,s*.09,.16,.018,.1,w);return w});
+    for(const s of[-.04,.04])bone2(beak,[0,.13,s],[.02,0,s],.012,.01,b);
+    return{b,body,head,wings,i}});
+  window.TwinTrekCharacter.weld(k)}
+function scraps(now){for(const r of ravens){const u=(now*.23+r.i*.37)%1,hop=u>.82?Math.sin((u-.82)/.18*Math.PI):0,peck=u<.6&&Math.sin(now*7+r.i)>.55;
+  r.b.position.y=hop*.45;r.head.rotation.z=peck?-.95:.12+Math.sin(now*2+r.i)*.1;r.body.rotation.z=peck?-.28:0;
+  r.wings.forEach((w,n)=>w.rotation.x=(n?-1:1)*(hop?Math.sin(now*24)*1.1*hop+.2:.06))}}
 function make(){
   g=new THREE.Group();world.add(g);
   const ice=new THREE.MeshPhongMaterial({map:iceTex(),shininess:110,specular:'#ffffff'}),edge=mat5('#6fa9c6',{emissive:'#0d2a38'}),
@@ -263,10 +419,9 @@ function make(){
     else{m.position.y=5.6;add(C(.45,2,6),spike,0,0,0,m).rotation.x=Math.PI;add(B(1.6,.6,1.2),white,0,1.2,0,m)}});
   for(const z of[-1.6,1])add(new THREE.CylinderGeometry(.16,.2,3.4,8),mat5('#6e4a28'),L.door,1.7,z-.4);   // exit arch
   add(B(.5,.35,3.4),white,L.door,3.55,-.7);for(const z of[-1.2,-.7,-.2])add(S(.17),new THREE.MeshBasicMaterial({color:'#ffd978'}),L.door,3.1,z);
-  scenery(white);snowLand(white,end);slide();lakeIce();broken();floating();wildlife();
+  scenery(white);snowLand(white,end);startWood();slide();lakeIce();broken();floating();wildlife();
   yeti=makeYeti();g.add(yeti);
-  const meal=animal('deer');meal.position.set(DEER+1.2,.35,DZ);meal.rotation.set(1.45,.3,0);g.add(meal);
-  for(let i=0;i<9;i++){const d=add(S(.12+R(i)*.2),mat5('#8e1418'),DEER+.4+R(i+2)*1.4-.7,.02,DZ+R(i+5)*1.2-.6);d.scale.y=.08}
+  carcass(DEER+1.15,DZ);
   ATK.forEach(a=>{a.rock=add(new THREE.DodecahedronGeometry(.6),mat5('#cfefff',{shininess:140,emissive:'#1b4a66'}),a.x,.45,0);});
   const c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=32;const d=x.createRadialGradient(16,16,0,16,16,16);d.addColorStop(0,'#fff');d.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=d;x.fillRect(0,0,32,32);
   const map=new THREE.CanvasTexture(c);
@@ -348,8 +503,8 @@ function riverTex(foamOnly,rx){const c=document.createElement('canvas'),q=c.getC
     q.strokeStyle=`rgba(${i%3?'225,246,255':'255,255,255'},${(foamOnly?.3:.08)+R(i+5)*(foamOnly?.55:.28)})`;q.lineWidth=.8+R(i+3)*(edge?3:1.8);
     for(const d of[-512,0]){q.beginPath();q.moveTo(x+d,y);q.bezierCurveTo(x+d+l*.3,y-4*R(i),x+d+l*.7,y+4*R(i+1),x+d+l,y);q.stroke()}}
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,1);return t}
-// snowy banks with boulders, pines, fallen timber and dry grass along the whole slide
-function riverbank(){
+// detailed boulders, pines, timber and grass, shared by the start of the map and the slide
+function woodKit(){
   const parts={},m=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),up=new THREE.Vector3(0,1,0),V=(x,y,z)=>new THREE.Vector3(x,y,z);
   let n=0;const r=()=>R(++n*2.71+.37),between=(a,b)=>a+r()*(b-a);
   const put=(col,geo,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0,quat)=>{const g2=geo.index?geo.toNonIndexed():geo.clone();
@@ -392,6 +547,17 @@ function riverbank(){
   function bush(x,z,s){for(let k=0;k<9;k++){const a=V(x,0,z),b=V(x+between(-1,1)*s,between(.5,1.2)*s,z+between(-.6,.6)*s);stick('#6b4a3a',a,b,.022);
     put('#b23a3a',pebble,b.x,b.y,b.z,.045,.045,.045);if(k%2)put('#f4f9ff',pebble,b.x,b.y+.06,b.z,.11,.06,.09)}}
 
+  const bake=()=>{
+  const chunks={},tint=new THREE.Color();
+  for(const[col,list]of Object.entries(parts)){tint.set(col);
+    for(const g2 of list){const pos=g2.attributes.position.array,nor=g2.attributes.normal.array,c=chunks[Math.floor(pos[0]/21)]||={p:[],n:[],c:[]};
+      for(let i=0;i<pos.length;i++){c.p.push(pos[i]);c.n.push(nor[i]);c.c.push(i%3===0?tint.r:i%3===1?tint.g:tint.b)}}}
+  const solid=mat5('#ffffff',{vertexColors:true,emissive:'#0c141d',side:THREE.DoubleSide});
+  for(const c of Object.values(chunks)){const out=new THREE.BufferGeometry();
+    for(const[name,data]of[['position',c.p],['normal',c.n],['color',c.c]])out.setAttribute(name,new THREE.Float32BufferAttribute(data,3));
+    add(out,solid,0,0,0)}};
+  return{r,between,V,put,stick,rock,cluster,pine,bare,log,stump,tuft,bush,pebble,bake}}
+function riverbank(){const{r,between,put,rock,cluster,pine,bare,log,stump,tuft,bush,pebble,bake}=woodKit();
   // the snow banks: a soft ridge on each side that follows every bend
   const banks=(side,cross,seed)=>{const step=.45,cols=Math.ceil((SL[1]-SL[0]+2)/step),pos=[],ix=[],N=cross.length;
     for(let i=0;i<=cols;i++){const x=SL[0]-1+i*step,fade=Math.min(1,Math.max(.1,Math.min(x-SL[0]+1,SL[1]+1-x)/3));
@@ -421,15 +587,22 @@ function riverbank(){
     if(kind===0)cluster(x,z+3,.5);else if(kind===1)log(x,z+3.1,1.8,.17,between(-.5,.5));
     else if(kind===2){stump(x,z+2.9,.22);tuft(x+.7,z+3,.35)}else{bush(x,z+3,.42);rock(x+.9,z+2.8,.26)}
     if(i%3===1)pine(x+3,z+between(5.2,6),between(.9,1.3))}
-
-  const chunks={},tint=new THREE.Color();
-  for(const[col,list]of Object.entries(parts)){tint.set(col);
-    for(const g2 of list){const pos=g2.attributes.position.array,nor=g2.attributes.normal.array,c=chunks[Math.floor((pos[0]-SL[0])/21)]||={p:[],n:[],c:[]};
-      for(let i=0;i<pos.length;i++){c.p.push(pos[i]);c.n.push(nor[i]);c.c.push(i%3===0?tint.r:i%3===1?tint.g:tint.b)}}}
-  const solid=mat5('#ffffff',{vertexColors:true,emissive:'#0c141d',side:THREE.DoubleSide});
-  for(const c of Object.values(chunks)){const out=new THREE.BufferGeometry();
-    for(const[name,data]of[['position',c.p],['normal',c.n],['color',c.c]])out.setAttribute(name,new THREE.Float32BufferAttribute(data,3));
-    add(out,solid,0,0,0)}}
+  bake()}
+// the first stretch: a winter wood with drifts, old timber and tracks, leading to the clearing where the yeti feeds
+function startWood(){const{between,put,rock,cluster,pine,bare,log,stump,tuft,bush,pebble,bake}=woodKit();
+  for(let x=-4,i=0;x<31;x+=3.7,i++){const k=i%5;
+    pine(x+between(-.6,.6),-between(4.4,5.6),between(2.6,4));if(i%2)pine(x+1.8,-between(6.8,8.6),between(2,3));
+    if(k===0)cluster(x+1.9,-3.1,.6);else if(k===1)log(x+1.9,-3.3,between(2,2.8),.23,between(-.35,.35));
+    else if(k===2)bare(x+1.9,-3.7,between(2,2.8));else if(k===3){stump(x+1.6,-3,.28);bush(x+2.5,-3.4,.55)}else{rock(x+1.9,-2.9,.42);tuft(x+2.6,-2.6,.5)}
+    tuft(x+between(0,3),-between(1.8,2.6),between(.25,.5));tuft(x+between(0,3),between(2,3),between(.22,.38));
+    if(i%2===0)rock(x+between(0,2),between(2.6,3.8),between(.18,.34));else bush(x+1,3.6,.36)}
+  // round the clearing: tall things stay behind, so nothing hides the feeding
+  for(const[x,z,h]of[[33,-12.5,4.2],[36,-13.5,3.4],[41.5,-13,4.6],[45,-11.5,3.6]])pine(x,z,h);
+  bare(34.6,-10.6,3);log(42.8,-10.4,2.8,.27,.25);stump(35.2,-9.4,.3);cluster(43.6,-8.8,.6);rock(34.4,-6.6,.4);
+  for(const[x,z]of[[35.6,-6.2],[36.3,-10],[42.3,-6.4],[40.6,-10.6],[33.6,-7.8],[44.4,-6]])tuft(x,z,.5);
+  // small tracks across the snow, from whatever fled
+  for(let i=0;i<24;i++)put('#c3d4e4',pebble,8+i*.95,.012,-1.9-Math.sin(i*.45)*.5+(i%2)*.22,.1,.014,.07);
+  bake()}
 
 const sliding=p=>run&&p.x>SL[0]&&p.x<SL[1]&&p.y<.4;
 const oldHud=hud;hud=function(){oldHud();if(mine())$('hud').textContent=$('hud').textContent.replace(/ · ⚑ \d+\/\d+/,'')};
@@ -549,35 +722,32 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
     bergsAfloat.forEach(({m,i})=>{const q=plats[i];if(!q)return;const on=[P,F].some(p=>p.x>q.a-.2&&p.x<q.b+.2&&Math.abs(p.y-q.top)<.25),j=on?1:.2;
       m.position.y=q.top+Math.sin(now*19+i)*.025*j;m.position.x=(q.a+q.b)/2+Math.sin(now*31+i)*.05*j;
       m.rotation.z=Math.sin(now*1.7+i)*.035+Math.sin(now*13)*.04*j;m.rotation.x=Math.sin(now*11+i)*.03*j});
-    // the yeti: galloping, leaping the gaps, and sinking once you reach the shore
-    const gone5=false,on=floes.some(q=>yx>q.a&&yx<q.b);
+    // the yeti: feeding, rearing up, then bounding after them on all fours
+    const on=floes.some(q=>yx>q.a&&yx<q.b)||yx<SNOWEND;
     aurora.forEach(s=>{s.position.x=camX;const p=s.geometry.attributes.position;
       for(let i=0;i<p.count;i++)p.setY(i,(i<61?3:-3)+Math.sin(i%61*.25+now*.7+s.ph)*1.8);p.needsUpdate=true});
     smoke.forEach(s=>{const k=(now*.25+s.k)%1;s.position.set(s.base+k*1.5,5+k*3,-7);s.scale.setScalar(.6+k*1.4)});
     yeti.visible=!window.devFlying?.();
-    yeti.position.set(yx,gone5?Math.max(-4.5,yeti.position.y-dt*2.5):hopY+=((on?Math.abs(Math.sin(now*9))*.25:1.3)-hopY)*Math.min(1,dt*14),0);
-    yeti.limbs.forEach(a=>a.rotation.z=Math.sin(now*9+a.o*Math.PI)*.75);
-    if(throwing)yeti.limbs.slice(2).forEach(a=>a.rotation.z=2.6);   // both arms up to throw
-    else if(run&&yx>P.x-4.5)yeti.limbs[2].rotation.z=1.2+Math.sin(now*14)*1.1;   // claw swipe when close
-    yeti.limbs.forEach(a=>a.low.rotation.z=a.bend+(a.arm?1:-1)*Math.max(0,Math.sin(now*9+a.o*Math.PI+1.4))*.9);
-    if(run&&see>=2.5){   // weaves across the road and faces the way it is going
-      const inS=yx>SL[0]&&yx<SL[1];
-      yeti.position.z=inS?bend(yx):Math.sin(yx*.35)*1.6;
-      const slope=inS?(bend(yx+.2)-bend(yx-.2))/.4:Math.cos(yx*.35)*.56;yeti.rotation.y=-Math.atan(slope)*1.3;
-      if(inS){yeti.position.y=-.55;yeti.rotation.z=.25;yeti.limbs.forEach(a=>{a.rotation.z=a.arm?-.9:1.5;a.low.rotation.z=a.bend})}}
     const halt=run&&see>=2.5&&yx>=YSTOP-2.05;   // stands on the bank and roars
-    yeti.puffs.forEach((q,i)=>{const k=(now*1.8+i/22)%1;q.visible=on;q.position.set(-.3-k*2.6,.15+Math.sin(k*3.14)*(.4+R(i)*.7),(R(i+9)-.5)*2.4);q.scale.setScalar(.4+k*1.3*R(i+3))});
-    yeti.rotation.z=Math.sin(now*9)*.07;yeti.rotation.y=0;
-    if(!run){   // crouched over its meal, head down and chewing
-      yeti.position.set(DEER-.9,-.3,DZ);yeti.rotation.z=-.3+Math.sin(now*5)*.06;
-      yeti.limbs.forEach(a=>a.rotation.z=a.arm?.5:0);yeti.puffs.forEach(q=>q.visible=false)}
-    else if(see<2.5){   // looks up and roars, then runs onto the path behind the players
-      const k=Math.max(0,(see-1)/1.5);
-      yeti.position.set(DEER-.9+(yx-DEER+.9)*k,0,DZ*(1-k)+Math.sin(k*Math.PI)*2);yeti.rotation.z=0;
-      yeti.rotation.y=see<1?0:see<1.8?(see-1)/.8*Math.PI:Math.PI*(1+Math.min(1,k*2));   // turns right round
-      if(!k)yeti.limbs.forEach((a,n)=>a.rotation.z=n>1?2.6:0)}yeti.jaw.rotation.z=-.15-.35*Math.max(0,Math.sin(now*2.3));
-    if(halt){yeti.position.y=0;yeti.rotation.z=0;yeti.puffs.forEach(q=>q.visible=false);
-      yeti.limbs.forEach((a,n)=>{a.rotation.z=n>1?2.4+Math.sin(now*5+n)*.3:0;a.low.rotation.z=a.bend})}
+    let act,extra={};
+    if(!run){act='eat';yeti.position.set(DEER-1.05,0,DZ-.8);yeti.rotation.set(0,0,0)}
+    else if(see<2.5){   // lifts its head, turns, rears up with a roar, then drops and charges onto the path
+      const k=Math.max(0,(see-1.5)),turn=Math.min(1,Math.max(0,(see-.45)/.75));
+      act=see<.6?'notice':k?'run':'roar';
+      yeti.position.set(DEER-1.05+(yx-DEER+1.05)*k,0,(DZ-.8)*(1-k)+Math.sin(k*Math.PI)*2);
+      yeti.rotation.set(0,Math.PI*turn*(1-Math.min(1,Math.max(0,(k-.65)/.35))),0);yeti.sway=0}
+    else{const x=yx;
+      act=halt?'halt':!on?'leap':Math.abs(x-(yeti.lastX??x))>.004?'run':'idle';
+      hopY+=((on||halt?0:1.25)-hopY)*Math.min(1,dt*12);
+      yeti.sway=Math.min(1,(yeti.sway??1)+dt*1.5);yeti.position.set(x,hopY,Math.sin(x*.35)*1.6*yeti.sway);yeti.rotation.set(0,-Math.atan(Math.cos(x*.35)*.56)*(act==='run'?.8:0),0);
+      if(act==='run'&&x>P.x-4.5)extra.swipe=true}
+    // legs turn over exactly as fast as the ground passes, so the feet do not skate
+    const moved=yeti.lastX===null?0:Math.abs(yeti.position.x-yeti.lastX);yeti.lastX=yeti.position.x;
+    if(moved<2)yeti.phase+=moved/2.75;
+    poseYeti(yeti,act,now,dt,extra);
+    const gallop=act==='run'&&run;
+    yeti.puffs.forEach((q,i)=>{const k=(now*1.8+i/22)%1;q.visible=gallop;q.position.set(-.6-k*2.6,.15+Math.sin(k*3.14)*(.4+R(i)*.7),(R(i+9)-.5)*2.4);q.scale.setScalar(.35+k*1.2*R(i+3))});
+    scraps(now);
     [0,1].forEach(i=>{const p=i===me?P:F,k=kids[i],skate=run&&p.x>SNOWEND&&p.x<SL[1];blades[i].visible=skate&&!sliding(p);
       if(!skate)return;const w=Math.sin(now*6+i*2),air=p.y>.1;k.body.rotation.set(.35,0,0);
       k.limbs.forEach((l,n)=>{const d=n%2?-1:1;if(n<2){l.rotation.set(air?-.8:d*w*.6,0,air?0:d*.18);l.joint.rotation.x=air?1.3:.45}else{l.rotation.set(air?-2:-d*w*1,0,d*.25);l.joint.rotation.x=-.3}})});
