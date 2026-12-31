@@ -12,7 +12,7 @@ const tell=m=>{if(!solo&&key)send({t:'dev',level,key,...m})};
 const power=()=>{if(fly||god)used=true;tell({power:fly||god})};
 
 document.head.insertAdjacentHTML('beforeend',`<style>
-#dev{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:calc(50% + 32px);transform:translateX(-50%);z-index:9;display:none;align-items:center;gap:4px;padding:3px;border-radius:10px;background:rgba(14,18,28,.82);border:1px solid rgba(255,255,255,.14);font:600 11px system-ui,sans-serif;color:#fff;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none}
+#dev{width:max-content;position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:calc(50% + 32px);transform:translateX(-50%);z-index:9;display:none;align-items:center;gap:4px;padding:3px;border-radius:10px;background:rgba(14,18,28,.82);border:1px solid rgba(255,255,255,.14);font:600 11px system-ui,sans-serif;color:#fff;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none}
 #dev span{padding:0 5px;color:#ffc43a;letter-spacing:.1em}
 #dev button,#devDlg button{all:unset;box-sizing:border-box;min-width:28px;padding:6px 9px;border-radius:7px;background:rgba(255,255,255,.1);text-align:center;cursor:pointer}
 #dev button:active,#devDlg button:active{transform:scale(.95)}
@@ -53,8 +53,14 @@ const hideBtn=button('Hide'),showBtn=button('DEV ▾');showBtn.className='show';
 hideBtn.onclick=()=>{up=down=0;box.classList.add('min')};showBtn.onclick=()=>box.classList.remove('min');
 button('Exit').onclick=()=>setMode(false);
 
-// show the panel only while playing in developer mode; online it sits below the voice buttons
-setInterval(()=>{const show=active()&&playing;box.style.display=show?'flex':'none';box.style.marginTop=solo?'':'56px';if(!show)up=down=0},200);
+// show the panel only while playing in developer mode. It stays on the top row: online it fits itself
+// between the level bar and the voice buttons, shrinking if it must
+const place=()=>{box.style.left='';box.style.transform='';box.style.marginTop='';
+  const vc=$('vc')?.getBoundingClientRect();if(solo||!vc?.width)return;
+  const from=$('hud').getBoundingClientRect().right+6,room=vc.left-6-from,w=box.offsetWidth,k=Math.min(1,room/w);
+  if(k<.6){box.style.marginTop='44px';return}   // too narrow a screen: just under the top row
+  box.style.left=from+(room-w*k)/2+'px';box.style.transformOrigin='top left';box.style.transform=`scale(${k})`};
+setInterval(()=>{const show=active()&&playing;box.style.display=show?'flex':'none';if(show)place();else up=down=0},200);
 addEventListener('keydown',e=>{if(e.key==='ArrowUp')up=1;if(e.key==='ArrowDown')down=1});
 addEventListener('keyup',e=>{if(e.key==='ArrowUp')up=0;if(e.key==='ArrowDown')down=0});
 
