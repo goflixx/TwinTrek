@@ -1034,7 +1034,7 @@ function factory(){const x0=GOAL-2,x1=GOAL+21,mid=(x0+x1)/2,W=x1-x0,G=x=>GOAL+x;
     for(let n=0;n<16;n++){const q=add(coal,n%3?'#2a1a14':'#ff5a12',x-.5+rnd(n+dx)*1,.1+rnd(n+1)*.12,-1.2+rnd(n+2)*.14);q.scale.setScalar(.7+rnd(n+3)*.5);if(n%3===0)q.material.emissive.set('#b83200')}
     for(let k=-.4;k<=.41;k+=.2)cyl(.022,.5,IRON,x+k,.26,-1.08,6);box(1.1,.05,.06,IRON,x,.5,-1.08);
     add(Y(.3,.95,.65,4),IRON,x,2.38,-1.8).rotation.y=Math.PI/4;pipeV(x,2.65,5.15,-1.85,.2,STEEL);gauge(x+.62,1.8,-1.24,-.8);gauge(x-.62,1.8,-1.24,.9);
-    for(const d of[-.3,0,.3]){const q=add(new THREE.ConeGeometry(.17,.6,8),'#ff7a1a',G(dx+d),.6,-1.2);q.material.emissive.set('#c83c00');fire.push(q)}}
+    hearth(x,dx)}
 
   // the big boiler between the furnaces, and a standing tank by the far wall
   {const x=G(11.8),z=-1.7;cyl(.55,2.2,'#6d4438',x,1.05,z,20).rotation.z=Math.PI/2;
@@ -1144,7 +1144,7 @@ function make(){
     for(const x of[-1,1])for(const z of[-1,1]){rod([x*1.02,.85,z*.72],[x*.44,3,-.3+z*.44],.022,'#d8c49a',skin);
       rod([x*1.02,.85,z*.72],[x*.28,2.45,-.3+z*.28],.035,'#59616b',skin);add(Ball(.06),'#3b4048',x*1.02,.87,z*.72,basket)}
     add(Y(.3,.24,.22,12),'#9aa2ab',0,2.45,-.3,skin);add(new THREE.ConeGeometry(.18,.55,8),'#ffb300',0,2.82,-.3,skin).material.emissive.set('#d86000')}
-  skin.bits=Array.from({length:26},(_,i)=>{const q=add(new THREE.TetrahedronGeometry(.45),i%2?'#e53935':'#fdd835',0,5,-.6,balloon);q.visible=false;return q});
+  skin.bits=Array.from({length:44},(_,i)=>shred(i));
   birds=Array.from({length:7},(_,i)=>{const b=group(0,-50,0);add(Ball(.28),'#20262e',0,0,0,b).scale.set(1.5,.8,.8);
     add(new THREE.ConeGeometry(.1,.35,5),'#ffb300',-.55,0,0,b).rotation.z=Math.PI/2;
     b.wings=[-1,1].map(d=>{const w=group(0,0,0,b);add(B(.35,.05,.8),'#353d49',0,0,d*.5,w);return w});b.visible=false;return b});
@@ -1194,6 +1194,49 @@ function merge(root,keep){root.children.filter(c=>c.isGroup).forEach(c=>merge(c,
       for(const v of q.attributes.position.array)pos.push(v);for(const v of q.attributes.normal.array)nor.push(v);q.dispose();root.remove(m)}
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
     const one=new THREE.Mesh(geo,list[0].material);one.castShadow=root===h;root.add(one)}}
+// furnace fire: soft additive tongues that rise, sway and fade, over a pulsing glow, with sparks
+function softTex(tongue){const c=document.createElement('canvas'),q=c.getContext('2d');c.width=c.height=128;
+  q.translate(64,tongue?88:64);if(tongue)q.scale(.62,1.35);
+  const d=q.createRadialGradient(0,0,0,0,0,tongue?60:64);
+  [[0,'rgba(255,255,255,1)'],[.35,'rgba(255,255,255,.75)'],[1,'rgba(255,255,255,0)']].forEach(([t,col])=>d.addColorStop(t,col));
+  q.fillStyle=d;q.beginPath();
+  if(tongue){q.moveTo(0,-64);q.bezierCurveTo(14,-34,46,-8,34,12);q.bezierCurveTo(22,32,-22,32,-34,12);q.bezierCurveTo(-46,-8,-10,-30,0,-64)}else q.arc(0,0,64,0,6.3);
+  q.fill();return new THREE.CanvasTexture(c)}
+function hearth(x,seed){const tongue=softTex(true),dot=softTex(false);
+  const spr=(map,color,kind,k)=>{const q=new THREE.Sprite(new THREE.SpriteMaterial({map,color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+    q.position.set(x,.5,-1.2);q.userData={kind,k,x,u:rnd(k*3.7+seed)};h.add(q);fire.push(q)};
+  spr(dot,'#ff5a0a','halo',0);
+  for(let k=0;k<18;k++)spr(tongue,k<8?'#d92a00':k<14?'#ff7a0e':'#ffd25a',k<8?'out':k<14?'mid':'core',k);
+  for(let k=0;k<12;k++)spr(dot,'#ffb84a','spark',k)}
+function burn(now){const big=done?1.3:1;
+  for(const q of fire){const{kind,k,x,u}=q.userData,m=q.material;
+    if(kind==='halo'){const f=1+Math.sin(now*9+x)*.07+Math.sin(now*23)*.04;q.position.set(x,.6,-1.19);q.scale.set(1.9*big*f,1.5*big*f,1);m.opacity=.4*f}
+    else if(kind==='spark'){const t=(now*(.5+u*.6)+u*7)%1;q.position.set(x+(u-.5)*.8+Math.sin(now*4+k)*.12*t,.3+t*1.5*big,-1.12);q.scale.setScalar(.06*(1-t)+.02);m.opacity=1-t}
+    else{const t=(now*(1.1+u*.9)+u*5)%1,wide=kind==='out'?.42:kind==='mid'?.3:.17,size=(1-t*.55)*big;
+      q.position.set(x+(u-.5)*(kind==='core'?.4:.8)*(1-t*.6)+Math.sin(now*7+k)*.05*t,.28+t*(kind==='core'?.3:.55)*big,-1.18+k*.004);
+      q.scale.set(wide*size,wide*2.1*size*(1+Math.sin(now*13+k*2)*.15),1);m.rotation=Math.sin(now*6+k)*.18;m.opacity=Math.min(1,t*5)*(1-t)*.95}}}
+// torn balloon fabric: curved, ragged panels with stitched seams, plus loose cords (every 6th piece)
+function shred(i){const cord=i%6===5,big=i<9,w=cord?.05:(big?1.1:.4)+rnd(i+1)*(big?.7:.45),ht=cord?1.4+rnd(i+2):w*(.8+rnd(i+3)*.9);
+  const geo=new THREE.PlaneGeometry(w,ht,cord?1:6,cord?10:6),a=geo.attributes.position,col=[];
+  const base=new THREE.Color(cord?'#d8c49a':['#d32f2f','#fdd835','#f5f5f5','#fdd835'][i%4]);
+  for(let k=0;k<a.count;k++){let x=a.getX(k),y=a.getY(k);const edge=Math.abs(x)>w*.49||Math.abs(y)>ht*.49;
+    const seam=!cord&&Math.abs(x)<w*.09,hem=edge?.78:seam?.62:1;col.push(base.r*hem,base.g*hem,base.b*hem);
+    if(edge&&!cord){const bite=.5+rnd(i*50+k)*.55;x*=bite;y*=.55+rnd(i*70+k*3)*.6}   // ripped outline
+    a.setXYZ(k,x,y,cord?0:x*x/w*.8)}
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();
+  const q=add(geo,'#ffffff',0,5,-.6,balloon);Object.assign(q.material,{vertexColors:true,side:THREE.DoubleSide,flatShading:false,shininess:45});
+  q.material.emissive.set('#1c1410');q.userData={base:a.array.slice(),w,ht,cord};q.visible=false;return q}
+function fallShreds(d){const floor=.08-balloon.position.y;
+  skin.bits.forEach((q,n)=>{const{base,w,ht,cord}=q.userData,an=n*2.4,u=rnd(n+9),v=rnd(n+17);
+    const y0=4+rnd(n+5)*3.5,vy=Math.sin(an)*7+2,fall=3+u*3.5,land=(y0-floor)/fall+Math.max(0,vy)/(2*fall),t=Math.min(d,land),down=d>=land;
+    const push=(1-Math.exp(-1.6*t))/1.6,drag=(1-Math.exp(-2*t))/2,sway=Math.sin(t*(1.8+v*2)+n)*(.4+v*.9)*Math.min(1,t);
+    q.visible=d<14;   // burst apart, then drift down like cloth and settle in the snow
+    q.position.set(Math.cos(an)*(4+u*7)*push+sway,Math.max(floor+(n%5)*.012,y0+vy*drag-fall*(t-drag)),-.6+(v-.5)*7*push);
+    if(down)q.rotation.set(-Math.PI/2,0,an*3);else q.rotation.set(Math.sin(t*(2.5+u*3)+n)*1.3+t*u,Math.cos(t*(1.7+v*2)+n)*1.1,an+t*(u-.5)*3);
+    const a=q.geometry.attributes.position,amp=down?.015:cord?.14:w*.16;
+    for(let k=0;k<a.count;k++){const x=base[k*3],y=base[k*3+1];
+      a.setZ(k,(down?0:base[k*3+2])+Math.sin(y/ht*7+x/Math.max(w,.3)*4-(down?0:d*11)+n)*amp)}
+    a.needsUpdate=true;if(!down)q.geometry.computeVertexNormals()})}
 const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();merge(h,new Set([...puffs,...fire,...flames,...burst,...gears,flag,...(skin.bits||[]),...people.flatMap(q=>q.snow||[])]));reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
 const hold=(p,x,y)=>Object.assign(p,{x,y,vx:0,vy:0,tx:x,ty:y});
@@ -1309,15 +1352,14 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
           q.legs.forEach((l,m)=>l.rotation.x=Math.sin(a*6+m*Math.PI)*.5);q.arms.forEach((l,m)=>{l.rotation.x=-Math.sin(a*6+m*Math.PI)*.4;l.rotation.z=0})}}});
     puffs.forEach(q=>{const u=(now*.35+q.userData.o)%1;q.position.set(q.userData.x+u*.7,q.userData.y+u*1.6,q.position.z);q.scale.setScalar(.5+u)});
     flag.rotation.y=Math.sin(now*4)*.3;
-    fire.forEach((q,n)=>{q.scale.setScalar((done?1.4:.9)*(1+Math.sin(now*11+n*2)*.15))});
+    burn(now);
     {const e=T-DOWN,k=Math.max(0,Math.min(1,e/1.5));drops.forEach(d=>{d.g.visible=walk&&!lost&&e<5;d.cloth.scale.y=1+(1-k)*5;d.cloth.position.y=.04+(1-k)*1.3;
       d.mats.forEach(m=>m.opacity=Math.max(0,Math.min(1,5-e)))})}
     birds.forEach((b,n)=>{const d=T-POP;b.visible=T>5&&d<4;if(!b.visible)return;
       const bx=balloon.position.x,y=balloon.position.y+3.6+(n%4)*.7;
       b.position.set(d<0?bx+2-d*(5+n*.4):bx+2-d*9,y+Math.sin(now*4+n)*.3+Math.max(0,d)*(n%3),(n%3-1)*.7);
       b.wings.forEach((w,m)=>w.rotation.x=(m?-1:1)*Math.sin(now*14+n)*.7)});
-    if(popped){const d=T-POP;skin.bits.forEach((q,n)=>{const a=n*2.4;q.visible=d<2.5;
-      q.position.set(Math.cos(a)*d*(2+n%4),5+Math.sin(a)*d*4-5*d*d,-.6+Math.sin(n)*d*2);q.rotation.set(d*6+n,d*4,0)})}
+    if(popped)fallShreds(T-POP);
   }
   render(s,c)};
 })();
