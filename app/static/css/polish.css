@@ -220,3 +220,20 @@ body:not(.playing) #menu:has(#playScr:not([hidden])){background:radial-gradient(
 #menu #levels .lv.sel{border:2px solid #ffc15a;box-shadow:0 0 0 3px #ffc15a33,0 0 26px #ffa62b73}
 @media(min-width:900px){#menu #levels .lv{flex-basis:calc((100% - 4 * var(--gap)) / 5)}}
 @media(prefers-reduced-motion:reduce){#menu #playScr button,#menu #levels .lv{transition:none}}
+
+/* compact layout: one narrow play panel, three whole maps per row */
+#menu #playScr .actions,#menu #playScr .tools{width:min(440px,calc(100vw - 24px));margin:6px auto 0}
+#menu #playScr .actions button{min-height:48px}
+#menu #playScr .tools{flex-wrap:nowrap;gap:8px;margin-bottom:14px}
+#menu #playScr .tools .joinrow{flex:1;min-width:0;width:auto;margin:0;gap:8px}
+#menu #playScr .tools :is(input,button){min-height:42px;font-size:13px;padding:6px 8px}
+#menu #playScr #region{flex:none;min-height:42px;border-radius:21px;padding:6px 14px}
+#menu #playScr[data-mode=offline] .actions{margin:8px auto 18px}
+#menu #playScr #done{margin:6px auto 12px}
+#menu #levels{gap:12px;width:min(720px,calc(100% - 16px))}
+#menu .season{gap:6px}
+#menu .season h3{width:2.2em;font-size:clamp(18px,2.6vw,28px)}
+#menu .season .maps{--gap:10px}
+#menu #levels .lv{flex:0 0 calc((100% - 2 * var(--gap)) / 3)}
+#menu #levels .lv img{max-height:24vh}
+#menu #levels .nav{flex:none;width:30px;height:44px;min-height:0;padding:0;border-radius:10px;border:1px solid #ffffff2e;background:#10303c;color:#ffd47a;font-size:22px;line-height:1;box-shadow:none;cursor:pointer}
