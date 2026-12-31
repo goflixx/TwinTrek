@@ -30,7 +30,7 @@ function berg(m,kind){const pale=mat5('#eefaff',{emissive:'#35536a',shininess:12
   if(kind==='bob'){add(C(.55,1.5,5),pale,-.1,-.75,0,m);add(C(.35,1,5),blue,.4,-.9,.5,m);add(C(.3,.8,4),pale,-.45,-.85,-.6,m)}
   else if(kind==='drift'){lump(pale,.7,0,-.55,0,1,.8,1.1);lump(blue,.35,.3,-.3,.4,1,.9,1)}
   else for(let i=0;i<5;i++)add(C(.22,1.1+(i%2)*.4,4),i%2?pale:blue,-.5+i*.25,-.55-(i%2?0:.2),(i%3-1)*.5,m)}
-let see=0,v=0,yx=0,run=false,g,snow,yeti,trail=[],shake=0,clock=0,blades=[],waiting=false,critters=[],whales=[],aurora=[],smoke=[],throwing=0;
+let see=0,v=0,yx=0,run=false,crossed=false,g,snow,yeti,trail=[],shake=0,clock=0,blades=[],waiting=false,critters=[],whales=[],aurora=[],smoke=[],throwing=0;
 const ATK=[];   // the yeti no longer throws ice   // where the yeti's ice boulders land
 const R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
 const mat5=(c,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,flatShading:true},o));
@@ -275,7 +275,7 @@ function make(){
     const s=new THREE.Points(q,new THREE.PointsMaterial({map,size,transparent:true,depthWrite:false}));s.frustumCulled=false;g.add(s);return s});
   blades.forEach(b=>b.parent?.remove(b));
   blades=kids.map(k=>{const b=new THREE.Group();k.add(b);for(const z of[-.17,.17])add(B(.75,.07,.05),mat5('#dfe6ee',{shininess:120}),.05,.02,z,b);return b})}
-const chasing=()=>run&&P.x<YSTOP;
+const chasing=()=>run&&!crossed&&P.x<YSTOP;
 let joined=false;
 const together=()=>run&&Math.max(P.x,F.x)<SL[1]+2;   // once either child is past the slide, stay separate   // solo: both move as one from the yeti attack to the end of the slide
 const oldBuild=build;build=function(n){blades.forEach(b=>b.visible=false);g=null;oldBuild(n);if(!mine())return;
@@ -292,7 +292,7 @@ function attack(dt){
     if(k<1)a.rock.rotation.z-=dt*9;else if(!a.landed){a.landed=true;shake=Math.max(shake,.4)}
     if(a.landed&&!a.hit&&Math.abs(P.x-a.x)<.75&&P.y<.8){   // tripped: the yeti pounces closer
       sfx('fall');return true}}}
-function reset(){joined=false;see=cpi>0?9:0;throwing=0;ATK.forEach(a=>{a.t=0;a.hit=a.landed=false;a.rock.visible=false});const c=L.checks[cpi];run=cpi>0;waiting=run;v=0;if(run&&solo)F.x=F.tx=P.x-.9;yx=(run?c.x:CHASE)-LEAD;trail=[];OB.forEach(o=>{o.hit=false;o.drop=0;if(!BERG.includes(o.t))o.m.position.y=o.t==='icicle'?5.6:0})}
+function reset(){joined=false;see=cpi>0?9:0;throwing=0;ATK.forEach(a=>{a.t=0;a.hit=a.landed=false;a.rock.visible=false});const c=L.checks[cpi];run=cpi>0;crossed=run&&c.x>YSTOP;waiting=run&&!crossed;v=0;if(run&&solo)F.x=F.tx=P.x-.9;yx=Math.min(YSTOP-2,(run?c.x:CHASE)-LEAD);trail=[];OB.forEach(o=>{o.hit=false;o.drop=0;if(!BERG.includes(o.t))o.m.position.y=o.t==='icicle'?5.6:0})}
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine()&&g)reset()};
 // broken ice: one side has caved in, tilt the phone to skate on the other side. side -1 = tilt left, 1 = tilt right
 const BROKEN=[];   // no broken-ice water patches
@@ -345,7 +345,7 @@ const oldFoot=footfall;footfall=function(t,p=1){
 let swapT=0;
 const oldSwap=trySwap;trySwap=function(dt){
   if(!mine()||!solo)return oldSwap(dt);
-  if(!together()){const who=me;oldSwap(dt);if(me!==who){v=0;trail=[];yx=P.x-LEAD}return}   // go to the other child where it stands
+  if(!together()){const who=me;oldSwap(dt);if(me!==who){v=0;trail=[];yx=crossed?YSTOP-2:Math.min(YSTOP-2,P.x-LEAD)}return}   // go to the other child where it stands
   if(wantSwap>0&&P.on){wantSwap=0;me=1-me;reach.reverse();swapT=1}};
 // smooth, unbroken water sound: looping soft noise, only the volume changes
 let flowSnd;
@@ -389,7 +389,8 @@ const oldStep=step;step=function(dt,t){
   const safe=window.devSafe?.(),fail=()=>{if(safe)return false;sfx('fall');die();return true};
   // after a checkpoint the yeti holds back until someone moves
   if(run&&see<2.5){see+=dt;yx=(solo?P.x:Math.min(P.x,F.x))-LEAD}   // it gets up and comes over
-  yx=Math.min(yx,YSTOP-2);
+  if(run&&(solo?Math.max(P.x,F.x):Math.min(P.x,F.x))>YSTOP+1)crossed=true;
+  yx=crossed?YSTOP-2:Math.min(yx,YSTOP-2);
   if(waiting&&(keys.l||keys.r||P.buf>0||P.y>.1||F.x>L.checks[cpi].x+1.5))waiting=false;
   if(P.y<-.75){if(fail())return;P.y=.5;P.vy=7}   // into the freezing water
   const wet=x=>!plats.some(q=>x>q.a+q.off-.15&&x<q.b+q.off+.15);
@@ -666,11 +667,24 @@ function make(){
   for(let y=2;y<H;y+=3.5)for(const x of[-.45,.45]){add(B(.07,.07,.55),'#3b4048',LX+x,y,-.77);add(Ball(.06),'#22262c',LX+x,y,-.42)}
   // balloon
   balloon=group(TX,H,0);basket=group(0,0,0,balloon);skin=group(0,0,0,balloon);
-  add(B(2,.15,1.4),'#8a5a32',0,.02,0,basket);for(const z of[-.7,.7])add(B(2,.55,.1),'#a8743f',0,.3,z*1.05,basket);
-  for(const x of[-1,1])add(B(.1,.55,1.4),'#a8743f',x,.3,0,basket);
-  add(Ball(2.2),'#e53935',0,5,-.6,skin).scale.y=1.15;
-  for(const a of[0,1.05,2.1])add(new THREE.TorusGeometry(2.21,.12,6,32),'#fdd835',0,5,-.6,skin).rotation.y=a;
-  for(const x of[-.95,.95])add(Y(.025,.025,3.2,4),'#333333',x,1.9,-.6,skin).rotation.z=x*.3;
+  {const rod=(a,b,r,col,p)=>{const A=new THREE.Vector3(...a),d=new THREE.Vector3(...b).sub(A),m=add(Y(r,r,d.length(),6),col,0,0,0,p);
+      m.position.copy(A).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return m};
+    const wc=document.createElement('canvas');wc.width=wc.height=64;const c=wc.getContext('2d');c.fillStyle='#8a5a2c';c.fillRect(0,0,64,64);
+    for(let y=0;y<8;y++)for(let x=-1;x<8;x++){c.fillStyle=(x+y)%2?'#b98248':'#6e451f';c.fillRect(x*8+(y%2)*4,y*8+1,7,6)}
+    const weave=new THREE.CanvasTexture(wc);weave.wrapS=weave.wrapT=THREE.RepeatWrapping;weave.repeat.set(3,1);
+    const panel=(w,a,d,x,y,z)=>{const m=add(B(w,a,d),'#ffffff',x,y,z,basket);m.material.map=weave;return m};
+    add(B(2.1,.14,1.5),'#4a2f1b',0,.02,0,basket);for(const z of[-.72,.72])panel(2.1,.75,.09,0,.45,z);for(const x of[-1.02,1.02])panel(.09,.75,1.44,x,.45,0);
+    for(const z of[-.72,.72])rod([-1.07,.85,z],[1.07,.85,z],.08,'#3a2415',basket);for(const x of[-1.04,1.04])rod([x,.85,-.74],[x,.85,.74],.08,'#3a2415',basket);
+    for(const x of[-1.15,1.15])for(const z of[-.4,.4]){rod([x,.85,z],[x,.45,z],.015,'#d8c49a',basket);add(Ball(.17),'#c2a878',x,.32,z,basket).scale.y=1.3}
+    // envelope: a teardrop of coloured gores, open at the mouth
+    const prof=[[.62,3],[1.15,3.45],[1.9,4.25],[2.38,5.2],[2.42,5.95],[2.1,6.75],[1.45,7.35],[.7,7.68],[.02,7.8]].map(p=>new THREE.Vector2(...p));
+    for(let n=0;n<16;n++){const m=add(new THREE.LatheGeometry(prof,3,n*Math.PI/8,Math.PI/8),['#d32f2f','#fdd835','#f5f5f5','#fdd835'][n%4],0,0,-.3,skin);
+      m.material.side=THREE.DoubleSide;m.material.flatShading=false}
+    for(const[r,y,col]of[[.63,3,'#5c3d22'],[2.44,5.55,'#1e4f8a']])add(new THREE.TorusGeometry(r,.07,8,40),col,0,y,-.3,skin).rotation.x=Math.PI/2;
+    // four ropes: basket corner to the mouth ring
+    for(const x of[-1,1])for(const z of[-1,1]){rod([x*1.02,.85,z*.72],[x*.44,3,-.3+z*.44],.022,'#d8c49a',skin);
+      rod([x*1.02,.85,z*.72],[x*.28,2.45,-.3+z*.28],.035,'#59616b',skin);add(Ball(.06),'#3b4048',x*1.02,.87,z*.72,basket)}
+    add(Y(.3,.24,.22,12),'#9aa2ab',0,2.45,-.3,skin);add(new THREE.ConeGeometry(.18,.55,8),'#ffb300',0,2.82,-.3,skin).material.emissive.set('#d86000')}
   skin.bits=Array.from({length:26},(_,i)=>{const q=add(new THREE.TetrahedronGeometry(.45),i%2?'#e53935':'#fdd835',0,5,-.6,balloon);q.visible=false;return q});
   birds=Array.from({length:7},(_,i)=>{const b=group(0,-50,0);add(Ball(.28),'#20262e',0,0,0,b).scale.set(1.5,.8,.8);
     add(new THREE.ConeGeometry(.1,.35,5),'#ffb300',-.55,0,0,b).rotation.z=Math.PI/2;
@@ -713,7 +727,15 @@ function make(){
 }
 function reset(){got=[false,false];up=[false,false];hy=[0,0];walk=upKey=false;worn=[false,false];hold2=0;thud=handDown=false;F.air=false;grab=[-1,-1];high=[0,0];lost=false;doneT=0;st=0;cnt=0;last=-1;armed=false;jumpT=[-9,-9];prevY=[0,0];L.end=END;T=0;done=popped=false;
   if(balloon){balloon.position.set(TX,H,0);basket.position.set(0,0,0);skin.visible=true;skin.bits.forEach(q=>q.visible=false)}}
-const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();reset()}};
+function merge(root,keep){root.children.filter(c=>c.isGroup).forEach(c=>merge(c,keep));const by={};
+  for(const m of root.children){const t=m.material;if(!m.isMesh||keep.has(m)||m.children.length||t.map||t.transparent||t.vertexColors)continue;
+    (by[[t.color.getHex(),t.emissive.getHex(),t.flatShading,t.side,root===h?Math.floor(m.position.x/16):0]]??=[]).push(m)}
+  for(const list of Object.values(by)){if(list.length<2)continue;const pos=[],nor=[];
+    for(const m of list){m.updateMatrix();const q=(m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()).applyMatrix4(m.matrix);
+      for(const v of q.attributes.position.array)pos.push(v);for(const v of q.attributes.normal.array)nor.push(v);q.dispose();root.remove(m)}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+    const one=new THREE.Mesh(geo,list[0].material);one.castShadow=root===h;root.add(one)}}
+const oldBuild=build;build=function(n){h?.parent?.remove(h);h=null;L.end=END;oldBuild(n);if(mine()){make();merge(h,new Set([...puffs,...fire,...flames,...burst,...gears,flag,...(skin.bits||[]),...people.flatMap(q=>q.snow||[])]));reset()}};
 const oldRestart=restart;restart=function(a){oldRestart(a);if(mine())reset()};
 const hold=(p,x,y)=>Object.assign(p,{x,y,vx:0,vy:0,tx:x,ty:y});
 const oldStep=step;step=function(dt,t){
@@ -784,7 +806,7 @@ const oldStep=step;step=function(dt,t){
     for(const[p,n]of[[P,i],[F,f]]){const x=bx+(n?.5:-.5);
       if((solo||n===i)&&!worn[n]){const q=T-POP,hit=Math.sqrt((by+.1)/6);hold(p,x+1.2*Math.min(q,hit)*(n?1:.6),Math.max(0,by+.1-6*q*q));
         if(q>=hit){if(!thud){thud=true;noise(.5,180,.5);beep(70,.4,.2,'sine')}if(q>hit+1.5)return die()}}
-      else hold(p,x+(LAND+(n?.7:-.7)-x)*e,(by+.1)*(1-u))}
+      else hold(p,x+(LAND+(n?.7:-.7)-x)*e+Math.sin(u*9+n)*.5*Math.sin(Math.PI*u),(by+.1)*(1-e))}
     P.on=u>=1?plats[plats.length-1]:null;
     say(u<1?'💥 Pop! Parachutes open!':'🏘 Safe in the snow village');
     if(u>=1){walk=true;got=[false,false];worn=[false,false];L.end=GOAL+22;up=[false,false]}}
@@ -820,9 +842,12 @@ const render=gl.render.bind(gl);gl.render=(s,c)=>{
         q.snow.forEach((d,n)=>{const v=(now*1.6+n/5)%1;d.position.set((n-2)*.09+w*.2,.06+Math.sin(v*3.14)*.25,1+v*.45);d.scale.setScalar(1-v)})}
       else if(done){q.g.position.y=(q.y0??=q.g.position.y)+Math.abs(Math.sin(now*7+q.i))*.35;q.arms.forEach((l,m)=>{l.rotation.x=0;l.rotation.z=(m?1:-1)*(2.6+Math.sin(now*9)*.3)})}
       else if(q.work){const u=Math.sin(now*3+q.i);q.arms[1].rotation.x=-1.2-u*.8;q.arms[0].rotation.x=-.6-u*.3}
-      else if(q.walk){q.g.position.x=q.x+Math.sin(a*.6)*1.6;q.g.rotation.y=Math.cos(a*.6)>0?Math.PI/2:-Math.PI/2;
-        q.legs.forEach((l,m)=>l.rotation.x=Math.sin(a*6+m*Math.PI)*.5);q.arms.forEach((l,m)=>l.rotation.x=-Math.sin(a*6+m*Math.PI)*.4)}
-      else q.arms[1].rotation.z=2.5+Math.sin(now*6+q.i)*.35});   // waving
+      else{const dt=Math.min(.1,now-(q.last||now));q.last=now;const p=q.g.position;
+        const dx=(q.tx??p.x)-p.x,dz=(q.tz??p.z)-p.z,d=Math.hypot(dx,dz);
+        if(d<.15){if(!q.rest)q.rest=now+.5+Math.random()*2;if(now>q.rest){q.rest=0;q.tx=Math.max(LAND-24,Math.min(LAND+13,p.x+(Math.random()-.5)*16));
+          q.tz=Math.random()<.6?-3.1+Math.random()*2:1.7+Math.random()*1.8}q.legs.forEach(l=>l.rotation.x=0);q.arms.forEach(l=>{l.rotation.x=0;l.rotation.z=0})}
+        else{const v=Math.min(d,(.8+(q.i%3)*.25)*dt);p.x+=dx/d*v;p.z+=dz/d*v;let turn=Math.atan2(dx,dz)-q.g.rotation.y;turn=Math.atan2(Math.sin(turn),Math.cos(turn));q.g.rotation.y+=turn*Math.min(1,dt*7);
+          q.legs.forEach((l,m)=>l.rotation.x=Math.sin(a*6+m*Math.PI)*.5);q.arms.forEach((l,m)=>{l.rotation.x=-Math.sin(a*6+m*Math.PI)*.4;l.rotation.z=0})}}});
     puffs.forEach(q=>{const u=(now*.35+q.userData.o)%1;q.position.set(q.userData.x+u*.7,q.userData.y+u*1.6,q.position.z);q.scale.setScalar(.5+u)});
     flag.rotation.y=Math.sin(now*4)*.3;
     fire.forEach((q,n)=>{q.scale.setScalar((done?1.4:.9)*(1+Math.sin(now*11+n*2)*.15))});
