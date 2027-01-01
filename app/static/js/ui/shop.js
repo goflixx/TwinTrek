@@ -56,7 +56,7 @@ function shot(t,v){const girl=S.look.g==='girl',id=shotId(t,v);if(shots[id])retu
 let shotQueue=[],shotBusy=false;
 function shotNext(){const job=shotQueue.shift();if(!job){shotBusy=false;return}
   const[t,v,img]=job;if(!img||img.isConnected){const url=shot(t,v);if(img){img.src=url;img.parentNode.classList.remove('wait')}}
-  setTimeout(shotNext,16)}
+  setTimeout(shotNext,60)}
 function shotPaint(jobs){shotQueue=jobs;if(!shotBusy){shotBusy=true;setTimeout(shotNext,30)}}
 const has=(t,v,price)=>!price||S.own.includes(t+v);
 function preview(){const girl=S.look.g==='girl',look=trial?{...S.look,[tab]:trial[0]}:S.look,id=JSON.stringify(look);
