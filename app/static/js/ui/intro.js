@@ -1,4 +1,4 @@
-// Opening scene, shown before the game loads: 3D TwinTrek drops in, the girl hugs the T and the boy sits in the middle of the k.
+// Opening scene, shown before the game loads: 3D TwinTrek drops in, the girl hugs the T and the boy climbs into the middle of the k.
 (() => {
   if (sessionStorage.getItem('tt-intro') && window.__introT == null) return;
   sessionStorage.setItem('tt-intro', '1');
@@ -7,13 +7,15 @@
   box.style.cssText = 'position:fixed;inset:0;z-index:100;background:#0b1030;transition:opacity .6s;touch-action:none';
   bg.style.cssText = cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   shade.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 62%,#04122855 100%)';
-  box.append(bg, cv, shade); (document.body || document.documentElement).appendChild(box);
+  const hint = document.createElement('div'); hint.textContent = 'Tap to skip';
+  hint.style.cssText = 'position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));padding:6px 14px;border-radius:20px;background:#0b103099;color:#fff;font:600 13px system-ui,sans-serif';
+  box.append(bg, cv, shade, hint); (document.body || document.documentElement).appendChild(box);
   let look = {};
   try { look = JSON.parse(localStorage.getItem('tt') || '{}').look || {}; } catch {}
   let done = false;
   const end = () => { if (done) return; done = true; box.style.opacity = 0; setTimeout(() => { box.remove(); ren?.dispose(); }, 650); };
   box.onclick = end;
-  let ren, sc, cam, team, letters, glint;
+  let ren, sc, cam, team, letters, glint, dust;
   // block letters for TwinTrek, as outlines (cap height 1.4)
   const GLYPHS = [
     [1, [[0,1.4],[1,1.4],[1,1.14],[.63,1.14],[.63,0],[.37,0],[.37,1.14],[0,1.14]]],
@@ -51,27 +53,48 @@
     sc.add(new THREE.HemisphereLight('#d6e6ff', '#6b4a55', .7), sun, rim, glint);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 8), new THREE.ShadowMaterial({ opacity: .45 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+    const wood = (base, grain) => {   // painted grain, knots and all
+      const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), q = c.getContext('2d');
+      q.fillStyle = base; q.fillRect(0, 0, 256, 256); q.strokeStyle = grain;
+      for (let i = 0; i < 70; i++) { const y = i * 3.7; q.globalAlpha = .18 + (i * 37 % 10) / 22; q.lineWidth = 1 + i % 3; q.beginPath(); q.moveTo(0, y);
+        q.bezierCurveTo(70, y + Math.sin(i) * 9, 180, y - Math.cos(i * 2) * 9, 256, y); q.stroke(); }
+      q.globalAlpha = .7; for (const [kx, ky] of [[60, 70], [190, 180]]) for (let r = 2; r < 14; r += 3) { q.lineWidth = 1.5; q.beginPath(); q.ellipse(kx, ky, r * 2, r, 0, 0, 7); q.stroke(); }
+      const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4; return tx;
+    };
+    const timber = (map, color) => new THREE.MeshStandardMaterial({ map, color, roughness: .75, metalness: 0 });
+    const oak = wood('#e3b778', '#8a5524'), teak = wood('#c9752f', '#6a3410'), walnut = wood('#6e4424', '#2c1708');
+    const steel = new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: .7, roughness: .3, emissive: '#30343a' }), slot = new THREE.MeshBasicMaterial({ color: '#3a3f46' });
+    const screw = (parent, px, py, pz, turn) => {
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .035, 16), steel); head.rotation.x = Math.PI / 2; head.position.set(px, py, pz); parent.add(head);
+      for (const a of [0, Math.PI / 2]) { const cut = new THREE.Mesh(new THREE.BoxGeometry(.06, .012, .006), slot); cut.rotation.z = a + turn; cut.position.set(px, py, pz + .019); parent.add(cut); }
+    };
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(TOTAL + .7, .2, .62), timber(walnut, '#ffffff'));
+    plank.position.set(0, -.1, 0); plank.castShadow = plank.receiveShadow = true; sc.add(plank);
+    floor.position.y = -.21;
+    for (const end of [-1, 1]) for (const dy of [-.06, -.14]) screw(sc, end * (TOTAL / 2 + .24), dy, .315, dy * 20);
+    const SCREWS = [[[.12,1.27],[.88,1.27],[.5,.16]], [[.2,.85],[1.2,.85]], [[.14,.15],[.14,.85]], [[.13,.15],[.73,.15]], [[.12,1.27],[.88,1.27],[.5,.16]], [[.13,.15],[.13,.84]], [[.13,.5],[.72,.12]], [[.13,1.26],[.13,.15]]];
     let x = -TOTAL / 2;
     letters = GLYPHS.map(([w, ...parts], i) => {
       const holder = new THREE.Group(), gold = i > 3;
-      const face = new THREE.MeshStandardMaterial({ color: gold ? '#ffbe2e' : '#f7fbff', metalness: gold ? .55 : .25, roughness: .28, emissive: gold ? '#8a4a00' : '#16202e' });
-      const edge = new THREE.MeshStandardMaterial({ color: gold ? '#7a3a0a' : '#1f3a6e', metalness: .6, roughness: .4 });
+      const face = timber(gold ? teak : oak, '#ffffff'), edge = timber(walnut, '#d9a878');
       for (const pts of parts) {
         const sh = shape(pts);
         if (i === 6) sh.holes.push(new THREE.Path([[.26,.6],[.66,.6],[.66,.78],[.26,.78]].map(p => new THREE.Vector2(...p))));
         const geo = new THREE.ExtrudeGeometry(sh, { depth: .24, bevelEnabled: true, bevelThickness: .07, bevelSize: .03, bevelSegments: 5, curveSegments: 10 });
-        const pos = geo.attributes.position, cols = [], hi = new THREE.Color(gold ? '#fff08a' : '#ffffff'), lo = new THREE.Color(gold ? '#ff7a00' : '#8fd0ff'), c = new THREE.Color();
-        for (let v = 0; v < pos.count; v++) { c.copy(lo).lerp(hi, clamp01(pos.getY(v) / 1.2)); cols.push(c.r, c.g, c.b); }
-        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-        face.vertexColors = true; face.color.set('#ffffff'); face.needsUpdate = true;
         const m = new THREE.Mesh(geo, [face, edge]); m.position.set(-w / 2, 0, -.12); m.castShadow = true; holder.add(m);
         const rimGeo = new THREE.ExtrudeGeometry(sh, { depth: .12, bevelEnabled: true, bevelThickness: .03, bevelSize: .085, bevelSegments: 3, curveSegments: 10 });
-        const rim2 = new THREE.Mesh(rimGeo, new THREE.MeshStandardMaterial({ color: gold ? '#5a2606' : '#102a5c', roughness: .6 })); rim2.position.set(-w / 2, 0, -.2); holder.add(rim2);
+        const rim2 = new THREE.Mesh(rimGeo, timber(walnut, '#9a7050')); rim2.position.set(-w / 2, 0, -.2); holder.add(rim2);
       }
+      SCREWS[i].forEach(([px, py], n) => screw(holder, px - w / 2, py, .2, i * 1.3 + n));
+      screw(sc, x + w * S2 / 2, -.1, .315, i);   // pins the letter to the plank
       holder.scale.setScalar(S2); holder.position.x = x + w * S2 / 2; holder.userData = { home: holder.position.x, half: w * S2 / 2 }; x += (w + GAP) * S2; sc.add(holder);
       return holder;
     });
-    team = [true, false].map(girl => {   // 0: girl hugs the T, 1: boy hugs the k
+    dust = Array.from({ length: 21 }, () => {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff1cf', transparent: true, depthWrite: false }));
+      p.visible = false; sc.add(p); return p;
+    });
+    team = [true, false].map(girl => {   // 0: girl hugs the T, 1: boy climbs the k
       const k = TwinTrekCharacter.createKid(girl, (look.g === 'girl') === girl ? look : {}, sc), holder = new THREE.Group();
       k.dust.forEach(d => sc.remove(d));
       for (const p of ['idle', 'ly', 'phase', 'vx', 'cheer', 'joy']) k[p] = 0;
@@ -178,12 +201,22 @@
     if (still.width !== w || still.height !== h) paint(w, h, gy);
     g.drawImage(still, 0, 0); g.lineCap = 'round';
     for (let i = 0; i < 6; i++) { const s = h / 900 * (.55 + rnd(i) * .75), x = ((rnd(i + 2) * w + t * (8 + i * 3)) % (w + 420 * s)) - 420 * s; g.drawImage(clouds[i % 4], x, h * (.01 + rnd(i + 6) * .22), 420 * s, 200 * s); }
+    // slow sun rays
+    g.save(); g.translate(w * .8, h * .14); g.rotate(t * .05);
+    const ray = g.createRadialGradient(0, 0, 0, 0, 0, h * .75); ray.addColorStop(0, '#fff3c040'); ray.addColorStop(1, '#fff3c000'); g.fillStyle = ray;
+    for (let i = 0; i < 9; i++) { g.rotate(.698); g.beginPath(); g.moveTo(0, 0); g.lineTo(h * .75, -h * .045); g.lineTo(h * .75, h * .045); g.fill(); }
+    g.restore();
     g.strokeStyle = '#24364f'; g.lineWidth = 2;
     for (let i = 0; i < 5; i++) { const x = w * (.18 + i * .035) + t * 22, y = h * (.2 + (i % 3) * .03) + Math.sin(t * 2 + i) * 4, f = Math.sin(t * 7 + i * 2) * 5; g.beginPath(); g.moveTo(x - 8, y - f); g.quadraticCurveTo(x - 3, y - 4, x, y); g.quadraticCurveTo(x + 3, y - 4, x + 8, y - f); g.stroke(); }
     // the tree: soft shadow, then the canopy leaning a little in the wind
     const tx = w * .935 - tree.width * .6, ty = gy + h * .085 - tree.height * .97;
     g.fillStyle = '#0d2a1255'; g.beginPath(); g.ellipse(tx + tree.width * .58, gy + h * .075, tree.width * .22, h * .022, 0, 0, 7); g.fill();
     g.save(); g.translate(tx, ty + tree.height); g.transform(1, 0, Math.sin(t * 1.4) * .008, 1, 0, 0); g.drawImage(tree, 0, -tree.height); g.restore();
+    // leaves drifting down from the tree
+    for (let i = 0; i < 16; i++) {
+      const u = (rnd(i + 90) + t * (.07 + rnd(i) * .05)) % 1, x = w * (.96 - rnd(i + 14) * .2) - u * w * .16 + Math.sin(t * 2 + i) * 14, y = ty + tree.height * .35 + u * (gy + h * .08 - ty - tree.height * .35);
+      g.fillStyle = ['#86c646', '#c3e765', '#e8b23a'][i % 3]; g.beginPath(); g.ellipse(x, y, h * .008, h * .004, t * 2 + i, 0, 7); g.fill();
+    }
     blades.forEach((b, i) => blade(g, b.x, h + 3, b.len, Math.sin(t * 1.7 + b.x * .02) * b.len * .16 + (rnd(i + 8) - .5) * b.len * .6, b.col, 2.4));
     for (let i = 0; i < 3; i++) { const x = w * (.14 + i * .34) + Math.sin(t * 1.3 + i * 2) * 35, y = gy + h * (.1 + i * .02) + Math.sin(t * 2.7 + i) * 14, f = 2 + Math.abs(Math.sin(t * 14 + i)) * 6; g.fillStyle = ['#ffb422', '#ff6f91', '#ffffff'][i];
       for (const d of [-1, 1]) { g.beginPath(); g.ellipse(x + d * f * .6, y - 2, f * .6, 5, d * .5, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + d * f * .45, y + 4, f * .4, 3, -d * .5, 0, 7); g.fill(); } }
@@ -200,53 +233,97 @@
     const push = 1.08 - .08 * ease(0, 4.5, t);
     cam.position.set(0, 1.5, dist * push); cam.lookAt(0, .95, 0); cam.updateMatrixWorld();
     scenery(w, h, t, (1 - new THREE.Vector3(0, 0, 0).project(cam).y) / 2 * h);
-    const hug = ease(2.7, 3.4, t), smile = ease(4.1, 4.9, t), squeeze = Math.sin(clamp((t - 3.4) / .8) * Math.PI);
+    const hug = ease(2.7, 3.4, t), squeeze = Math.sin(clamp((t - 3.4) / .8) * Math.PI);
     letters.forEach((l, i) => {   // each letter falls in and bounces once
       const u = clamp((t - .15 - i * .09) / .7), fall = u < .7 ? 1 - (u / .7) ** 2 : Math.sin((u - .7) / .3 * Math.PI) * .07;
       l.visible = u > 0; l.position.y = fall * 4; l.rotation.x = (1 - ease(0, 1, u)) * -1.2;
-      l.rotation.z = i === 0 ? hug * .07 + squeeze * .04 : i === 7 ? -hug * .07 - squeeze * .04 : 0;
+      l.rotation.z = i === 0 ? squeeze * .025 : 0;
     });
     glint.position.set(-TOTAL / 2 + ((t * 3.2) % (TOTAL + 6)) - 1, 1.5, .9);
     team.forEach((m, i) => {
       const side = i ? 1 : -1, l = letters[i ? 7 : 0].userData, k = m.k;
       const edge = Math.tan(cam.fov * Math.PI / 360) * dist * cam.aspect + 1;
-      const goal = i ? l.home + l.half + .55 : l.home - .36, u = clamp((t - .9) / 1.8), x = mix(side * edge, goal, 1 - (1 - u) ** 2);
+      const goal = i ? l.home + l.half + .55 : l.home - .15, u = clamp((t - .9) / 1.8), x = mix(side * edge, goal, 1 - (1 - u) ** 2);
       const speed = m.x == null || !dt ? 0 : Math.abs(x - m.x) / dt / .62; m.x = x;
       const running = u > 0 && u < .96;
       k.vx = running ? Math.min(4.6, Math.max(1.6, speed)) : 0; k.phase += running ? dt * (5 + k.vx * 1.6) : 0;
       TwinTrekCharacter.pose(k, i, ms, running, false, false, 0, 0, 0, false);
       k.position.set(0, k.position.y, 0);
-      if (!i) {   // the girl hugs the T
-        m.holder.position.set(x - side * squeeze * .05, 0, .3);
-        k.rotation.y = mix(-side * 1.5, -side * .65, hug); k.rotation.z = side * (hug * .13 + squeeze * .05);
-        k.limbs.slice(2).forEach(arm => {
-          const s = Math.sign(arm.position.x);
-          arm.rotation.x = mix(arm.rotation.x, -1.45, hug); arm.rotation.z = mix(arm.rotation.z, -s * .22, hug);
-          arm.joint.rotation.x = mix(arm.joint.rotation.x, -.55, hug); arm.joint.rotation.z = mix(arm.joint.rotation.z, -s * .45, hug);
+      if (!i) {   // the girl hugs the T: cheek to the wood, one arm in front of the stem, one behind
+        const sway = Math.sin(t * 2.2) * .03 * ease(3.6, 4.2, t);
+        m.holder.position.set(x + squeeze * .015, 0, mix(.3, .4, hug));
+        k.rotation.y = mix(1.5, .75, hug) - sway; k.rotation.z = -hug * (.09 + squeeze * .02) - sway;
+        // aim each arm at real points on the wood: elbow first, then hand
+        m.holder.updateMatrixWorld(true);
+        const T = letters[0].userData.home, down = new THREE.Vector3(0, -1, 0);
+        const aim = (bone, dx, y, z) => {
+          const dir = bone.parent.worldToLocal(new THREE.Vector3(T + dx, y, z)).sub(bone.position).normalize();
+          bone.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(down, dir), hug); bone.updateMatrixWorld(true);
+        };
+        k.limbs.slice(2).forEach((arm, n) => {
+          if (n) { aim(arm, -.06, .6, .24); aim(arm.joint, .14, .58, .2); }   // far arm goes round the back
+          else { aim(arm, .02, .68, .46); aim(arm.joint, .16, .7, .2); }       // near arm wraps across the front
         });
         return;
       }
-      // the boy hops up and sits in the middle of the k, between its two arms
-      const j = clamp((t - 2.75) / .75), sit = ease(3.1, 3.55, t);
+      // the boy climbs the k: crouch, step onto its lower leg, balance, jump into the notch, sit
+      const hop1 = clamp((t - 2.85) / .45), hop2 = clamp((t - 3.65) / .5), sit = ease(4.05, 4.5, t);
+      const bump = (at, len) => Math.sin(clamp((t - at) / len) * Math.PI);
+      const crouch = Math.max(bump(2.65, .25), bump(3.3, .2), bump(3.45, .25), bump(4.15, .2) * .6);
+      const air = Math.max(Math.sin(hop1 * Math.PI), Math.sin(hop2 * Math.PI));
+      const balance = ease(3.25, 3.35, t) * (1 - ease(3.5, 3.65, t));
+      // the k gives under his weight at each landing
+      const dip = bump(3.3, .25) * .04 + bump(4.15, .35) * .07;
+      letters[7].position.y -= dip; letters[7].rotation.z -= dip * .5;
       m.holder.position.set(x, 0, .16); m.holder.updateMatrixWorld(true);
       const hip = k.limbs[0].getWorldPosition(new THREE.Vector3()).y;
-      const seatX = l.home - l.half + .64 * S2, seatY = .6 * S2 + .07 - hip;
-      m.holder.position.set(mix(x, seatX, j), mix(0, seatY, j) + Math.sin(j * Math.PI) * .55, .16);
-      k.rotation.y = mix(-1.5, -.35, sit); k.rotation.x = -.08 * sit;
+      const left = l.home - l.half;
+      const stepX = left + .82 * S2, stepY = .2 * S2 + .05;        // feet on the lower leg
+      const seatX = left + .77 * S2, seatY = S2 + .06 - hip;     // hips resting on top of the upper arm
+      const px = mix(mix(x, stepX, hop1), seatX, hop2);
+      const py = mix(mix(0, stepY, hop1), seatY, hop2) + Math.sin(hop1 * Math.PI) * .3 + Math.sin(hop2 * Math.PI) * .38;
+      m.holder.position.set(px, py - (hop1 === 1 ? dip : 0) - crouch * .05, .16);
+      m.holder.scale.set(.62 * (1 + crouch * .06), .62 * (1 - crouch * .1), .62 * (1 + crouch * .06));
+      const turn = ease(3.9, 4.4, t);
+      k.rotation.y = mix(-1.5, 0, turn); k.rotation.x = -.08 * sit + crouch * .18;
+      k.rotation.z = Math.sin(t * 14) * .07 * balance;
       k.limbs.forEach((limb, n) => {
         const s = Math.sign(limb.position.x);
-        if (n < 2) {   // legs hang over the lower arm and swing
-          const swing = Math.sin(t * 3 + n * 2.6) * .22;
-          limb.rotation.x = mix(limb.rotation.x, -1.4, sit); limb.rotation.z = mix(limb.rotation.z, s * .08, sit);
-          limb.joint.rotation.x = mix(limb.joint.rotation.x, 1.3 + swing, sit);
-        } else {
-          limb.rotation.x = mix(limb.rotation.x, .2, sit); limb.rotation.z = mix(limb.rotation.z, s * .35, sit);
-          if (n === 3) { const wave = ease(4.2, 4.7, t); limb.rotation.x = mix(limb.rotation.x, 0, wave); limb.rotation.z = mix(limb.rotation.z, s * (2.4 + Math.sin(t * 8) * .25), wave); }
+        if (n < 2) {   // knees bend to push off, tuck in the air, then legs dangle and swing
+          const lead = n ? .55 : 1, swing = Math.sin(t * 3 + n * 2.6) * .22 * ease(4.5, 4.9, t);
+          const thigh = -crouch * .65 - air * lead * 1.1, knee = crouch * 1.2 + air * lead * 1.4;
+          limb.rotation.x = mix(limb.rotation.x + thigh, -1.4, sit); limb.rotation.z = mix(limb.rotation.z, s * .08, sit);
+          limb.joint.rotation.x = mix(limb.joint.rotation.x + knee, 1.3 + swing, sit);
+        } else {       // arms swing back, reach up, spread to balance, then rest and wave
+          limb.rotation.x = mix(limb.rotation.x + crouch * .8 - air * 2.1, .2, sit);
+          limb.rotation.z = mix(limb.rotation.z + s * balance * (1.2 + Math.sin(t * 14) * .2), s * .35, sit);
+          if (n === 3) { const wave = ease(4.7, 5.1, t); limb.rotation.x = mix(limb.rotation.x, 0, wave); limb.rotation.z = mix(limb.rotation.z, s * (2.4 + Math.sin(t * 8) * .25), wave); }
         }
       });
+      // dust kicked up at take-off and at each landing
+      let d = 0;
+      for (const [at, dx, dy] of [[2.85, goal, .03], [3.3, stepX, stepY], [4.15, seatX, S2 + .03]]) {
+        const u = (t - at) / .55;
+        for (let n = 0; n < 7; n++, d++) {
+          const p = dust[d]; p.visible = u > 0 && u < 1; if (!p.visible) continue;
+          p.position.set(dx + (n - 3) * .09 * (.4 + u), dy + rnd(n + 5) * .16 * u, .34);
+          p.scale.setScalar(.5 + u); p.material.opacity = .6 * (1 - u);
+        }
+      }
     });
+    // hearts rise between the twins once both are settled
+    for (let i = 0; i < 7; i++) {
+      const u = (t - 4.6 - i * .22) / 1.8; if (u <= 0 || u >= 1) continue;
+      const p = new THREE.Vector3((rnd(i + 12) - .5) * 2.4, 1.35 + u * 1.1, 0).project(cam);
+      const hx = (p.x + 1) / 2 * w + Math.sin(u * 7 + i) * 8, hy = (1 - p.y) / 2 * h, s = h * .016 * (.6 + rnd(i) * .6);
+      g.globalAlpha = Math.sin(u * Math.PI); g.fillStyle = i % 2 ? '#ff5d8f' : '#ff8fb1';
+      g.beginPath(); g.moveTo(hx, hy + s);
+      g.bezierCurveTo(hx - s * 2, hy - s * .4, hx - s * .7, hy - s * 1.6, hx, hy - s * .5);
+      g.bezierCurveTo(hx + s * .7, hy - s * 1.6, hx + s * 2, hy - s * .4, hx, hy + s); g.fill();
+      g.globalAlpha = 1;
+    }
     ren.render(sc, cam);
-    if (t > 6.4 && document.readyState === 'complete') end();
+    if (t > 7.2 && document.readyState === 'complete') end();
   }
   requestAnimationFrame(frame);
 })();
