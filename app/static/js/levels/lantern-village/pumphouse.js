@@ -1,10 +1,16 @@
 // Map 1, task 5: the water pump factory. Run to fill the tank, take the key, solve the pipe lock, fill the river with cans, cross by boat.
 window.PumpHouse=(()=>{
-const A=124.6,B=154,RUN=129,TANK=138,PANEL=145.5,COL=[144,145.5,147],TAP=150.8,CAN=152.4,NEED=7,RIVER=[155,165.4],JETTY=156.5,BOAT=3.2,SAIL=RIVER[1]-JETTY-BOAT-.1;
+const A=124.6,B=154,RUN=129,TANK=138,PANEL=145.5,COL=[144,145.5,147],WHEEL=149,TAP=150.8,CAN=152.4,NEED=7,RIVER=[155,165.4],JETTY=156.5,BOAT=3.2,SAIL=RIVER[1]-JETTY-BOAT-.1;
 const GOAL=[0,1,0,2,3,2],FLOW=[0,3,4,1,2,5];   // pipes 0-2 are the top row (girl or boy 1), 3-5 the bottom row (player 2)
-const fresh=()=>({stage:0,tank:0,runner:-1,key:0,pipes:[2,3,1,0,1,3],has:[0,0],gears:0,sail:0});   // gears = cans poured (kept after a fall)
+const fresh=()=>({stage:0,tank:0,runner:-1,key:0,pipes:[2,3,1,0,1,3],hand:0,carrier:-1,full:0,flow:0,gears:0,sail:0});   // gears = cans poured (kept after a fall)
 const near=(p,x,r=.9)=>Math.abs(p.x-x)<r&&p.y<1.2;
-let R=null,boat=null;
+let R=null,boat=null,now=null;
+// the key goes into the bag first; tapping it there takes it into the hand
+const inBag=()=>level===0&&now&&now.ph.stage===1&&now.ph.key===me+1&&!now.ph.hand;
+Bag.add(()=>inBag()?['🗝️ Key']:[]);
+Bag.use(it=>{if(!inBag()||!it.includes('Key'))return false;now.ph.hand=1;sfx('coin');send({t:'keyhand',level});return true});
+const link=connect;connect=function(...a){link(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
+  if(m.t==='keyhand'&&m.level===level&&now&&now.ph.stage===1&&now.ph.key===2-me)now.ph.hand=1})};
 const onBelt=p=>Math.abs(p.x-RUN)<1.7&&p.y<.35;
 // the belt never stops: every 2 seconds it picks a new random speed and direction (+ pushes right, - pushes left), and eases into it
 const pace=n=>(hash(n*7.31)<.5?-1:1)*(1+hash(n*3.17+.5)*2.2);
@@ -13,16 +19,19 @@ const aboard=p=>boat&&p.x>boat.a+boat.off-.25&&p.x<boat.b+boat.off+.25&&Math.abs
 function use(S,who,p,o){const s=S.ph;
   if(s.stage===0){
     if(near(p,TANK,1.7)){if(s.tank>.97){s.stage=1;s.key=who+1;sfx('coin')}else sfx('fall');return true}}
-  else if(s.stage===1){if(s.key===who+1&&near(p,PANEL,3)){s.stage=2;s.key=9;sfx('win');return true}}
+  else if(s.stage===1){if(s.key===who+1&&s.hand&&near(p,PANEL,3)){s.stage=2;s.key=9;sfx('win');tone(90,.8,'sawtooth',.12,60);return true}}   // the key opens the lock door
   else if(s.stage===2){const c=COL.findIndex(x=>near(p,x,1.2));if(c<0)return false;
     const i=who*3+c;s.pipes[i]=(s.pipes[i]+1)%4;sfx('button');if(s.pipes.every((r,n)=>r===GOAL[n])){s.stage=3;sfx('win')}return true}
-  else if(s.stage===3){
-    if(!s.has[who]&&near(p,CAN,1)){s.has[who]=1;sfx('coin');return true}
-    if(s.has[who]===1&&near(p,TAP,.9)){s.has[who]=2;tone(300,.5,'sine',.15,700);return true}
-    if(s.has[who]===2&&near(p,155.7,1.3)){s.has[who]=1;tone(600,.6,'sine',.15,200);if(++s.gears>=NEED){s.stage=4;sfx('win')}return true}}
+  else if(s.stage===3){   // one turns the wheel, the other holds the bucket under the pipe and carries it to the river
+    if(s.carrier!==who&&near(p,WHEEL,.9)){s.flow=solo?9:1.8;tone(220,.25,'square',.06,300);return true}
+    if(s.carrier<0&&near(p,CAN,1)){s.carrier=who;sfx('box');return true}
+    if(s.carrier===who&&s.full>=1&&near(p,155.7,1.3)){s.full=0;tone(600,.6,'sine',.15,180);if(++s.gears>=NEED){s.stage=4;s.carrier=-1;sfx('win')}return true}}
   else if(s.sail<1&&aboard(p)&&aboard(o)){s.sail=Math.min(1,s.sail+.125);tone(300,.3,'sine',.12,150);if(s.sail===1)sfx('win');return true}
   return false}
-function tick(S,dt,kids){const s=S.ph;if(s.stage!==0)return;   // the tank fills only while someone balances on the machine
+function tick(S,dt,kids){const s=S.ph;
+  if(s.stage===1&&!s.key){s.stage=0;s.tank=0;s.hand=0}   // after a restart the key is back in the tank
+  if(s.stage===3){s.flow=Math.max(0,s.flow-dt);if(s.flow>0&&s.carrier>=0&&near(kids[s.carrier],TAP,.9))s.full=Math.min(1,s.full+dt/2.5)}
+  if(s.stage!==0)return;   // the tank fills only while someone balances on the machine
   s.tank=Math.max(0,Math.min(1,s.tank+(kids.some(onBelt)?dt/15:-dt*2.5)))}
 // runs on both phones, before physics
 function move(S,dt){if(!boat)return;const s=S.ph;
@@ -70,11 +79,13 @@ function build(){
   const board=(text,x,y,w=2.6)=>{const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');
     g.fillStyle='#1d2b2a';g.fillRect(0,0,512,96);g.strokeStyle='#e0b050';g.lineWidth=8;g.strokeRect(4,4,504,88);g.fillStyle='#ffe7ad';g.font='bold 38px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,50,480);
     own(box(w,w*96/512,.06),'#fff',x,y,-1.5).material.map=new THREE.CanvasTexture(c)};
-  board('WATER PUMP FACTORY',138,7.9,7);board('BALANCE ◀ ▶ 15 SEC',RUN,2.9,3.2);board('KEY IN TANK: FILL IT',TANK,4.6,3.6);board('PIPE LOCK',PANEL,5,2.4);board('CANS',CAN,2,1.2);board('FILL HERE',TAP,3,1.7);board('POUR 7 CANS ➜',153.2,3.6,2.2);
+  board('WATER PUMP FACTORY',138,7.9,7);
   // running machine
-  put(box(2.4,.16,1.2),'#2f3237',RUN,.08,-.1);R.belt=[0,1,2,3,4,5].map(i=>own(box(.1,.03,1.1),'#d9a21a',RUN,.18,-.1));
-  for(const d of[-1.1,1.1]){put(box(.1,1.2,.1),'#4b4f57',RUN+d,.6,-.7)}put(box(2.3,.1,.1),'#c0392b',RUN,1.2,-.7);
-  R.arrows=[-.55,0,.55].map(d=>{const m=own(new THREE.ConeGeometry(.22,.45,4),'#ffd21a',RUN+d,2.15,-.9);m.material.emissive=new THREE.Color('#7a5a00');return m});
+  put(box(3.5,.2,1.4),'#17191d',RUN,.06,-.1);
+  R.belt=[...Array(10)].map((_,i)=>own(box(.17,.05,1.3),i%2?'#ffd21a':'#5b616b',RUN,.19,-.1));
+  R.rollers=[-1.75,1.75].map(d=>{const g=new THREE.Group();g.position.set(RUN+d,.16,.65);world.add(g);own(tube(.22,.22,.12),'#c0392b',0,0,0,g).rotation.x=Math.PI/2;
+    for(const a of[0,Math.PI/2])own(box(.4,.06,.04),'#f4ead6',0,0,.08,g).rotation.z=a;return g});
+  for(const d of[-1.75,1.75])put(box(.12,1.4,.12),'#4b4f57',RUN+d,.7,-.85);put(box(3.6,.12,.12),'#c0392b',RUN,1.4,-.85);
   // pipe from the machine to the big glass tank
   put(box(TANK-RUN,.18,.18),'#4f7565',(TANK+RUN)/2,3.4,-1.7);
   put(tube(1.25,1.25,.3),'#30343a',TANK,.15,-1.2);
@@ -88,13 +99,23 @@ function build(){
     const parts=[own(box(.92,.32,.3),'#8b929c',-.3,0,0,g),own(box(.32,.92,.3),'#8b929c',0,-.3,0,g),own(ball(.22),'#8b929c',0,0,0,g)];
     put(new THREE.TorusGeometry(.6,.04,8,32),i<3?'#e0453a':'#3a8de0',g.position.x,g.position.y,-1.5);return{g,parts}});
   const run=(x1,x2,y)=>own(box(x2-x1,.32,.3),'#8b929c',(x1+x2)/2,y,-1.35);
-  R.inlet=run(TANK+1.1,COL[0]-.75,3.25);R.outlet=run(COL[2]+.75,TAP+.16,1.75);R.spout=own(box(.32,.5,.3),'#8b929c',TAP,1.4,-1.35);
+  R.inlet=run(TANK+1.1,COL[0]-.75,3.25);R.outlet=run(COL[2]+.75,TAP+.16,1.75);R.spout=own(box(.32,.42,.3),'#8b929c',TAP,1.4,-1.35);
   R.stream=own(box(.14,1,.14),'#55c0ff',TAP,.65,-1.2);R.stream.material.emissive=new THREE.Color('#0a4a80');
   for(const x of COL)put(tube(.22,.28,.3),'#c0392b',x,.15,-.9);
-  // two water cans
-  const can=(x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);world.add(g);own(tube(.24,.28,.5),'#d8a23a',0,.25,0,g);own(box(.4,.08,.08),'#d8a23a',.34,.42,0,g).rotation.z=.6;
-    own(new THREE.TorusGeometry(.2,.035,8,20,Math.PI),'#8a6420',0,.5,0,g);g.water=own(tube(.2,.2,.06),'#2f9be0',0,.52,0,g);return g};
-  R.stand=[0,1].map(i=>can(CAN-.35+i*.7,0,-.8));R.cans=[0,1].map(()=>can(0,-9,.4));
+  R.doors=[-1,1].map(d=>{const g=new THREE.Group();g.position.set(PANEL+d*2.65,2.5,-.95);world.add(g);
+    own(box(2.65,3.5,.14),'#5d6670',-d*1.325,0,0,g);for(const y of[-1.3,0,1.3]){own(box(2.65,.16,.05),'#3a4048',-d*1.325,y,.1,g);for(const x of[.2,1.3,2.4])own(ball(.07),'#c9a54a',-d*x,y,.15,g)}return g});
+  R.lock=new THREE.Group();R.lock.position.set(PANEL,2.1,-.8);world.add(R.lock);own(box(.62,.75,.12),'#d8a83a',0,0,0,R.lock);own(ball(.1),'#17100a',0,.08,.08,R.lock);own(box(.08,.28,.04),'#17100a',0,-.1,.08,R.lock);
+  // the water wheel (valve) on the pipe, and drops from its mouth
+  R.wheel=new THREE.Group();R.wheel.position.set(WHEEL,1.75,-1);world.add(R.wheel);own(new THREE.TorusGeometry(.55,.08,10,32),'#c0392b',0,0,0,R.wheel);
+  for(const a of[0,1,2])own(box(1.05,.08,.08),'#c0392b',0,0,0,R.wheel).rotation.z=a*Math.PI/3;own(ball(.13),'#d8a83a',0,0,.06,R.wheel);
+  R.drops=[...Array(8)].map(()=>{const m=own(ball(.07),'#7fd0ff',0,-9,0);m.material.emissive.set('#0a4a80');return m});
+  // one wooden bucket: staves, iron hoops, handle and water that rises as it fills
+  {const g=new THREE.Group();world.add(g);const body=own(new THREE.CylinderGeometry(.42,.31,.62,18,1,true),'#9a6530',0,.31,0,g);body.material.side=THREE.DoubleSide;
+    for(let i=0;i<18;i++){const a=i/18*Math.PI*2,m=own(box(.018,.63,.02),'#5a3716',Math.cos(a)*.37,.31,Math.sin(a)*.37,g);m.rotation.set(Math.sin(a)*.17,0,-Math.cos(a)*.17)}
+    own(new THREE.CircleGeometry(.31,18),'#6a4420',0,.02,0,g).rotation.x=-Math.PI/2;
+    for(const[y,r]of[[.1,.335],[.5,.405],[.62,.425]])own(new THREE.TorusGeometry(r,.025,8,28),'#5d636b',0,y,0,g).rotation.x=Math.PI/2;
+    own(new THREE.TorusGeometry(.42,.022,8,24,Math.PI),'#3b3f46',0,.6,0,g);own(tube(.045,.045,.22),'#7a4e2a',0,1.02,0,g).rotation.z=Math.PI/2;
+    g.water=own(new THREE.CylinderGeometry(1,1,.04,18),'#3aa8ee',0,.1,0,g);g.water.material.emissive.set('#0a4a80');R.bucket=g}
   // small bridge into the factory and a short jetty out to the boat
   const deck=(a,b)=>{plats.push({a,b,top:0,off:0,d:0,dy:0,t:'k',solid:true});
     for(let x=a+.2;x<b;x+=.4)put(box(.36,.14,1.8),x*5&1?'#8a5a30':'#74481f',x,-.07,-.1,'wood');
@@ -108,22 +129,37 @@ function build(){
   boat={a:JETTY+.05,b:JETTY+.05+BOAT,top:-9,off:0,d:0,dy:0,t:'k',solid:false};plats.push(boat);
   R.boat=new THREE.Group();world.add(R.boat);const hull=(w,h,dp,c,x,y,z)=>own(box(w,h,dp),c,x,y,z,R.boat);
   hull(BOAT,.18,1.4,'#8a5a30',0,-.09,0);for(const z of[-.75,.75])hull(BOAT,.34,.14,'#6e4020',0,-.05,z);for(const d of[-1,1])hull(.2,.4,1.6,'#6e4020',d*BOAT/2,-.02,0)}
-function draw(S,t){if(!R)return;const s=S.ph;
+function draw(S,t){if(!R)return;const s=S.ph;now=S;
+  const dt=Math.max(0,Math.min(.1,t-(R.last===undefined?t:R.last)));R.last=t;
+  const sig=s.stage+':'+s.key+':'+s.hand;if(sig!==R.sig){R.sig=sig;Bag.show()}
   const run=s.stage===0;R.big.forEach((g,i)=>g.rotation.z+=(i&1?-1:1)*(run?.05:.006));
-  const v=run?belt():0,now=t;R.roll=(R.roll||0)+v*Math.min(.1,now-(R.last||now));R.last=now;
-  R.belt.forEach((m,i)=>m.position.x=RUN-1.1+(((i/6+R.roll/2.2)%1+1)%1)*2.2);
-  R.arrows.forEach(m=>{m.visible=run;m.rotation.z=v>0?-Math.PI/2:Math.PI/2;m.scale.setScalar(.6+Math.abs(v)*.25)});
+  const v=run?belt():0;R.roll=(R.roll||0)+v*dt;
+  R.belt.forEach((m,i)=>m.position.x=RUN-1.65+(((i/10+R.roll/3.3)%1+1)%1)*3.3);R.rollers.forEach(g=>g.rotation.z=-R.roll/.22);
+  // children on the moving belt keep running on the spot
+  if(run)kids.forEach((k,i)=>{const p=i===me?P:F;if(onBelt(p))k.lx=p.x-(p.face<0?-1:1)*(Math.abs(v)+2)*dt});
   R.fires.forEach((q,i)=>{const n=Math.sin(t*11+i*2)*.5+Math.sin(t*23+i*5)*.3;q.flame.forEach((m,k)=>{m.scale.set(1,1+n*.3*(1+k*.3),1);m.rotation.z=n*.08});q.light.intensity=1.5+n*.3});
   R.lvl=(R.lvl||0)+((s.stage?1:s.tank)-(R.lvl||0))*.3;const h=.05+R.lvl*3.2;R.water.scale.y=h;R.water.position.y=.3+h/2;
-  const holder=s.stage===1?(s.key-1===me?P:F):null;R.key.visible=s.stage===1||s.stage===0&&s.tank>.97;   // the key comes up after 15 secondsR.key.position.set(holder?holder.x:TANK,holder?holder.y+2:.9+h+Math.sin(t*3)*.05,holder?.3:.1);
+  const holder=s.stage===1&&s.hand?(s.key-1===me?P:F):null;R.key.visible=!!holder||s.stage===0&&s.tank>.97;
+  R.key.position.set(holder?holder.x+holder.face*.4:TANK,holder?holder.y+.75:.9+h+Math.sin(t*3)*.05,holder?.6:.1);
   // blue shows how far the water gets
   let wet=0;while(wet<6&&(s.stage>=3||s.stage===2&&s.pipes[FLOW[wet]]===GOAL[FLOW[wet]]))wet++;
   R.pipes.forEach((q,i)=>{const r=s.stage>=3?GOAL[i]:s.pipes[i];q.g.rotation.z=r*Math.PI/2;const on=FLOW.indexOf(i)<wet;q.parts.forEach(m=>m.material.color.set(on?'#2f9be0':'#8b929c'))});
-  R.stand.forEach((m,i)=>{m.visible=s.stage===3&&i>=s.has.filter(Boolean).length;m.water.visible=false});
-  R.cans.forEach((m,i)=>{const p=i===me?P:F;m.visible=s.stage===3&&!!s.has[i];m.position.set(p.x+.35,p.y+.35,.4);m.water.visible=s.has[i]===2});
+  R.doors.forEach((g,i)=>g.scale.x+=((s.stage>=2?.06:1)-g.scale.x)*.06);R.lock.visible=s.stage<2;
+  const flowing=s.stage===3&&s.flow>0;R.turn=(R.turn||0)+(flowing?dt*5:0);R.wheel.rotation.z=-R.turn;
+  const who=s.carrier<0?null:s.carrier===me?P:F;
+  if(s.gears>(R.poured??s.gears))R.tip=t;R.poured=s.gears;const tip=t-(R.tip??-9)<.9;
+  R.bucket.visible=s.stage===3;R.bucket.position.set(who?who.x+who.face*.55:CAN,who?who.y+.25:0,who?.55:-.8);
+  R.bucket.rotation.z=tip&&who?-who.face*1.5:0;const f=s.full;R.bucket.water.visible=f>.03;R.bucket.water.position.y=.08+f*.5;R.bucket.water.scale.set(.3+f*.09,1,.3+f*.09);
+  R.stream.visible=flowing;
+  R.drops.forEach((m,i)=>{if(tip&&who){const k=(t-R.tip+i*.05)%.6;m.position.set(who.x+who.face*(.9+k),who.y+.8-k*k*5,.55)}
+    else{const k=(t*(flowing?2.5:.7)+i/8)%1,on=s.stage===3&&(flowing||i===0);m.position.set(TAP+(i%3-1)*(flowing?.07:0),on?1.2-k*1.15:-9,-1.2)}});
+  // factory sounds, only for the player who is inside
+  if(P.x>A&&P.x<B&&window.TwinTrekSound()){
+    if(t>(R.hum||0)){R.hum=t+.95;tone(62,.5,'sawtooth',.035,48);if(run&&(onBelt(P)||onBelt(F))){tone(150,.08,'square',.05,90);tone(140,.08,'square',.05,85,.45)}else if(Math.random()<.35)tone(900+Math.random()*400,.12,'triangle',.05,500)}
+    if(t>(R.drip||0)){R.drip=t+1.2+Math.random()*2;tone(1500,.09,'sine',.14,600);tone(2100,.07,'sine',.06,900,.08)}
+    if(flowing&&t>(R.gush||0)){R.gush=t+.16;grit(.22,.09,'bandpass',900+Math.random()*700,.8)}
+    if(tip&&t>(R.gush||0)){R.gush=t+.18;grit(.3,.25,'lowpass',1400,.7);tone(500+Math.random()*300,.1,'sine',.1,200)}}
   R.fill=(R.fill||0)+(s.gears/NEED-(R.fill||0))*.08;const deep=R.fill*.3;R.river.visible=deep>.01;R.river.scale.y=Math.max(.01,deep);R.river.position.y=-.47+deep/2;
-  // water runs down the joined pipe into the can
-  const full=s.has.filter(v=>v===2).length;if(full>(R.had||0))R.poured=t;R.had=full;R.stream.visible=s.stage===3&&t-(R.poured||-9)<1.2;
   for(const m of[R.outlet,R.spout])m.material.color.set(s.stage>=3?'#2f9be0':'#8b929c');R.inlet.material.color.set(s.stage>=1?'#2f9be0':'#8b929c');
   R.boat.visible=s.stage>=4;R.boat.position.set(boat.a+BOAT/2+boat.off,s.stage>=4?Math.sin(t*2)*.03:-9,0)}
 function mood(x){if(!R)return;const k=Math.max(0,Math.min(1,(x-A+4)/5,(B+4-x)/5));sun.intensity*=1-.78*k;hemi.intensity*=1-.6*k}
