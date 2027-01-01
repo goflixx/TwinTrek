@@ -383,6 +383,8 @@ class MainActivity : AppCompatActivity() {
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
+        // No phone buzz when a game button is held down.
+        webView.isHapticFeedbackEnabled = false
 
         webView.webViewClient = TwinTrekWebViewClient()
         webView.webChromeClient = TwinTrekWebChromeClient()
