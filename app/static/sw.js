@@ -5,5 +5,5 @@ const retry = () => new Response('<!doctype html><meta charset="utf-8"><meta nam
 const waking = () => new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TwinTrek</title><body style="margin:0;position:fixed;inset:0;display:grid;place-content:center;background:#0b1030;color:#fff;font-family:sans-serif">Loading…<script>setTimeout(()=>location.reload(),3000)</script>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 self.addEventListener('fetch', e => {
   if (e.request.mode !== 'navigate') return;
-  e.respondWith(fetch(e.request).then(r => r.status >= 502 ? waking() : r).catch(retry));
+  e.respondWith(fetch(e.request).then(r => r.status >= 502 ? waking() : r).catch(() => navigator.onLine ? waking() : retry()));
 });
