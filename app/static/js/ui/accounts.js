@@ -54,7 +54,9 @@ addEventListener('pointerup',()=>{if(matchMedia('(pointer:coarse)').matches&&!do
 // the installed app may turn to landscape by itself, without a tap
 const landscape=()=>screen.orientation?.lock?.('landscape').catch(()=>{});
 landscape();document.addEventListener('visibilitychange',()=>{if(!document.hidden)landscape()});
-navigator.serviceWorker?.register('/sw.js').catch(()=>{});
+// the app has its own offline screen, which a web worker would hide behind an error page
+if(navigator.userAgent.includes('TwinTrekApp'))navigator.serviceWorker?.getRegistrations().then(all=>all.forEach(r=>r.unregister())).catch(()=>{});
+else navigator.serviceWorker?.register('/sw.js').catch(()=>{});
 let ask;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e});
 function install(){if(ask)ask.prompt();ask=null}
 const api=async(path,body)=>{const r=await fetch('/api/'+path,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Something went wrong.');return d};
