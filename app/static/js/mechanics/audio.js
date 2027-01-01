@@ -1,5 +1,5 @@
 let ac,beat=0,when=0,hiss,wasOn=false;
-// try to start music as soon as the game opens; browsers that block this start it on the first tap
+// audio is unlocked early, but music only plays once the home page is on screen
 try{ac=window.ac0||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}
 function tone(f,d,type,vol,to,at=0){if(!ac||ac.state!=='running')return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
   o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);
@@ -56,7 +56,9 @@ const sfx=(n,v=S.look.sound)=>{if(S.sound===false)return;if(n==='boy'||n==='girl
 const hz=m=>440*2**((m-69)/12),ROOTS=[45,41,48,43,45,41,43,40];
 const TUNE=[69,0,72,76,0,74,72,69, 65,69,72,0,77,0,76,72, 76,0,0,72,74,76,79,0, 74,0,71,0,67,71,74,0,
  81,0,79,76,0,79,81,0, 77,0,76,72,0,69,72,77, 79,0,77,74,0,71,74,79, 80,0,76,0,71,76,80,83];
-setInterval(()=>{if(S.music===false||!ac||ac.state!=='running')return;
+// true after the page has fully loaded and the loading screen is gone
+const homeReady=()=>document.readyState==='complete'&&!document.getElementById('boot');
+setInterval(()=>{if(S.music===false||!homeReady()||!ac||ac.state!=='running')return;
   if(when<ac.currentTime)when=ac.currentTime+.05;
   for(;when<ac.currentTime+.25;when+=.22,beat++){const i=beat%64,k=i%8,at=when-ac.currentTime,r=ROOTS[i>>3],n=TUNE[i];
     if(n){tone(hz(n),.3,'square',0.045,0,at);tone(hz(n),.42,'triangle',0.108,0,at)}
