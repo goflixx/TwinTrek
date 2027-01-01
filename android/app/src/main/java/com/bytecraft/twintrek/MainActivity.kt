@@ -93,6 +93,24 @@ class MainActivity : AppCompatActivity() {
     private var lastFailedUrl: String = BuildConfig.GAME_URL
     private var isNetworkError = false
 
+    // While the server is slow to answer, stay on the one loading screen and try again quietly.
+    private var startRetries = 0
+    private val startRetryRunnable = Runnable {
+        if (!isFinishing && !isDestroyed && !rendererCrashed) loadGameUrl(BuildConfig.GAME_URL)
+    }
+
+    private fun retryQuietly(): Boolean {
+        if (!isOnline() || startRetries >= 20) return false
+        startRetries++
+        cancelInitialLoadTimeout()
+        hasMainFrameError = true // keeps the error page hidden behind the loading screen
+        webView.visibility = View.INVISIBLE
+        showLoadingOverlay()
+        mainHandler.removeCallbacks(startRetryRunnable)
+        mainHandler.postDelayed(startRetryRunnable, 3000L)
+        return true
+    }
+
     private val initialLoadTimeoutRunnable = Runnable {
         if (isFinishing || isDestroyed) return@Runnable
         if (initialOnlineLoadInFlight && !isOfflineFallbackActive && !rendererCrashed) {
@@ -131,7 +149,7 @@ class MainActivity : AppCompatActivity() {
 
     /** True while the app is showing something that should be replaced by the live game. */
     private fun needsReconnect(): Boolean =
-        !rendererCrashed && (isOfflineFallbackActive || isMaintenance || (hasMainFrameError && isNetworkError))
+        !rendererCrashed && !isOfflineFallbackActive && (isMaintenance || (hasMainFrameError && isNetworkError))
 
     private fun scheduleReconnect(delayMs: Long) {
         mainHandler.removeCallbacks(reconnectRunnable)
@@ -294,6 +312,7 @@ class MainActivity : AppCompatActivity() {
     private fun loadGameUrl(url: String) {
         cancelInitialLoadTimeout()
         mainHandler.removeCallbacks(reconnectRunnable)
+        mainHandler.removeCallbacks(startRetryRunnable)
 
         val uri = Uri.parse(url)
         if (!isOnline()) {
@@ -328,6 +347,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun loadOfflineHomepage(showNotice: Boolean) {
         cancelInitialLoadTimeout()
+        mainHandler.removeCallbacks(startRetryRunnable)
         val offlineHtml = localAssetServer.loadOfflineHomepageHtml()
         if (offlineHtml == null) {
             showErrorOverlay(
@@ -651,6 +671,7 @@ class MainActivity : AppCompatActivity() {
                 view?.clearHistory()
             }
             if (!hasMainFrameError) {
+                startRetries = 0
                 hideLoadingOverlay()
             }
             applyImmersiveFullscreen()
@@ -668,7 +689,9 @@ class MainActivity : AppCompatActivity() {
             val failedUri = request.url
             lastFailedUrl = failedUri?.toString() ?: BuildConfig.GAME_URL
 
-            // Automatically open offline Solo Mode instead of blocking the user.
+            if (localAssetServer.isHomepagePath(failedUri) && retryQuietly()) return
+
+            // No internet, or still failing after many tries: open offline Solo Mode.
             if (localAssetServer.isHomepagePath(failedUri)) {
                 loadOfflineHomepage(showNotice = true)
                 return
@@ -701,6 +724,7 @@ class MainActivity : AppCompatActivity() {
             if (request?.isForMainFrame != true || statusCode < 400) return
 
             lastFailedUrl = request.url?.toString() ?: BuildConfig.GAME_URL
+            if (localAssetServer.isHomepagePath(request.url) && retryQuietly()) return
             showMaintenanceOverlay()
         }
 
