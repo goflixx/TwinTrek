@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -32,8 +33,15 @@ VERSION = hashlib.md5(b"".join(p.read_bytes() for d in (STATIC_DIR, TEMPLATES_DI
 @app.middleware("http")
 async def always_check_for_new_files(request, call_next):
     response = await call_next(request)
+    # ?v= addresses change with every update, so the phone can keep those files
+    if response.status_code in (200, 304) and request.query_params.get("v") == VERSION:
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     response.headers.setdefault("Cache-Control", "no-cache")
     return response
+
+
+# send text files compressed: much less to download
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
 @app.get("/version")
