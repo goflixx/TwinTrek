@@ -6,6 +6,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import java.io.IOException
 import java.io.InputStream
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Option A local asset provider for TwinTrek.
@@ -72,19 +74,39 @@ class LocalAssetServer(context: Context) {
                     )
                 }
             }
-            // The server's page asks for "file?v=...". If that version is the one inside this APK,
-            // use the copy here (fast). If the server is newer, download it, so the app never runs
-            // old game files. The bundled offline page has no "?v=" and always uses the copies here.
-            path.startsWith("/static/") &&
-                uri.getQueryParameter("v").let { it == null || it == BuildConfig.ASSET_VERSION } -> {
+            // The server's page asks for "file?v=...&h=...". Use the copy inside this APK (fast) when
+            // the whole version matches, or when this one file is unchanged. Only changed files are
+            // downloaded. The bundled offline page has no "?v=" and always uses the copies here.
+            path.startsWith("/static/") -> {
                 val relative = path.removePrefix("/static/")
+                val version = uri.getQueryParameter("v")
+                val hash = uri.getQueryParameter("h")
                 if (!isSafeRelativePath(relative)) {
                     null
-                } else {
+                } else if (version == null || version == BuildConfig.ASSET_VERSION ||
+                    (hash != null && hash == bundledHash(relative))
+                ) {
                     openAssetResponse("web/static/$relative", mimeTypeFor(relative))
+                } else {
+                    null
                 }
             }
             else -> null
+        }
+    }
+
+    // Requests arrive on several threads at once.
+    private val hashes = ConcurrentHashMap<String, String>()
+
+    /** First 10 characters of the bundled file's MD5, the same as "h=" from app/main.py. */
+    private fun bundledHash(relative: String): String = hashes.getOrPut(relative) {
+        try {
+            val bytes = assetManager.open("web/static/$relative").use { it.readBytes() }
+            MessageDigest.getInstance("MD5").digest(bytes)
+                .joinToString("") { "%02x".format(it) }
+                .take(10)
+        } catch (_: IOException) {
+            ""
         }
     }
 
