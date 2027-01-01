@@ -44,7 +44,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -492,12 +491,69 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showExitConfirmationDialog() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.exit_title)
-            .setMessage(R.string.exit_message)
-            .setNegativeButton(R.string.exit_cancel, null)
-            .setPositiveButton(R.string.exit_confirm) { _, _ -> finish() }
-            .show()
+        val d = resources.displayMetrics.density
+        fun px(v: Int) = (v * d).toInt()
+        fun color(id: Int) = androidx.core.content.ContextCompat.getColor(this, id)
+        val wrap = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        val full = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            setPadding(px(24), px(24), px(24), px(24))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(color(R.color.twintrek_bg))
+                cornerRadius = 24 * d
+                setStroke(px(2), 0x66FFB422)
+            }
+        }
+        card.addView(
+            android.widget.ImageView(this).apply { setImageResource(R.mipmap.ic_launcher_round) },
+            LinearLayout.LayoutParams(px(56), px(56))
+        )
+
+        fun label(textId: Int, size: Float, colorId: Int, top: Int) {
+            val view = TextView(this).apply {
+                setText(textId)
+                textSize = size
+                setTextColor(color(colorId))
+                gravity = android.view.Gravity.CENTER
+            }
+            card.addView(view, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = px(top) })
+        }
+        label(R.string.exit_title, 22f, R.color.twintrek_text_primary, 12)
+        label(R.string.exit_message, 14f, R.color.twintrek_text_secondary, 6)
+
+        val row = LinearLayout(this)
+        fun button(textId: Int, textColor: Int, fill: Int, start: Int, action: () -> Unit) {
+            val view = MaterialButton(this).apply {
+                setText(textId)
+                isAllCaps = false
+                textSize = 16f
+                setTextColor(textColor)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(fill)
+                cornerRadius = px(26)
+                setOnClickListener {
+                    dialog.dismiss()
+                    action()
+                }
+            }
+            row.addView(view, LinearLayout.LayoutParams(0, px(52), 1f).apply { marginStart = px(start) })
+        }
+        button(R.string.exit_cancel, color(R.color.twintrek_bg), color(R.color.twintrek_accent), 0) {}
+        button(R.string.exit_confirm, color(R.color.twintrek_text_primary), 0x1FFFFFFF, 12) { finish() }
+        card.addView(row, LinearLayout.LayoutParams(full, wrap).apply { topMargin = px(20) })
+
+        dialog.setContentView(card)
+        dialog.setOnDismissListener { applyImmersiveFullscreen() }
+        dialog.window?.setBackgroundDrawable(
+            android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+        )
+        dialog.window?.setDimAmount(0.7f)
+        dialog.show()
+        dialog.window?.setLayout(px(360), wrap)
     }
 
     private fun hideCustomFullscreenView() {
