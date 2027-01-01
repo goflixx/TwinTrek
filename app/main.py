@@ -56,7 +56,11 @@ def page(name, media=None):
     def serve():
         # a new address for each version, so the app cannot reuse old JS or CSS
         html = (TEMPLATES_DIR / name).read_text(encoding="utf-8")
-        return HTMLResponse(re.sub(r'((?:src|href)="/static/[^"?]+\.(?:js|css))"', rf'\1?v={VERSION}"', html))
+        # h is the file's own fingerprint: the app uses its bundled copy when that file is unchanged
+        def stamp(m):
+            own = hashlib.md5((APP_DIR / m[2].lstrip("/")).read_bytes()).hexdigest()[:10]
+            return f'{m[1]}{m[2]}?v={VERSION}&h={own}"'
+        return HTMLResponse(re.sub(r'((?:src|href)=")(/static/[^"?]+\.(?:js|css))"', stamp, html))
     return serve
 
 
