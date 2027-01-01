@@ -1,159 +1,216 @@
-<?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/root_container"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/twintrek_bg">
+package com.bytecraft.twintrek
 
-    <!-- Main WebView hosting the online TwinTrek game -->
-    <WebView
-        android:id="@+id/game_webview"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:overScrollMode="never" />
+import android.content.Context
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import java.io.IOException
+import java.io.InputStream
 
-    <!-- Container for HTML5 fullscreen requests (onShowCustomView) -->
-    <FrameLayout
-        android:id="@+id/fullscreen_container"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@android:color/black"
-        android:visibility="gone" />
+/**
+ * Option A local asset provider for TwinTrek.
+ *
+ * Serves bundled frontend assets (CSS, JS, images, manifest, Three.js r128, and
+ * Google Fonts) directly from APK assets while keeping the WebView origin on the
+ * production HTTPS domain so API calls, HTTP-only `sid` cookies, and WSS sockets
+ * continue to work with zero backend changes.
+ */
+class LocalAssetServer(context: Context) {
 
-    <!-- Native TwinTrek loading screen -->
-    <LinearLayout
-        android:id="@+id/loading_overlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/bg_loading_gradient"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="24dp">
+    private val appContext = context.applicationContext
+    private val assetManager = appContext.assets
 
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+    fun intercept(request: WebResourceRequest): WebResourceResponse? {
+        if (!request.method.equals("GET", ignoreCase = true)) return null
+        val uri = request.url ?: return null
+        if (!uri.scheme.equals("https", ignoreCase = true)) return null
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/brand_prefix"
-                android:textColor="@color/twintrek_text_primary"
-                android:textSize="48sp"
-                android:textStyle="bold" />
+        val host = uri.host?.lowercase() ?: return null
+        val path = uri.path ?: return null
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/brand_suffix"
-                android:textColor="@color/twintrek_accent"
-                android:textSize="48sp"
-                android:textStyle="bold" />
+        // 1. Exact external CDN intercepts (Three.js r128 & Google Fonts).
+        if (host == CDN_THREE_HOST && path == CDN_THREE_PATH) {
+            return openAssetResponse("vendor/three.min.js", "text/javascript")
+        }
 
-        </LinearLayout>
+        if (host == CDN_FONTS_HOST && path == CDN_FONTS_PATH) {
+            val family = uri.getQueryParameter("family") ?: return null
+            return when {
+                family.contains("Cinzel", ignoreCase = true) ||
+                    family.contains("Outfit", ignoreCase = true) -> {
+                    openAssetResponse("vendor/fonts/cinzel-outfit.css", "text/css")
+                }
+                family.contains("Baloo", ignoreCase = true) -> {
+                    openAssetResponse("vendor/fonts/baloo2.css", "text/css")
+                }
+                else -> null
+            }
+        }
 
-        <TextView
-            android:id="@+id/loading_percent"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="0%"
-            android:textColor="@color/twintrek_text_primary"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+        // 2. Same-origin TwinTrek static assets.
+        if (host != BuildConfig.GAME_HOST.lowercase()) return null
 
-        <ProgressBar
-            android:id="@+id/loading_progress"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="320dp"
-            android:layout_height="14dp"
-            android:layout_marginTop="8dp"
-            android:contentDescription="@string/loading_progress_desc"
-            android:indeterminate="false"
-            android:max="100"
-            android:progress="0" />
+        return when {
+            path == "/logo-192.png" -> {
+                openAssetResponse("web/static/images/logo-192.png", "image/png")
+            }
+            path == "/logo-512.png" -> {
+                openAssetResponse("web/static/images/logo-512.png", "image/png")
+            }
+            path == "/manifest.webmanifest" -> {
+                openAssetResponse("web/static/manifest.webmanifest", "application/manifest+json")
+            }
+            path.startsWith(VIRTUAL_FONTS_PREFIX) -> {
+                val fileName = path.removePrefix(VIRTUAL_FONTS_PREFIX)
+                if (!isSafeSingleFileName(fileName) || !fileName.endsWith(".woff2")) {
+                    null
+                } else {
+                    openAssetResponse(
+                        assetPath = "vendor/fonts/$fileName",
+                        mimeType = "font/woff2",
+                        extraHeaders = mapOf("Access-Control-Allow-Origin" to GAME_ORIGIN)
+                    )
+                }
+            }
+            // The server's page asks for "file?v=...". If that version is the one inside this APK,
+            // use the copy here (fast). If the server is newer, download it, so the app never runs
+            // old game files. The bundled offline page has no "?v=" and always uses the copies here.
+            path.startsWith("/static/") &&
+                uri.getQueryParameter("v").let { it == null || it == BuildConfig.ASSET_VERSION } -> {
+                val relative = path.removePrefix("/static/")
+                if (!isSafeRelativePath(relative)) {
+                    null
+                } else {
+                    openAssetResponse("web/static/$relative", mimeTypeFor(relative))
+                }
+            }
+            else -> null
+        }
+    }
 
-        <TextView
-            android:id="@+id/loading_status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/loading_status"
-            android:textColor="@color/twintrek_text_secondary"
-            android:textSize="15sp" />
+    /**
+     * Returns the bundled TwinTrek homepage HTML augmented with a tiny offline-mode
+     * click guard so online-only buttons show a friendly message without modifying
+     * any original file under `app/`.
+     */
+    fun loadOfflineHomepageHtml(): String? {
+        return try {
+            val baseHtml = assetManager.open("web/templates/index.html")
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            baseHtml + OFFLINE_GUARD_SCRIPT
+        } catch (_: IOException) {
+            null
+        }
+    }
 
-        <TextView
-            android:id="@+id/net_status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textSize="13sp" />
+    fun isHomepagePath(uri: Uri?): Boolean {
+        if (uri == null) return false
+        val path = uri.path ?: "/"
+        return path == "/" || path == "/index.html" || path == "/adventure"
+    }
 
-    </LinearLayout>
+    fun isLoginPath(uri: Uri?): Boolean {
+        if (uri == null) return false
+        val path = uri.path ?: return false
+        return path == "/login" || path == "/login.html"
+    }
 
-    <!-- Native connection / error overlay -->
-    <LinearLayout
-        android:id="@+id/error_overlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/twintrek_bg"
-        android:clickable="true"
-        android:focusable="true"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="32dp"
-        android:visibility="gone">
+    private fun openAssetResponse(
+        assetPath: String,
+        mimeType: String,
+        extraHeaders: Map<String, String> = emptyMap()
+    ): WebResourceResponse? {
+        val stream: InputStream = try {
+            assetManager.open(assetPath)
+        } catch (_: IOException) {
+            return null
+        }
+        val headers = HashMap<String, String>(extraHeaders.size + 1)
+        headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        headers.putAll(extraHeaders)
+        return WebResourceResponse(
+            mimeType,
+            "UTF-8",
+            200,
+            "OK",
+            headers,
+            stream
+        )
+    }
 
-        <TextView
-            android:id="@+id/error_title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/error_title"
-            android:textColor="@color/twintrek_accent"
-            android:textSize="26sp"
-            android:textStyle="bold" />
+    private fun isSafeSingleFileName(name: String): Boolean {
+        return name.isNotEmpty() && !name.contains('/') && !name.contains('\\') && !name.contains("..")
+    }
 
-        <TextView
-            android:id="@+id/error_message"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:gravity="center"
-            android:maxWidth="460dp"
-            android:text="@string/error_offline_message"
-            android:textColor="@color/twintrek_text_primary"
-            android:textSize="15sp" />
+    private fun isSafeRelativePath(path: String): Boolean {
+        return path.isNotEmpty() &&
+            !path.startsWith('/') &&
+            !path.contains('\\') &&
+            !path.contains("..") &&
+            !path.contains('\u0000')
+    }
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/retry_button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
-            android:paddingStart="32dp"
-            android:paddingEnd="32dp"
-            android:text="@string/retry"
-            android:textAllCaps="false"
-            android:textColor="@color/twintrek_surface"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:backgroundTint="@color/twintrek_accent"
-            app:cornerRadius="24dp" />
+    private fun mimeTypeFor(path: String): String {
+        val lower = path.lowercase()
+        return when {
+            lower.endsWith(".js") || lower.endsWith(".mjs") -> "text/javascript"
+            lower.endsWith(".css") -> "text/css"
+            lower.endsWith(".png") -> "image/png"
+            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
+            lower.endsWith(".svg") -> "image/svg+xml"
+            lower.endsWith(".webp") -> "image/webp"
+            lower.endsWith(".woff2") -> "font/woff2"
+            lower.endsWith(".woff") -> "font/woff"
+            lower.endsWith(".json") -> "application/json"
+            lower.endsWith(".webmanifest") -> "application/manifest+json"
+            lower.endsWith(".html") -> "text/html"
+            else -> "application/octet-stream"
+        }
+    }
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/offline_button"
-            style="?attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="@string/play_offline"
-            android:textAllCaps="false"
-            android:textColor="@color/twintrek_text_primary"
-            android:visibility="gone" />
+    private companion object {
+        const val CDN_THREE_HOST = "cdnjs.cloudflare.com"
+        const val CDN_THREE_PATH = "/ajax/libs/three.js/r128/three.min.js"
+        const val CDN_FONTS_HOST = "fonts.googleapis.com"
+        const val CDN_FONTS_PATH = "/css2"
+        const val VIRTUAL_FONTS_PREFIX = "/__android_assets__/fonts/"
+        const val GAME_ORIGIN = "https://${BuildConfig.GAME_HOST}"
 
-    </LinearLayout>
-
-</FrameLayout>
+        // Only injected into the offline fallback page; never injected when online.
+        val OFFLINE_GUARD_SCRIPT = """
+            <script>
+            (function(){
+              window.__twintrekOffline = true;
+              var ONLINE_ONLY = '#pub,#create,#join,#pfind,#csend,#vcMic,#psave,#delyes';
+              var MSG = 'Internet connection required for this feature.';
+              function notify(){
+                var d = document.getElementById('info');
+                if (d && d.showModal) {
+                  var p = d.querySelector('p');
+                  if (p) p.textContent = MSG;
+                  if (!d.open) d.showModal();
+                  return;
+                }
+                var t = document.getElementById('toast');
+                if (t) {
+                  t.textContent = MSG;
+                  t.style.opacity = '1';
+                  setTimeout(function(){ t.textContent = ''; }, 2600);
+                  return;
+                }
+                alert(MSG);
+              }
+              document.addEventListener('click', function(e){
+                if (!window.__twintrekOffline) return;
+                if (e.target && e.target.closest && e.target.closest(ONLINE_ONLY)) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  notify();
+                }
+              }, true);
+            })();
+            </script>
+        """.trimIndent()
+    }
+}
