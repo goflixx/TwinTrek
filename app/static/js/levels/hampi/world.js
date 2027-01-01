@@ -111,7 +111,7 @@ function scenery(){G=new THREE.Group();live=[];
     for(let i=0;i<60;i++){const x=-30+i*3.4,r=1.6+R(i+s*5)*3;boulder(x,r*.5+R(i)*3,s*(23+R(i+9)*10),r,i)}
     for(let i=0;i<18;i++)palm(-8+i*7.4,s*(11+R(i+s)*2),3.6+R(i)*2)}
   // flower strings, saffron flags and arches over the street
-  for(let x=2;x<72;x+=7){for(let z=-4;z<=4;z+=.3){const y=4.6-Math.cos(z/4*1.57)*.6;S(.09,x,y,z,(z*3.4|0)%2?'#ff9a00':'#ffd000')}for(let z=-3;z<=3;z+=1.5)C(0,.22,.4,x,3.75+z*z*.05,z,(z|0)%2?'#b8261c':'#1f7a6a',{r:[Math.PI,0,0],n:4})}
+  for(let x=2;x<72;x+=7){for(let z=-4;z<=4;z+=.3){const y=6.4-Math.cos(z/4*1.57)*.6;S(.09,x,y,z,(z*3.4|0)%2?'#ff9a00':'#ffd000')}for(let z=-3;z<=3;z+=1.5)C(0,.22,.4,x,5.55+z*z*.05,z,(z|0)%2?'#b8261c':'#1f7a6a',{r:[Math.PI,0,0],n:4})}
   for(const x of[-4,88]){for(const z of[-4.2,4.2])pillar(x,z,5.4);B(1,.8,9.6,x,5.7,0,'#c9a076',{t:frieze});for(let z=-4;z<=4;z+=1){S(.25,x,6.3,z,'#d5ad80',{s:[1,1.5,1]});C(0,.08,.35,x,6.75,z,'#e8b84a')}}
   // the great temple at the end of the street
   {const prev=G,g=new THREE.Group();G=g;gopuram(0,0,13,9);for(const d of[-5,-3,3,5]){pillar(d,2,5);S(.3,d,5.4,2,'#e8b84a')}for(let i=0;i<5;i++)B(6-i*.4,.16,.5,0,.05,3.4-i*.45,'#d2ac80',{t:frieze});for(let i=-9;i<=9;i++)S(.14,i*.33,3.35+Math.cos(i/6)*.4,1.2,'#ff9a00');
