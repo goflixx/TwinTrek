@@ -392,6 +392,7 @@ ${on} #art{display:grid;place-items:center}${on} :is(#snd,#sndbox){display:none}
 #aHome{display:none}#menu.won #aHome{display:block}
 @media(orientation:portrait){#scene .leaf,#scene .spark{display:none}#prof[open]{display:block}}
 @media(prefers-reduced-motion:reduce){#art *{animation:none!important}}
+body:has(dialog[open]) #art *,body:has(#shop:not([hidden])) #art *{animation-play-state:paused!important}
 </style>`);
 
 let fx = '';
@@ -445,7 +446,10 @@ const fishArt=(()=>{const c=Object.assign(document.createElement('canvas'),{widt
   oval(352,79,12,12,'#1d2414');oval(352,79,10,10,'#d9b85a');oval(353,79,6.500,6.500,'#07090a');oval(355.5,76,2.4,2.4,'#fff');
   fin('M304 108C288 134 266 148 242 146C256 132 270 118 290 104Z',302,108,fan(302,108,66,2.2,2.9,9));
   return c})();
-function stream(ms){requestAnimationFrame(stream);if(!flow.getClientRects().length||!$('shop').hidden||$('prof').open)return;
+// true while a pop-up or the shop is over the home screen
+const covered=()=>!$('shop').hidden||!!document.querySelector('dialog[open]');
+let streamed=0;
+function stream(ms){requestAnimationFrame(stream);if(ms-streamed<30||covered()||!flow.getClientRects().length)return;streamed=ms;
   const c2=flow.getContext('2d'),t=still?0:ms/1000,{k,ox,oy,q}=view2,end=Math.min((flow.height-oy)/k,1600);
   c2.setTransform(1,0,0,1,0,0);c2.clearRect(0,0,flow.width,flow.height);c2.setTransform(k,0,0,k,ox+q*k,oy);c2.lineCap='round';
   const seg=(x,y,a,b,w,al)=>{c2.strokeStyle=`rgba(232,246,255,${al})`;c2.lineWidth=w;c2.beginPath();c2.moveTo(x,y);c2.lineTo(a,b);c2.stroke()};
@@ -594,10 +598,13 @@ cv.onpointermove = e => {
 };
 cv.onpointerup = () => { if (drag && drag.moved < 8) team[drag.i].cheer = performance.now() + 1500; drag = null; };
 cv.onpointercancel = () => { drag = null; };
+let posed = 0;
 const live = ms => {
   requestAnimationFrame(live);
+  if (ms - posed < 30 || covered()) return;
   const w = cv.clientWidth, h = cv.clientHeight;
-  if (!w || !$('shop').hidden || $('prof').open) return;
+  if (!w) return;
+  posed = ms;
   dressUp();
   const r = Math.min(Math.min(devicePixelRatio || 1, 2) * (parseFloat(cv.style.scale) || 1), 4);
   if (cv.width !== Math.floor(w * r)) { ren.setPixelRatio(r); ren.setSize(w, h, false); }
