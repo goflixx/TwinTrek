@@ -1,45 +1,40 @@
-// Map 1, task 5: the water pump factory. Rope door and key, gear lift, leaks, twin levers, then the broken bridge the water raises.
+// Map 1, task 5: the water pump factory. Run to fill the tank, take the key, solve the pipe lock, fill the river with cans, cross by boat.
 window.PumpHouse=(()=>{
-const A=124.6,B=154,UP=2.4,TREAD=[127,131.5],SHAFT=135,ENGINE=139.4,HEIGHT=[3.2,4.8,1.6],HAMMER=2.3,SPOT=[145,148,151],NEED=7,ROPE=133,CAGE=127.6,LEVER=[[125.3,0],[152,2.4]],
-  BRIDGE=[[157.4,158.4],[159.7,160.7],[163.1,164.1]];
-const fresh=()=>({stage:0,lift:.15,gears:0,held:0,leak:null,fixed:0,wait:2,key:0,door:0,pull:[0,0]});
-const up=p=>p.y>UP-.3,near=(p,x,r=.8)=>Math.abs(p.x-x)<r;
-const onLift=(p,h)=>near(p,SHAFT,1.1)&&Math.abs(p.y-h)<.4;
-const beat=()=>{const q=shared()/1000%4;return q>3?2:q>2.2?1:0};
-let R=null,lift=null,was=0;
+const A=124.6,B=154,RUN=129,TANK=138,PANEL=145.5,COL=[143,145.5,148],CAN=151,NEED=7,RIVER=[155,165.4],BOAT=3.2,SAIL=RIVER[1]-RIVER[0]-BOAT-.1;
+const GOAL=[0,1,0,2,3,2],FLOW=[0,3,4,1,2,5];   // pipes 0-2 are the top row (girl or boy 1), 3-5 the bottom row (player 2)
+const fresh=()=>({stage:0,tank:0,runner:-1,key:0,pipes:[2,3,1,0,1,3],has:[0,0],gears:0,sail:0});   // gears = cans poured (kept after a fall)
+const near=(p,x,r=.9)=>Math.abs(p.x-x)<r&&p.y<1.2;
+let R=null,boat=null,ran=[0,0],told=0;
+const aboard=p=>boat&&p.x>boat.a+boat.off-.25&&p.x<boat.b+boat.off+.25&&Math.abs(p.y)<.4;
+// the host needs to know when the friend is really running
+const link=connect;connect=function(...a){link(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='run'&&m.level===level)ran[1-me]=performance.now()})};
 function use(S,who,p,o){const s=S.ph;
-  if(s.stage===0&&s.key!==9){   // the engine is locked until the key arrives
-    if(s.key===who+1&&near(p,ENGINE,1.1)&&p.y<.6){s.key=9;sfx('win');return true}return false}
-  if(s.stage===2){const i=LEVER.findIndex(([x,y])=>near(p,x)&&Math.abs(p.y-y)<.5);if(i<0)return false;
-    s.pull[i]=solo?9:2;sfx('button');if(s.pull[1-i]>0){s.stage=3;sfx('win')}return true}
   if(s.stage===0){
-    if(!s.held&&onLift(p,s.lift)){if(Math.abs(s.lift-HEIGHT[s.gears])<.35){s.held=who+1;sfx('coin')}else sfx('fall');return true}
-    if(s.held===who+1&&near(p,ENGINE,1.1)&&p.y<.6){s.held=0;sfx('button');if(++s.gears>=3){s.stage=1;sfx('win')}return true}
-    return false}
-  if(s.stage===1&&s.leak){const l=s.leak,x=SPOT[l.i];if(!near(p,x)||up(p)!==!!l.up)return false;
-    if(!near(o,x)||up(o)===!!l.up){sfx('fall');return true}   // friend must hold the shut-off on the other floor
-    s.leak=null;s.wait=1.5;sfx('button');if(++s.fixed>=NEED){s.stage=2;sfx('win')}return true}
+    if(s.runner===who){s.runner=-1;sfx('button');return true}
+    if(s.runner<0&&near(p,RUN,1.2)){s.runner=who;sfx('button');return true}
+    if(near(p,TANK,1.7)){if(s.tank>.97){s.stage=1;s.key=who+1;s.runner=-1;sfx('coin')}else sfx('fall');return true}}
+  else if(s.stage===1){if(s.key===who+1&&near(p,PANEL,3)){s.stage=2;s.key=9;sfx('win');return true}}
+  else if(s.stage===2){const c=COL.findIndex(x=>near(p,x,1.2));if(c<0)return false;
+    const i=who*3+c;s.pipes[i]=(s.pipes[i]+1)%4;sfx('button');if(s.pipes.every((r,n)=>r===GOAL[n])){s.stage=3;sfx('win')}return true}
+  else if(s.stage===3){
+    if(!s.has[who]&&near(p,CAN,1)){s.has[who]=1;sfx('coin');return true}
+    if(s.has[who]===1&&near(p,TANK,1.7)){s.has[who]=2;tone(300,.5,'sine',.15,700);return true}
+    if(s.has[who]===2&&near(p,154.2,1.4)){s.has[who]=1;tone(600,.6,'sine',.15,200);if(++s.gears>=NEED){s.stage=4;sfx('win')}return true}}
+  else if(s.sail<1&&aboard(p)&&aboard(o)){s.sail=Math.min(1,s.sail+.125);tone(300,.3,'sine',.12,150);if(s.sail===1)sfx('win');return true}
   return false}
-function tick(S,dt,kids,solo){const s=S.ph;
-  s.pull=s.pull.map(v=>Math.max(0,v-dt));
-  if(s.stage===0&&s.key!==9){   // one keeps the rope pulled, the other jumps for the key
-    const pull=kids.some(p=>near(p,ROPE,.7)&&p.y<.5);s.door=Math.max(0,Math.min(1,s.door+(pull?dt*.6:-dt*.9)));
-    if(!s.key&&s.door>.95)kids.forEach((p,i)=>{if(!s.key&&near(p,CAGE,.6)&&p.y>UP+.6){s.key=i+1;sfx('coin')}})}
-  if(s.stage===0&&s.key===9){const w=kids.find(p=>up(p)&&p.x>TREAD[0]-.8&&p.x<TREAD[1]+.8);   // walking the treadwheel drives the lift
-    if(w){const to=.15+Math.max(0,Math.min(1,(w.x-TREAD[0])/(TREAD[1]-TREAD[0])))*4.85;s.lift+=Math.max(-dt*1.3,Math.min(dt*1.3,to-s.lift))}}
-  if(s.stage===1){if(s.leak){if((s.leak.t-=dt*(solo?.5:1))<=0){s.leak=null;s.wait=1.5;s.fixed=Math.max(0,s.fixed-1);sfx('fall')}}
-    else if((s.wait-=dt)<=0){s.leak={i:Math.random()*3|0,up:s.fixed%2,t:8};tone(700,.5,'sawtooth',.15,200)}}}
-// runs on both phones, before physics, so a rider moves with the lift
-function move(S,dt){if(!lift)return;const s=S.ph,y=lift.top+(s.lift-lift.top)*Math.min(1,dt*10);lift.dy=y-lift.top;lift.top=y;
-  const goal=s.stage>=3?0:-5;for(const q of R.bridge){q.dy=Math.max(-dt*2,Math.min(dt*2,goal-q.top));q.top+=q.dy;q.solid=q.top>-1}}
-const hurts=(S,p)=>S.ph.stage===0&&beat()===2&&near(p,SHAFT,1)&&p.y>HAMMER-1.1&&p.y<HAMMER+.4;
+function tick(S,dt,kids,solo){const s=S.ph;if(s.stage!==0){s.runner=-1;return}
+  const r=s.runner;if(r>=0&&!near(kids[r],RUN,1.3))s.runner=-1;   // walked off
+  const running=s.runner>=0&&(solo||performance.now()-ran[s.runner]<900);   // playing alone, the child keeps running
+  s.tank=Math.max(0,Math.min(1,s.tank+(running?dt/4:-dt*2.5)))}
+// runs on both phones, before physics
+function move(S,dt){if(!boat)return;const s=S.ph;
+  if(s.stage===0&&s.runner===me&&!solo&&P.vx>1&&P.y<.3){P.x=Math.min(P.x,RUN);const now=performance.now();ran[me]=now;if(now-told>150){told=now;send({t:'run',level})}}
+  boat.solid=s.stage>=4;boat.top=boat.solid?0:-9;
+  const off=boat.off+Math.max(-dt*1.6,Math.min(dt*1.6,s.sail*SAIL-boat.off));boat.d=off-boat.off;if(Math.abs(boat.d)>.5)boat.d=0;boat.off=off}
+const hurts=()=>false;
 function build(){
   const put=(g,c,x,y,z,tex)=>{const m=mesh(g,c,x,y,z,world);if(tex)m.material=mat(c,tex);return m};
-  const own=(g,c,x,y,z)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);world.add(m);return m};
-  const plat=(a,b,top)=>{const q={a,b,top,off:0,d:0,dy:0,t:'k',solid:true};plats.push(q);return q};
-  const ledge=(a,b,top)=>{plat(a,b,top);for(let x=a+.25;x<b;x+=.5)put(box(.46,.14,1.3),x*7&1?'#7a4e2a':'#63401f',x,top-.07,-.1,'wood');
-    put(box(b-a,.12,.12),'#2f3237',(a+b)/2,top-.2,.55);for(let x=a+.1;x<=b;x+=2.8)put(box(.24,top,.24),'#4a2f1a',x,top/2,-.9,'wood')};
-  ledge(A,A+1.2,1.2);ledge(126.2,132.3,UP);ledge(141.9,143.1,1.2);ledge(143.6,153,UP);
+  const own=(g,c,x,y,z,parent=world)=>{const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);parent.add(m);return m};
   // a closed red-rock hall: back wall, rock roof, stone floor and thick end walls
   const RED=['#8f3f2c','#a24a33','#7c3526','#b05a3c','#6e2f24'],rock=(x,y,z,sx,sy,sz)=>{const m=put(box(sx,sy,sz),RED[hash(x*3+y*11)*5|0],x,y,z,'stone');m.rotation.z=(hash(x+y)-.5)*.09;return m};
   put(box(B-A,17,.3),'#3a1812',(A+B)/2,8,-3.2,'stone');
@@ -70,41 +65,51 @@ function build(){
   for(const y of[.9,4]){const m=put(tube(.2,.2,B-A-1),'#4f7565',(A+B)/2,y,-2.3);m.rotation.z=Math.PI/2;for(let x=A+1.5;x<B;x+=2.4)put(box(.18,.58,.58),'#30343a',x,y,-2.3)}
   const gear=(x,y,r,z,c='#b5823a')=>{const g=own(new THREE.TorusGeometry(r,r*.12,8,36),c,x,y,z),part=(w,h,px,py,a)=>{const m=new THREE.Mesh(box(w,h,.16),g.material);m.position.set(px,py,0);m.rotation.z=a;g.add(m)};
     for(let i=0;i<16;i++){const a=i*Math.PI/8;part(r*.22,r*.18,Math.cos(a)*r*1.16,Math.sin(a)*r*1.16,a)}for(let i=0;i<4;i++)part(r*2,r*.1,0,0,i*Math.PI/4);return g};
-  lift=plat(SHAFT-.9,SHAFT+.9,.15);
-  for(const d of[-1,1])put(box(.16,6.4,.16),'#2f3237',SHAFT+d*1.05,3.2,-.75);
-  R={out,ins,k:0,fires,big:[gear(148,6,2.4,-2,'#6e4a26'),gear(144.6,5.4,1.1,-1.95),gear(ENGINE,3.4,1.2,-1.9)],tread:gear(129.2,UP+1.3,1.3,-.85,'#6a4a2c'),
-    deck:own(box(1.8,.18,1.2),'#8a6438',SHAFT,.1,-.1),rope:own(box(.07,1,.07),'#c9b07a',SHAFT,5,-.7),
-    hang:HEIGHT.map(h=>gear(SHAFT,h+1,.34,-.6,'#e0b050')),fitted:[0,1,2].map(i=>gear(ENGINE-.9+i*.9,1.3+(i&1)*.55,.42,-.6,'#e0b050')),
-    arm:own(box(1.5,.34,.34),'#4a4f57',SHAFT-2.4,HAMMER,-.1),bridge:BRIDGE.map(([a,b])=>{const q=plat(a,b,-5);q.solid=false;
-      q.m=own(box(b-a+.3,4,1.5),'#948a76',(a+b)/2,-7,0);q.m.material.map=TEX.stone;return q}),
-    spray:[...Array(14)].map(()=>own(ball(.13),'#8fd0f0',0,-9,0))};
-  for(const x of SPOT)for(const y of[0,UP])put(tube(.24,.24,.12),'#c0392b',x,y+.95,-1.2).rotation.x=Math.PI/2;
+  R={out,ins,k:0,fires,big:[gear(148,6.4,2,-2,'#6e4a26'),gear(144.6,5.9,1,-1.95),gear(RUN,4,1.2,-1.9)]};
   const board=(text,x,y,w=2.6)=>{const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');
     g.fillStyle='#1d2b2a';g.fillRect(0,0,512,96);g.strokeStyle='#e0b050';g.lineWidth=8;g.strokeRect(4,4,504,88);g.fillStyle='#ffe7ad';g.font='bold 38px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,50,480);
     own(box(w,w*96/512,.06),'#fff',x,y,-1.5).material.map=new THREE.CanvasTexture(c)};
-  board('WATER PUMP FACTORY',139.4,7.6,7);board('PULL ROPE: HOLD DOOR',ROPE,1.9);board('JUMP FOR THE KEY',CAGE,UP+2.9);board('LOCK: BRING KEY',ENGINE,2.1,2.2);
-  for(const[x,y]of LEVER){board('PULL TOGETHER',x+(x<130?.6:0),y+2,2);put(box(.4,.5,.3),'#4b4f57',x,y+.25,-.7)}
-  for(const x of[137,142.5,153]){put(tube(.9,.9,3.6),'#3f6f7a',x,1.8,-2.1);for(const y of[.5,1.8,3.1])put(tube(.95,.95,.14),'#30343a',x,y,-2.1);
-    put(tube(.26,.26,.08),'#f4ead6',x,2.5,-1.15).rotation.x=Math.PI/2}
-  for(const d of[-.6,.6])put(box(.1,2.3,.1),'#2f3237',CAGE+d,UP+1.15,-.5);
-  Object.assign(R,{shut:[-.4,-.2,0,.2,.4].map(d=>own(box(.07,1.9,.07),'#8b929c',CAGE+d,UP+1,.15)),
-    pullRope:own(box(.08,4,.08),'#c9b07a',ROPE,3.4,-.5),key:gear(CAGE,UP+1.7,.2,-.2,'#ffd21a'),
-    levers:LEVER.map(([x,y])=>own(box(.12,.9,.12),'#c0392b',x,y+.8,-.55))});
-  put(box(3.2,.5,1),'#4b4f57',ENGINE,.25,-1.1)}
-function draw(S,t){if(!R)return;const s=S.ph,run=s.stage===3?.025:s.stage?.008:0,y=lift.top;
-  R.big.forEach((g,i)=>g.rotation.z+=(i&1?-1:1)*run);R.tread.rotation.z=-y*1.6;
-  R.deck.position.y=y-.09;R.rope.scale.y=Math.max(.1,6.4-y);R.rope.position.y=(6.4+y)/2;
-  R.hang.forEach((g,i)=>g.visible=i===s.gears&&!s.held&&s.stage===0);
-  const holder=s.held&&((s.held-1===me)?P:F);
-  R.fitted.forEach((g,i)=>{g.visible=i<s.gears||(!!holder&&i===s.gears);if(holder&&i===s.gears)g.position.set(holder.x,holder.y+1.8,.2);else g.position.set(ENGINE-.9+i*.9,1.3+(i&1)*.55,-.6);g.rotation.z+=(i&1?-1:1)*run});
+  board('WATER PUMP FACTORY',138,7.9,7);board('✋ THEN HOLD ▶ TO RUN',RUN,2.7,3.6);board('KEY IN TANK: FILL IT',TANK,4.6,3.6);board('PIPE LOCK',PANEL,5,2.4);board('WATER CANS',CAN,2.2,2);board('POUR 7 CANS ➜',153,3.2,2.2);
+  // running machine
+  put(box(2.4,.16,1.2),'#2f3237',RUN,.08,-.1);R.belt=[0,1,2,3,4,5].map(i=>own(box(.1,.03,1.1),'#d9a21a',RUN,.18,-.1));
+  for(const d of[-1.1,1.1]){put(box(.1,1.2,.1),'#4b4f57',RUN+d,.6,-.7)}put(box(2.3,.1,.1),'#c0392b',RUN,1.2,-.7);
+  // pipe from the machine to the big glass tank
+  put(box(TANK-RUN,.18,.18),'#4f7565',(TANK+RUN)/2,3.4,-1.7);
+  put(tube(1.25,1.25,.3),'#30343a',TANK,.15,-1.2);
+  const glass=own(new THREE.CylinderGeometry(1.15,1.15,3.4,24,1,true),'#cfeeff',TANK,2,-1.2);Object.assign(glass.material,{transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false});
+  for(const y of[.35,3.7])put(new THREE.TorusGeometry(1.17,.08,8,32),'#b5823a',TANK,y,-1.2).rotation.x=Math.PI/2;
+  R.water=own(new THREE.CylinderGeometry(1.08,1.08,1,24),'#2f9be0',TANK,.3,-1.2);Object.assign(R.water.material,{transparent:true,opacity:.75,emissive:new THREE.Color('#0a3a66')});
+  R.key=gear(TANK,.6,.22,.15,'#ffd21a');own(box(.12,.55,.12),'#ffd21a',0,-.45,0,R.key);
+  // pipe puzzle panel: red ring = player 1's pipes (top), blue ring = player 2's (bottom)
+  put(box(7.4,3.4,.2),'#3b3f46',PANEL,2.5,-1.7);
+  R.pipes=[0,1,2,3,4,5].map(i=>{const g=new THREE.Group();g.position.set(COL[i%3],i<3?3.25:1.75,-1.35);world.add(g);
+    const parts=[own(box(.8,.34,.3),'#8b929c',-.36,0,0,g),own(box(.34,.8,.3),'#8b929c',0,-.36,0,g),own(ball(.24),'#8b929c',0,0,0,g)];
+    put(new THREE.TorusGeometry(.72,.05,8,32),i<3?'#e0453a':'#3a8de0',g.position.x,g.position.y,-1.5);return{g,parts}});
+  put(box(1.6,.24,.2),'#2f9be0',COL[0]-1.25,3.25,-1.4);put(box(1.6,.24,.2),'#4f7565',COL[2]+1.25,1.75,-1.4);
+  for(const x of COL)put(tube(.22,.28,.3),'#c0392b',x,.15,-.9);
+  // two water cans
+  const can=(x,y,z)=>{const g=new THREE.Group();g.position.set(x,y,z);world.add(g);own(tube(.24,.28,.5),'#d8a23a',0,.25,0,g);own(box(.4,.08,.08),'#d8a23a',.34,.42,0,g).rotation.z=.6;
+    own(new THREE.TorusGeometry(.2,.035,8,20,Math.PI),'#8a6420',0,.5,0,g);g.water=own(tube(.2,.2,.06),'#2f9be0',0,.52,0,g);return g};
+  R.stand=[0,1].map(i=>can(CAN-.35+i*.7,0,-.8));R.cans=[0,1].map(()=>can(0,-9,.4));
+  // the dry river past the factory fills up one can at a time, then the boat floats
+  R.river=own(box(RIVER[1]-RIVER[0],5,5.6),'#2f86c8',(RIVER[0]+RIVER[1])/2,-7.4,-.4);Object.assign(R.river.material,{transparent:true,opacity:.8,emissive:new THREE.Color('#0a3050')});
+  put(box(RIVER[1]-RIVER[0],.3,5.6),'#6b5138',(RIVER[0]+RIVER[1])/2,-5,-.4);
+  boat={a:RIVER[0]+.05,b:RIVER[0]+.05+BOAT,top:-9,off:0,d:0,dy:0,t:'k',solid:false};plats.push(boat);
+  R.boat=new THREE.Group();world.add(R.boat);const hull=(w,h,dp,c,x,y,z)=>own(box(w,h,dp),c,x,y,z,R.boat);
+  hull(BOAT,.18,1.4,'#8a5a30',0,-.09,0);for(const z of[-.75,.75])hull(BOAT,.34,.14,'#6e4020',0,-.05,z);for(const d of[-1,1])hull(.2,.4,1.6,'#6e4020',d*BOAT/2,-.02,0)}
+function draw(S,t){if(!R)return;const s=S.ph;
+  const run=s.stage===0&&s.runner>=0&&s.tank>.02;R.big.forEach((g,i)=>g.rotation.z+=(i&1?-1:1)*(run?.05:.006));
+  R.belt.forEach((m,i)=>m.position.x=RUN+1.1-((i/6+(run?t*1.2:0))%1)*2.2);
   R.fires.forEach((q,i)=>{const n=Math.sin(t*11+i*2)*.5+Math.sin(t*23+i*5)*.3;q.flame.forEach((m,k)=>{m.scale.set(1,1+n*.3*(1+k*.3),1);m.rotation.z=n*.08});q.light.intensity=1.5+n*.3});
-  R.door=(R.door||0)+(s.door-(R.door||0))*.25;R.shut.forEach(m=>m.position.y=UP+1+R.door*1.9);R.pullRope.position.y=3.4-R.door*.8;
-  const k=s.key===9?null:s.key?(s.key-1===me?P:F):0;R.key.visible=k!==null;if(k!==null)R.key.position.set(k?k.x:CAGE,k?k.y+1.8:UP+1.7,k?.2:-.2);
-  R.levers.forEach((m,i)=>m.rotation.z=s.stage===3||s.pull[i]>0?.7:-.7);
-  const b=s.stage===0?beat():0;R.arm.position.x=SHAFT+(b===2?-.4:b===1?-2.1+Math.sin(t*30)*.06:-2.4);
-  if(b===2&&was!==2&&Math.abs(P.x-SHAFT)<9)grit(.4,.2,'lowpass',500,1);was=b;
-  R.bridge.forEach(q=>q.m.position.y=q.top-2);
-  const l=s.leak;R.spray.forEach((m,i)=>{const k=(t*1.8+i/14)%1;m.position.set(l?SPOT[l.i]+(i%5-2)*.2*k:0,l?(l.up?UP:0)+.95+k*.9-k*k*2.2:-9,-1+k*.6)})}
+  R.lvl=(R.lvl||0)+((s.stage?1:s.tank)-(R.lvl||0))*.3;const h=.05+R.lvl*3.2;R.water.scale.y=h;R.water.position.y=.3+h/2;
+  const holder=s.stage===1?(s.key-1===me?P:F):null;R.key.visible=s.stage<2;R.key.position.set(holder?holder.x:TANK,holder?holder.y+2:.9+h+Math.sin(t*3)*.05,holder?.3:.1);
+  // blue shows how far the water gets
+  let wet=0;while(wet<6&&(s.stage>=3||s.stage===2&&s.pipes[FLOW[wet]]===GOAL[FLOW[wet]]))wet++;
+  R.pipes.forEach((q,i)=>{const r=s.stage>=3?GOAL[i]:s.pipes[i];q.g.rotation.z=r*Math.PI/2;const on=FLOW.indexOf(i)<wet;q.parts.forEach(m=>m.material.color.set(on?'#2f9be0':'#8b929c'))});
+  R.stand.forEach((m,i)=>{m.visible=s.stage===3&&i>=s.has.filter(Boolean).length;m.water.visible=false});
+  R.cans.forEach((m,i)=>{const p=i===me?P:F;m.visible=s.stage===3&&!!s.has[i];m.position.set(p.x+.35,p.y+.35,.4);m.water.visible=s.has[i]===2});
+  R.fill=(R.fill||0)+(s.gears/NEED-(R.fill||0))*.08;R.river.position.y=-7.4+R.fill*4.6;
+  R.boat.visible=s.stage>=4;R.boat.position.set(boat.a+BOAT/2+boat.off,s.stage>=4?Math.sin(t*2)*.03:-9,0)}
 function mood(x){if(!R)return;const k=Math.max(0,Math.min(1,(x-A+4)/5,(B+4-x)/5));sun.intensity*=1-.78*k;hemi.intensity*=1-.6*k}
 // outside: the closed front wall. Inside: the wall goes and the camera moves in
 function view(c){if(!R)return;const inside=P.x>A&&P.x<B;R.out.visible=!inside;R.ins.visible=inside;
