@@ -95,6 +95,7 @@ class MainActivity : AppCompatActivity() {
 
     // While the server is slow to answer, stay on the one loading screen and try again quietly.
     private var startRetries = 0
+    private var networkChecks = 0
     private val startRetryRunnable = Runnable {
         if (!isFinishing && !isDestroyed && !rendererCrashed) loadGameUrl(BuildConfig.GAME_URL)
     }
@@ -149,7 +150,7 @@ class MainActivity : AppCompatActivity() {
 
     /** True while the app is showing something that should be replaced by the live game. */
     private fun needsReconnect(): Boolean =
-        !rendererCrashed && !isOfflineFallbackActive && (isMaintenance || (hasMainFrameError && isNetworkError))
+        !rendererCrashed && (isOfflineFallbackActive || isMaintenance || (hasMainFrameError && isNetworkError))
 
     private fun scheduleReconnect(delayMs: Long) {
         mainHandler.removeCallbacks(reconnectRunnable)
@@ -256,7 +257,8 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState != null) {
             isOfflineFallbackActive = savedInstanceState.getBoolean(KEY_OFFLINE_MODE, false)
-            val restored = webView.restoreState(savedInstanceState)
+            // A saved offline page is not restored: try the live game again instead.
+            val restored = if (isOfflineFallbackActive) null else webView.restoreState(savedInstanceState)
             if (restored != null) {
                 hideLoadingOverlay()
             } else {
@@ -316,6 +318,15 @@ class MainActivity : AppCompatActivity() {
 
         val uri = Uri.parse(url)
         if (!isOnline()) {
+            // Some devices report "no network" for a moment at cold start: look again before going offline.
+            if (localAssetServer.isHomepagePath(uri) && networkChecks < MAX_NETWORK_CHECKS) {
+                networkChecks++
+                errorOverlay.visibility = View.GONE
+                showLoadingOverlay()
+                mainHandler.postDelayed(startRetryRunnable, NETWORK_CHECK_DELAY_MS)
+                return
+            }
+            networkChecks = 0
             if (localAssetServer.isHomepagePath(uri)) {
                 loadOfflineHomepage(showNotice = true)
             } else {
@@ -324,6 +335,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        networkChecks = 0
         hasMainFrameError = false
         isNetworkError = false
         isMaintenance = false
@@ -819,10 +831,15 @@ class MainActivity : AppCompatActivity() {
         if (!rendererCrashed) {
             webView.onResume()
         }
+        // The load timeout is paused in onPause, so start it again if the page is still loading.
+        if (initialOnlineLoadInFlight) {
+            mainHandler.removeCallbacks(initialLoadTimeoutRunnable)
+            mainHandler.postDelayed(initialLoadTimeoutRunnable, INITIAL_LOAD_TIMEOUT_MS)
+        }
     }
 
     override fun onPause() {
-        cancelInitialLoadTimeout()
+        mainHandler.removeCallbacks(initialLoadTimeoutRunnable)
         if (!rendererCrashed) {
             webView.onPause()
         }
@@ -896,6 +913,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
+        const val MAX_NETWORK_CHECKS = 3
+        const val NETWORK_CHECK_DELAY_MS = 700L
         const val RECONNECT_FIRST_DELAY_MS = 1000L
         const val RECONNECT_INTERVAL_MS = 5000L
         const val LEVEL_CHECK_INTERVAL_MS = 2000L
