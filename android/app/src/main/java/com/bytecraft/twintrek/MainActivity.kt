@@ -7,6 +7,10 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.view.Gravity
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -96,6 +100,74 @@ class MainActivity : AppCompatActivity() {
     // While the server is slow to answer, stay on the one loading screen and try again quietly.
     private var startRetries = 0
     private var networkChecks = 0
+    private lateinit var loadingPercent: TextView
+    private lateinit var netStatus: TextView
+    private var shownPercent = 0
+    private var pagePercent = 0
+    private var ticks = 0
+    private var readyChecks = 0
+
+    // Moves the bar smoothly: follows the real page progress and never looks stuck.
+    private val progressTicker = object : Runnable {
+        override fun run() {
+            if (loadingOverlay.visibility != View.VISIBLE) return
+            val target = pagePercent * 9 / 10
+            if (shownPercent < target) {
+                shownPercent += maxOf(1, (target - shownPercent) / 8)
+            } else if (shownPercent < 95 && ++ticks % 8 == 0) {
+                shownPercent++
+            }
+            drawPercent()
+            mainHandler.postDelayed(this, 50L)
+        }
+    }
+
+    // The loading screen is removed only when the home page is really drawn.
+    private val homeReadyCheck = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed || rendererCrashed || hasMainFrameError) return
+            webView.evaluateJavascript(HOME_READY_JS) { ready ->
+                if (hasMainFrameError || rendererCrashed) return@evaluateJavascript
+                if (ready == "true" || ++readyChecks > 200) {
+                    hideLoadingOverlay()
+                } else {
+                    mainHandler.removeCallbacks(this)
+                    mainHandler.postDelayed(this, 100L)
+                }
+            }
+        }
+    }
+
+    private fun waitForHome() {
+        readyChecks = 0
+        mainHandler.removeCallbacks(homeReadyCheck)
+        mainHandler.post(homeReadyCheck)
+    }
+
+    private fun drawPercent() {
+        loadingProgress.progress = shownPercent
+        loadingPercent.text = "$shownPercent%"
+    }
+
+    private fun showNetStatus(online: Boolean) {
+        netStatus.text = if (online) "\u25CF Online" else "\u25CF Offline \u2013 Solo mode"
+        netStatus.setTextColor(if (online) 0xFF6EE7A0.toInt() else 0xFFFFB422.toInt())
+    }
+
+    private fun styleProgressBar() {
+        val radius = 7 * resources.displayMetrics.density
+        fun pill(vararg colors: Int) = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors)
+            .apply { cornerRadius = radius }
+        val layers = LayerDrawable(
+            arrayOf(
+                pill(0x33FFFFFF, 0x33FFFFFF),
+                ClipDrawable(pill(0xFFFF8A00.toInt(), 0xFFFFD34D.toInt()), Gravity.START, ClipDrawable.HORIZONTAL)
+            )
+        )
+        layers.setId(0, android.R.id.background)
+        layers.setId(1, android.R.id.progress)
+        loadingProgress.progressDrawable = layers
+    }
     private val startRetryRunnable = Runnable {
         if (!isFinishing && !isDestroyed && !rendererCrashed) loadGameUrl(BuildConfig.GAME_URL)
     }
@@ -245,6 +317,9 @@ class MainActivity : AppCompatActivity() {
         errorMessage = findViewById(R.id.error_message)
         loadingStatus = findViewById(R.id.loading_status)
         offlineButton = findViewById(R.id.offline_button)
+        loadingPercent = findViewById(R.id.loading_percent)
+        netStatus = findViewById(R.id.net_status)
+        styleProgressBar()
         retryButton = findViewById(R.id.retry_button)
 
         localAssetServer = LocalAssetServer(this)
@@ -290,6 +365,8 @@ class MainActivity : AppCompatActivity() {
             builtInZoomControls = false
             displayZoomControls = false
             textZoom = 100
+            // Lets the page know it runs inside the app (used to time the music).
+            userAgentString = "$userAgentString TwinTrekApp"
 
             // Security hardening: HTTPS only, no unnecessary local/content file access.
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -388,12 +465,6 @@ class MainActivity : AppCompatActivity() {
             BuildConfig.GAME_URL
         )
 
-        mainHandler.postDelayed({
-            if (!hasMainFrameError && isOfflineFallbackActive) {
-                hideLoadingOverlay()
-            }
-        }, 800L)
-
         if (showNotice) {
             Toast.makeText(this, R.string.offline_mode_notice, Toast.LENGTH_LONG).show()
         }
@@ -452,14 +523,26 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLoadingOverlay() {
-        loadingProgress.progress = 10
-        loadingOverlay.visibility = View.VISIBLE
+        if (loadingOverlay.visibility != View.VISIBLE) {
+            shownPercent = 0
+            pagePercent = 0
+            drawPercent()
+            loadingOverlay.visibility = View.VISIBLE
+        }
+        showNetStatus(isOnline() && !isOfflineFallbackActive)
+        mainHandler.removeCallbacks(progressTicker)
+        mainHandler.post(progressTicker)
     }
 
     private fun hideLoadingOverlay() {
+        mainHandler.removeCallbacks(progressTicker)
+        mainHandler.removeCallbacks(homeReadyCheck)
+        shownPercent = 100
+        drawPercent()
         loadingOverlay.visibility = View.GONE
         if (!hasMainFrameError && customFullscreenView == null) {
             webView.visibility = View.VISIBLE
+            webView.evaluateJavascript("window.ttHomeShown&&window.ttHomeShown()", null)
         }
     }
 
@@ -670,7 +753,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // the loading screen stays until the page is fully ready (onPageFinished)
+        // the loading screen stays until the home page is drawn
+        override fun onPageCommitVisible(view: WebView?, url: String?) {
+            super.onPageCommitVisible(view, url)
+            if (!hasMainFrameError) waitForHome()
+        }
+
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
             cancelInitialLoadTimeout()
@@ -684,7 +772,7 @@ class MainActivity : AppCompatActivity() {
             }
             if (!hasMainFrameError) {
                 startRetries = 0
-                hideLoadingOverlay()
+                waitForHome()
             }
             applyImmersiveFullscreen()
         }
@@ -775,10 +863,9 @@ class MainActivity : AppCompatActivity() {
 
         override fun onProgressChanged(view: WebView?, newProgress: Int) {
             super.onProgressChanged(view, newProgress)
-            loadingProgress.progress = newProgress.coerceIn(10, 100)
+            pagePercent = newProgress
             if (newProgress >= 100 && !hasMainFrameError) {
                 cancelInitialLoadTimeout()
-                hideLoadingOverlay()
             }
         }
 
@@ -913,6 +1000,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
+        const val HOME_READY_JS =
+            "!document.getElementById('boot') && (document.readyState !== 'loading' || !!window.ttHomeShown)"
         const val MAX_NETWORK_CHECKS = 3
         const val NETWORK_CHECK_DELAY_MS = 700L
         const val RECONNECT_FIRST_DELAY_MS = 1000L
