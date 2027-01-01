@@ -9,7 +9,7 @@
     </style>
 
     <style name="Theme.TwinTrek.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#0B1030</item>
+        <item name="windowSplashScreenBackground">#0C2555</item>
         <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
         <item name="windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="postSplashScreenTheme">@style/Theme.TwinTrek</item>
