@@ -582,14 +582,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // show the page as soon as it draws, so the opening scene plays while the game loads
-        override fun onPageCommitVisible(view: WebView?, url: String?) {
-            super.onPageCommitVisible(view, url)
-            if (!hasMainFrameError) {
-                hideLoadingOverlay()
-            }
-        }
-
+        // the loading screen stays until the page is fully ready (onPageFinished)
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
             cancelInitialLoadTimeout()
@@ -828,7 +821,7 @@ class MainActivity : AppCompatActivity() {
         const val LEVEL_CHECK_INTERVAL_MS = 2000L
         const val MAINTENANCE_INTERVAL_MS = 15_000L
         const val SERVER_CHECK_TIMEOUT_MS = 8000
-        const val INITIAL_LOAD_TIMEOUT_MS = 12_000L
+        const val INITIAL_LOAD_TIMEOUT_MS = 60_000L
         const val KEY_OFFLINE_MODE = "offline_fallback_active"
     }
 }
