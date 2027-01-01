@@ -23,13 +23,17 @@ function paint(i){if(art[i])return art[i];const c=document.createElement('canvas
     for(const[x,y,w]of[[110,268,70],[240,250,55],[360,232,42]]){ell(x,y+7,w,w*.22,'#5d97b8');ell(x,y,w,w*.22,'#e6f6fd')}
     ell(105,225,26,34,'#f4f7f9');ell(118,190,18,17,'#f4f7f9');ell(125,190,10,11,'#56697c');dot(128,187,2.5,'#ff3322');ell(92,258,9,12,'#f4f7f9');ell(122,258,9,12,'#f4f7f9');
     for(let k=0;k<90;k++)dot(R()*W,R()*H,.8+R()*2,'#fff',.4+R()*.5)}
-  for(const x of[14,42,70,424,455])pine(x,H-8-R()*30,110+R()*60);
+  if(i===5){const ell=(x,y,w,h,col)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,w,h,0,0,7);g.fill()};
+    g.fillStyle=grad(0,H,'#3f7fc4','#ffd9a0');g.fillRect(0,0,W,H);for(let k=0;k<70;k++)ell(R()*W,185+R()*40,18+R()*30,14+R()*22,['#b57f55','#c28f63','#a06f4c'][k%3]);
+    for(let k=0;k<7;k++){const w=150-k*15,y=190-k*22;g.fillStyle=k%2?'#d8b48a':'#c49a70';g.fillRect(240-w/2,y,w,22);g.fillStyle='#6a4428';for(let x=240-w/2+8;x<240+w/2-8;x+=16)g.fillRect(x,y+6,7,13)}
+    ell(240,32,32,14,'#c99a6a');for(const x of[224,240,256])ell(x,16,4,8,'#e8b84a');g.fillStyle='#9a7050';g.fillRect(0,212,W,88);g.fillStyle='#c9a076';for(let x=10;x<W;x+=46){g.fillRect(x,222,14,66);g.fillRect(x-7,214,28,9)}}
+  if(i!==5)for(const x of[14,42,70,424,455])pine(x,H-8-R()*30,110+R()*60);
   const v=g.createRadialGradient(240,150,120,240,150,320);v.addColorStop(0,'#0000');v.addColorStop(1,'#0009');g.fillStyle=v;g.fillRect(0,0,W,H);
   return art[i]=c.toDataURL('image/jpeg',.88)}
 const thumb=i=>`<img alt="" src="${paint(i)}">`;
 const state=(i,done)=>i<done?'Cleared':i>done?'Locked':'Ready to play';
 function cards(){const open=Math.min(saved(),LEVELS.length-1);$('done').textContent=`Level ${open+1}`;if(pick===null)pick=open;
-  // Five maps make one season. New maps added to LEVELS replace the "Coming soon" cards by themselves.
+  // Six maps make one season. New maps added to LEVELS replace the "Coming soon" cards by themselves.
   const card=(L,i)=>`<button class="lv${i===pick?' sel':''}" data-i="${i}"${i>open?' disabled':''}>${thumb(i)}<b>${L.name}</b><small>${state(i,saved())}</small></button>`;
   const soon=`<button class="lv soon" disabled>${thumb(7)}<b>Next map</b><small>Coming soon</small></button>`;
   const seasons=Math.max(SEASONS_SHOWN,Math.ceil(LEVELS.length/PER_SEASON));
@@ -37,7 +41,7 @@ function cards(){const open=Math.min(saved(),LEVELS.length-1);$('done').textCont
   $('levels').innerHTML=Array.from({length:seasons},(_,n)=>{const from=n*PER_SEASON,maps=LEVELS.slice(from,from+PER_SEASON);
     return `<section class="season"><h3 aria-label="Season ${n+1}">S${String(n+1).padStart(2,'0')}</h3>${arrow(maps,-1)}<div class="maps">${maps.map((L,k)=>card(L,from+k)).join('')}${maps.length<PER_SEASON?soon:''}</div>${arrow(maps,1)}</section>`}).join('');
   $('levels').querySelectorAll('.maps').forEach((m,i)=>{const s=m.querySelector('.sel');m.scrollLeft=kept[i]??(s?s.offsetLeft-m.offsetLeft-s.offsetWidth:0)})}
-const PER_SEASON=5,SEASONS_SHOWN=3;
+const PER_SEASON=6,SEASONS_SHOWN=3;
 // a row holds three cards; rows with more get an arrow on each side
 const arrow=(maps,d)=>maps.length<3?'':`<button class="nav" data-d="${d}" aria-label="${d<0?'Previous':'More'} maps">${d<0?'‹':'›'}</button>`;
 // a mouse wheel scrolls a row of cards sideways, until the row reaches its end
