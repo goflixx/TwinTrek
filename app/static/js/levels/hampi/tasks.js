@@ -2,9 +2,10 @@
 // The host owns progress (S) and sends it in 'st'.
 (()=>{
 const H=window.TwinTrekHampi,mine=()=>LEVELS[level].name==='Hampi Bazaar',host=()=>solo||!me;
-const VAL=[1,2,3,5,8],POTS=[[10,-2.3],[17,2.3],[23,-2.3],[29,2.3],[35,-2.3]],RACK=[39,41,43,45,47],BRAKE=49,LOAD=53,CART=66,BASKET=91.5,ELE=98;
+const VAL=[1,2,3,5,8],POTS=[[10,-2.3],[17,2.3],[23,-2.3],[29,2.3],[35,-2.3]],RACK=[39,41,43,45,47],BRAKE=49,LOAD=53,CART=66,BASKET=91.5,ELE=98,LOTUS=103,PIL=[[108,-2.2],[111,2.2],[114,-2.2],[117,2.2]],FIRE=121,NOTE=[262,294,330,392],APART=16;
 let S,press=[0,0],sent=0,R=null,seen=0;
-const fresh=()=>({target:6+(Math.random()*8|0),pot:Math.random()*5|0,open:[0,0,0,0,0],read:0,w:VAL.map(()=>'rack'),brake:-1,done:false,cart:0,food:[0,0],fed:[0,0]});
+const melody=n=>{const a=[];while(a.length<n){const k=Math.random()*4|0;if(k!==a[a.length-1])a.push(k)}return a};
+const fresh=()=>({gone:0,listen:-1,round:0,seq:melody(3),n:0,hit:0,hk:0,target:6+(Math.random()*8|0),pot:Math.random()*5|0,open:[0,0,0,0,0],read:0,w:VAL.map(()=>'rack'),brake:-1,done:false,cart:0,food:[0,0],fed:[0,0]});
 const byKid=()=>me?[F,P]:[P,F],near=(p,x,r=.9,z)=>Math.abs(p.x-x)<r&&p.y<.4&&(z===undefined||Math.abs(Z[byKid().indexOf(p)]-z)<1.3);
 const load=()=>VAL.reduce((s,v,k)=>s+(S.w[k]==='pan'?v:0),0);
 const fedAll=()=>S.fed[0]&&S.fed[1];
@@ -16,11 +17,15 @@ function use(i){const p=byKid()[i],h=S.w.indexOf(i);
     if(near(p,BRAKE,.9,-2.2)){S.brake=S.brake===i?-1:S.brake<0?i:S.brake;sfx('button');return}
     if(near(p,LOAD,1.6,2.5)&&S.brake===1-i){const q=S.w.lastIndexOf('pan');if(q>=0){S.w[q]=i;sfx('box')}return}
     const q=RACK.findIndex((x,q)=>S.w[q]==='rack'&&near(p,x,1,2.4));if(q>=0){S.w[q]=i;sfx('box')}return}
-  if(!fedAll()){if(near(p,BASKET,1.2,-2.2)&&!S.fed[i]){S.food[i]=1;sfx('box')}else if(near(p,ELE-2,1.6)&&S.food[i]){S.food[i]=0;S.fed[i]=1;sfx('win')}}}
+  if(!fedAll()){if(near(p,BASKET,1.2,-2.2)&&!S.fed[i]){S.food[i]=1;sfx('box')}else if(near(p,ELE-2,1.6)&&S.food[i]){S.food[i]=0;S.fed[i]=1;sfx('win')}return}
+  if(S.round<3&&S.listen===1-i){const k=PIL.findIndex(q=>near(p,q[0],1.1,q[1]));if(k<0)return;S.hit++;S.hk=k;
+    if(k!==S.seq[S.n]){S.n=0;S.seq=melody(3+S.round);sfx('fall')}else if(++S.n===S.seq.length){S.round++;S.n=0;S.seq=melody(3+S.round);sfx('win')}}}
 function run(dt){const who=byKid();who.forEach((p,i)=>{if(press[i])use(i)});
   if(!S.done){if(S.brake>=0&&!near(who[S.brake],BRAKE,1.2,-2.2))S.brake=-1;
     if(load()===S.target){S.done=true;S.brake=-1;sfx('win')}}
-  else if(S.cart<1&&who.every(p=>near(p,CART-3,2)))S.cart=Math.min(1,S.cart+dt/7)}
+  else if(S.cart<1&&who.every(p=>near(p,CART-3,2)))S.cart=Math.min(1,S.cart+dt/3);
+  if(S.cart>=1&&S.gone<100)S.gone+=dt*8;
+  S.listen=fedAll()&&S.round<3?who.findIndex(p=>near(p,LOTUS,.9,0)):-1}
 
 // ---------- walking in all four directions ----------
 let Z=[-.7,.7],friendZ=null,cam=null,zsent=0;const zk={l:0,r:0};
@@ -62,12 +67,19 @@ function make(){const o=group(0,0,0,world),v={o};
   for(const z of[-1.7,1.7]){const w=ring(.85,.18,-1.35,.9,z,'#5a3a20',c);w.rotation.y=1.57;for(let i=0;i<4;i++){const s=B(.1,1.7,.12,-1.35,.9,z,'#a8742c',c);s.rotation.x=i*.785}}
   for(let i=0;i<5;i++){const w=3.6-i*.6,y=2+i*.75;for(const a of[-1,1])for(const b of[-1,1])C(.07,.07,.6,a*w*.22,y,b*w*.42,'#e8b84a',c,8);B(w*.6,.18,w,0,y+.38,0,i%2?'#b8261c':'#e08a12',c);for(let z=-w/2;z<=w/2;z+=.35)Sp(.08,-w*.3,y+.24,z,'#ffd000',c)}
   Sp(.5,0,6,0,'#ffd24a',c);C(0,.2,.8,0,6.7,0,'#ffd24a',c);Sp(.3,-.6,2.5,0,'#ffb12a',c);ring(.55,.07,-.6,2.5,0,'#ffd24a',c).rotation.y=1.57;
-  for(const z of[-1,1]){B(5,.08,.08,CART-3,.25,z,'#c2a066',o);B(.5,.06,.9,CART-3,.03,z,'#b8261c',o)}
-  v.folk=Array.from({length:8},(_,i)=>{const p=H.person(0,0,{i,a:i%2?'#e08a12':'#f1e8d8',b:'#b8261c',t:'#e08a12',hold:1});p.rotation.y=i<4?0:Math.PI;p.userData.x=CART-.8+(i%4)*.6;p.userData.z=i<4?-3.3:3.3;o.add(p);return p});
+  v.ropes=group(0,0,0,o);for(const z of[-1,1]){B(5,.08,.08,CART-3,.25,z,'#c2a066',v.ropes);B(.5,.06,.9,CART-3,.03,z,'#b8261c',v.ropes)}
+  v.folk=Array.from({length:8},(_,i)=>{const p=H.person(0,0,{i,a:i%2?'#e08a12':'#f1e8d8',b:'#b8261c',t:'#e08a12',hold:1});p.rotation.y=i<4?0:Math.PI;p.userData.x=CART-.8+(i%4)*.6;p.userData.z=i<4?-3.5:3.5;o.add(p);return p});
   // banana basket and the temple elephant lying across the road
   C(.6,.45,.5,BASKET,.25,-2.2,'#a8742c',o);for(let i=0;i<14;i++){const b=ring(.18,.06,BASKET-.3+(i%5)*.15,.55+(i%3)*.08,-2.2+(i%4)*.1-.15,'#ffd81a',o);b.rotation.set(1,i,0)}
   v.ele=H.elephant();v.ele.position.set(ELE,-.7,0);v.ele.rotation.y=-1.57;o.add(v.ele);
   v.hand=[0,1].map(()=>{const g=group(0,0,0,o);for(let i=0;i<3;i++)ring(.17,.06,0,i*.08,0,'#ffd81a',g).rotation.x=1.2;return g});
+  C(.85,.95,.1,LOTUS,.05,0,'#a87c55',o,18);for(let i=0;i<12;i++){const a=i*.524,q=Sp(.26,LOTUS+Math.cos(a)*.62,.12,Math.sin(a)*.62,'#e88a9a',o);q.scale.set(1.2,.22,.6);q.rotation.y=-a}Sp(.2,LOTUS,.16,0,'#ffd24a',o).scale.y=.4;
+  v.pil=PIL.map(([x,z],k)=>{const g=group(x,0,z,o),h=2+k*.3,m=mat('#c49a70');B(1,.4,1.2,0,.2,0,'#8d6a48',g);add(new THREE.CylinderGeometry(.22,.26,h,8),m,0,.4+h/2,0,g);
+    for(const[a,b]of[[-.35,0],[.35,0],[0,-.35],[0,.35]])add(new THREE.CylinderGeometry(.07,.08,h,8),m,a,.4+h/2,b,g);
+    for(const y of[.55,.4+h/2,.25+h])ring(.42,.05,0,y,0,'#d6a23a',g).rotation.x=1.57;B(1,.3,1.1,0,h+.55,0,'#c9a076',g);Sp(.3,0,h+.9,0,'#e8b84a',g);
+    const rings=[0,1,2].map(()=>{const r=add(new THREE.TorusGeometry(.7,.05,8,30),new THREE.MeshBasicMaterial({color:'#fff2a8',transparent:true,depthWrite:false}),-.6,.4+h/2,0,g);r.rotation.y=1.57;r.visible=false;return r});return{g,m,rings,ring:0}});
+  v.fire=Array.from({length:18},(_,i)=>{const z=-3.4+i*.4,q=add(new THREE.ConeGeometry(.22,1.3,6),new THREE.MeshBasicMaterial({color:i%2?'#ff8a12':'#ffc81e'}),FIRE,.85,z,o);C(.18,.12,.2,FIRE,.1,z,'#b8863c',o,8);return q});
+  v.hit=0;v.note=-1;v.clock=0;
   return v}
 function draw(v,dt,t){const who=byKid(),ease=(a,b,k)=>a+(b-a)*Math.min(1,dt*k);
   v.pots.forEach((p,k)=>{p.lid.position.x=S.open[k]?.5:0;p.lid.position.y=S.open[k]?.75:1.02;p.roll.visible=!!S.open[k]&&k===S.pot});
@@ -77,9 +89,19 @@ function draw(v,dt,t){const who=byKid(),ease=(a,b,k)=>a+(b-a)*Math.min(1,dt*k);
   for(const[p,s]of[[v.left,-1],[v.right,1]])p.position.y=ease(p.position.y,1-s*2.5*Math.sin(v.beam.rotation.x),8);
   v.w.forEach((g,k)=>{const at=S.w[k];if(at==='rack')g.position.set(RACK[k],.14,2.4);else if(at==='pan')g.position.set(LOAD+[-.5,.1,.5,-.1,.3][k],v.right.position.y+.12,2.5+[-.4,.4,-.2,.1,-.5][k]);else{const p=who[at];g.position.set(p.x+.55,p.y+.6,Z[at])}});
   v.wheel.rotation.x=0;v.wheel.rotation.z=ease(v.wheel.rotation.z,S.brake>=0?2.4:0,5);
-  v.cart.position.z=ease(v.cart.position.z,S.cart*8.5,6);
-  v.folk.forEach((p,i)=>p.position.set(p.userData.x,Math.abs(Math.sin(t*5+i))*.08,p.userData.z+v.cart.position.z*(i<4?.4:.6)));
-  const up=fedAll();v.ele.position.y=ease(v.ele.position.y,up?0:-.7,2);v.ele.position.z=ease(v.ele.position.z,up&&v.ele.position.y>-.05?6:0,1);
+  const gone=S.cart>=1,x=CART-S.cart*1.2-S.gone,k=gone?.6:1;
+  v.cart.position.x=ease(v.cart.position.x,x,8);v.cart.position.z=ease(v.cart.position.z,gone?-1.6:0,2.5);v.cart.scale.setScalar(ease(v.cart.scale.x,k,3));
+  v.cart.visible=S.gone<90;v.ropes.visible=!gone;
+  v.folk.forEach((p,i)=>{p.visible=S.gone<90;p.rotation.y=gone?-1.57:i<4?0:Math.PI;
+    p.position.set(gone?v.cart.position.x-2-(i%4)*.8:p.userData.x,Math.abs(Math.sin(t*(gone?9:5)+i))*.09,gone?(i<4?-2.5:-.9):p.userData.z)});
+  const up=fedAll();v.ele.position.y=ease(v.ele.position.y,up?0:-.7,2);v.ele.position.z=ease(v.ele.position.z,up&&v.ele.position.y>-.05?-6:0,1);
+  v.fire.forEach((q,i)=>{q.visible=i%3>=S.round;q.scale.y=.8+Math.abs(Math.sin(t*9+i*1.7))*.5});
+  if(S.hit!==v.hit){v.hit=S.hit;v.pil[S.hk].ring=1;tone(NOTE[S.hk],.7,'triangle',.25,NOTE[S.hk])}
+  // only the child on the lotus sees and hears the song
+  if(S.listen===me){v.clock+=dt;const beat=.75,cycle=S.seq.length*beat+1.6,q=v.clock%cycle,n=Math.floor(q/beat);
+    if(n<S.seq.length&&q%beat<.5){const id=n+Math.floor(v.clock/cycle)*10,k=S.seq[n];if(id!==v.note){v.note=id;v.pil[k].ring=1;tone(NOTE[k],.6,'sine',.22,NOTE[k])}}}else{v.clock=0;v.note=-1}
+  v.pil.forEach(p=>{p.g.position.y=ease(p.g.position.y,S.round>=3?-4.5:0,2);p.ring=Math.max(0,p.ring-dt*1.6);p.m.emissive.setRGB(p.ring*.8,p.ring*.55,p.ring*.15);
+    p.rings.forEach((r,i)=>{r.visible=p.ring>0;const q=1-p.ring+i*.22;r.scale.setScalar(.6+q*1.3);r.material.opacity=p.ring*(1-i*.25)})});
   v.hand.forEach((g,i)=>{g.visible=!!S.food[i];const p=who[i];g.position.set(p.x+.45,p.y+.65,Z[i])});}
 
 window.TwinTrekBeside=(old=>nx=>(playing&&mine())||!!old?.(nx))(window.TwinTrekBeside);
@@ -90,18 +112,28 @@ const oldStep=step;step=function(dt,t){if(!mine()||!R){if(!pad.hidden)pad.hidden
   if(playing)sideways(dt);
   if(playing&&host()){run(dt);press=[0,0];if(n-sent>80){sent=n;send({t:'st',dt:S,level})}}
   const px=P.x;oldStep(dt,t);
-  if(playing)for(const[x,open]of[[CART-1.7,S.cart>=1],[ELE-1.8,fedAll()]])if(!open&&px<=x&&P.x>x){P.x=x;P.vx=0}
+  if(playing)for(const[x,open]of[[CART-1.7,S.cart>=1],[ELE-1.8,fedAll()],[FIRE-.7,S.round>=3]])if(!open&&px<=x&&P.x>x){P.x=x;P.vx=0}
+  // the two stay close enough to share one view
+  if(playing&&Math.abs(P.x-F.x)>APART&&Math.abs(P.x-F.x)>Math.abs(px-F.x)){P.x=px;P.vx=0}
   draw(R,dt,t)};
-// one shared view, a little from the right and slightly zoomed, that keeps both children in the picture
-const render=gl.render.bind(gl);let nearWas=null;gl.render=(s,c)=>{const on=s===scene&&mine()&&R;if(on){kids.forEach((k,i)=>k.position.z=Z[i]);mark.position.z=Z[me];
-    const d=zk.r-zk.l;if(d&&playing)kids[me].rotation.y=d>0?0:Math.PI;
-    const both=Math.abs(P.x-F.x)<20,lo=both?Math.min(P.x,F.x):P.x,hi=both?Math.max(P.x,F.x):P.x,gap=hi-lo,y=Math.max(0,P.y);
-    const want=[lo-6-gap*.2,4.4+gap*.25+y*.4,(lo+hi)/2+2.5];
+// one shared view, a little from the right and slightly zoomed, that always keeps both children in the picture
+const gait=[0,1].map(()=>({x:0,z:0,head:1.57,ph:0}));let last=0;
+function walk(dt){kids.forEach((k,i)=>{const p=i===me?P:F,g=gait[i],dx=p.x-g.x,dz=Z[i]-g.z;g.x=p.x;g.z=Z[i];k.position.z=Z[i];if(!playing||!dt)return;
+    const far=Math.hypot(dx,dz),speed=far<1?far/dt:0,air=i===me?!P.on:!!F.air;
+    if(speed>.5){const want=Math.atan2(dx,dz);g.head+=Math.atan2(Math.sin(want-g.head),Math.cos(want-g.head))*Math.min(1,dt*12)}
+    k.rotation.y=g.head;
+    // a step to the side swings the legs just like a step forward
+    if(!air&&speed>.5&&Math.abs(dz)>Math.abs(dx)*.3){g.ph+=Math.min(far,.2)*3.4;TwinTrekCharacter.pose(k,i,performance.now(),true,false,false,Math.sin(g.ph)*.8*Math.min(1,speed/4),Math.cos(g.ph),p.y,true)}})}
+const render=gl.render.bind(gl);let nearWas=null;gl.render=(s,c)=>{const on=s===scene&&mine()&&R;if(on){const n=performance.now(),dt=Math.min(.1,(n-last)/1000);last=n;walk(dt);mark.position.z=Z[me];
+    const lo=Math.min(P.x,F.x),gap=Math.min(Math.abs(P.x-F.x),APART+2),y=Math.max(0,P.y,F.y);
+    const want=[lo-7-gap*.45,4.4+gap*.2+y*.4,lo+2+gap*.35];
     if(!cam||Math.abs(cam[0]-want[0])>25)cam=want.slice();else cam=cam.map((v,i)=>v+(want[i]-v)*.12);
     c.position.set(cam[0],cam[1],2.8);c.lookAt(cam[2],.8,-.3)}
   // on this map: zoom in a little, and cut away anything closer than the children
   if(s===scene){const near=on?5.2:nearWas??c.near,zoom=on?1.18:1;if(c.near!==near||c.zoom!==zoom){nearWas??=c.near;c.near=near;c.zoom=zoom;c.updateProjectionMatrix()}}
   render(s,c)};
+// the extra buttons live only while this map is being played (also after closing it)
+(function tidy(){const on=!!R&&mine()&&playing&&$('menu').hidden;if(pad.hidden===on){pad.hidden=!on;pads(on)}if(!on){zk.l=zk.r=0;leaf.hidden=true}requestAnimationFrame(tidy)})();
 const oldConnect=connect;connect=function(...a){oldConnect(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);
   if(!mine()||m.level!==level)return;if(m.t==='dtz')friendZ=m.z;if(m.t==='dtuse'&&host())press[1]=1;if(m.t==='st'&&m.dt&&!host())S=m.dt})};
 window.TwinTrekTask6={get S(){return S},get Z(){return Z}};
