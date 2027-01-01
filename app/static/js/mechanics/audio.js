@@ -56,9 +56,12 @@ const sfx=(n,v=S.look.sound)=>{if(S.sound===false)return;if(n==='boy'||n==='girl
 const hz=m=>440*2**((m-69)/12),ROOTS=[45,41,48,43,45,41,43,40];
 const TUNE=[69,0,72,76,0,74,72,69, 65,69,72,0,77,0,76,72, 76,0,0,72,74,76,79,0, 74,0,71,0,67,71,74,0,
  81,0,79,76,0,79,81,0, 77,0,76,72,0,69,72,77, 79,0,77,74,0,71,74,79, 80,0,76,0,71,76,80,83];
-// true after the page has fully loaded and the loading screen is gone
-const homeReady=()=>document.readyState==='complete'&&!document.getElementById('boot');
-setInterval(()=>{if(S.music===false||!homeReady()||!ac||ac.state!=='running')return;
+// the Android app has its own loading screen and calls ttHomeShown() the moment it is removed;
+// in a browser the home page is on screen as soon as #boot is gone
+const inApp=navigator.userAgent.includes('TwinTrekApp');
+let shown=false;
+const homeReady=()=>inApp?shown:!document.getElementById('boot');
+function playMusic(){if(S.music===false||!homeReady()||!ac||ac.state!=='running')return;
   if(when<ac.currentTime)when=ac.currentTime+.05;
   for(;when<ac.currentTime+.25;when+=.22,beat++){const i=beat%64,k=i%8,at=when-ac.currentTime,r=ROOTS[i>>3],n=TUNE[i];
     if(n){tone(hz(n),.3,'square',0.045,0,at);tone(hz(n),.42,'triangle',0.108,0,at)}
@@ -66,7 +69,9 @@ setInterval(()=>{if(S.music===false||!homeReady()||!ac||ac.state!=='running')ret
     if(k%2)tone(hz(r+24+[0,r===45?3:4,7,12][k>>1]),.16,'sine',0.072,0,at);
     if(k===0||k===4||k===5)tone(130,.16,'sine',0.450,45,at);
     if(k===2||k===6)noise(.14,0.162,1500,at);
-    noise(.04,0.045,7000,at)}},50);
+    noise(.04,0.045,7000,at)}}
+setInterval(playMusic,50);
+window.ttHomeShown=()=>{shown=true;if(ac)ac.resume().then(playMusic).catch(()=>{})};
 // phones only unlock audio when a tap ends (pointerup/touchend/click), not when it starts
 for(const e of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,()=>{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()},true);
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
