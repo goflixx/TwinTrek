@@ -2,6 +2,21 @@ plugins {
     id("com.android.application")
 }
 
+// Same fingerprint the server puts in "?v=" (app/main.py). When they match,
+// the app loads the game files from the APK instead of downloading them.
+fun gameFilesVersion(): String {
+    val digest = java.security.MessageDigest.getInstance("MD5")
+    for (name in listOf("static", "templates")) {
+        val dir = rootProject.file("../app/$name")
+        dir.walkTopDown()
+            .filter { it.isFile && "__pycache__" !in it.path }
+            .map { it.relativeTo(dir).invariantSeparatorsPath to it }
+            .sortedWith { a, b -> a.first.replace('/', '\u0001').compareTo(b.first.replace('/', '\u0001')) }
+            .forEach { digest.update(it.second.readBytes()) }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }.take(10)
+}
+
 android {
     namespace = "com.bytecraft.twintrek"
     compileSdk = 37
@@ -26,6 +41,7 @@ android {
             "GAME_URL",
             "\"https://defiant-ellynn-goflixbots-c1e5ba2a.cloud.mistral.run/\""
         )
+        buildConfigField("String", "ASSET_VERSION", "\"${gameFilesVersion()}\"")
     }
 
     signingConfigs {
