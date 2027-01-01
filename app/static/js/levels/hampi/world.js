@@ -1,7 +1,7 @@
 // Map 6: Hampi, the Stone Kingdom. Carved bazaar street, temple towers, boulder hills and street people.
 (()=>{
 const L=course('Hampi Bazaar','hampi',k=>{k.ground(82,0);for(const g of[1.2,1.3,1.3]){k.gap(g);k.stone(2.2,0)}k.gap(1.2);k.ground(56,0)});
-L.noDoor=true;L.door=130;L.checks=[{x:-3,y:0},{x:44,y:0},{x:73,y:0},{x:89,y:0},{x:100,y:0}];window.TwinTrekLevels.push(L);
+L.noDoor=true;L.door=137.6;L.reach=1.2;L.checks=[{x:-3,y:0},{x:44,y:0},{x:73,y:0},{x:89,y:0},{x:100,y:0}];window.TwinTrekLevels.push(L);
 THEMES.hampi=Object.assign({},THEMES.day,{top:'#3f7fc4',low:'#ffd9a0',fog:'#eecfa6',sun:'#ffdfae',power:.85,hemi:.62,under:'#7a5636',water:'#4f8f86',deep:'#5a3f2a'});
 const mine=()=>LEVELS[level]===L,R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
 const tex=(w,h,draw,rx,ry)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(rx){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry||1)}t.anisotropy=4;return t};
@@ -38,7 +38,8 @@ function mantapa(x,z,n){const w=(n-1)*1.9;for(let i=0;i<n;i++){pillar(x+i*1.9,z,
   for(let i=0;i<=w*1.6;i++){const px=x-.6+i*.65;S(.15,px,4,z+.55,'#c9a076',{s:[1,1.4,1]});C(0,.05,.2,px,4.28,z+.55,'#a87c55')}
   B(w+1.4,.3,3,x+w/2,.0,z-.9,'#9a7656',{t:granite})}
 // temple tower (gopuram): carved tiers that shrink upward, rows of niches, barrel roof and golden pots
-function gopuram(x,z,w,tiers){B(w,3.4,2,x,1.7,z,'#c09874',{t:granite});B(w*.3,2.4,.2,x,1.2,z+1.05,'#2a1a10');B(w+.4,.3,2.3,x,3.5,z,'#8d6a48');
+function gopuram(x,z,w,tiers,open){if(open){for(const d of[-1,1])B((w-4)/2,3.4,2,x+d*(w+4)/4,1.7,z,'#c09874',{t:granite});B(4,.4,2,x,3.2,z,'#c9a076',{t:frieze})}
+  else{B(w,3.4,2,x,1.7,z,'#c09874',{t:granite});B(w*.3,2.4,.2,x,1.2,z+1.05,'#2a1a10')}B(w+.4,.3,2.3,x,3.5,z,'#8d6a48');
   let y=3.65,s=w*.94;for(let k=0;k<tiers;k++){const h=1.15-k*.05,col=k%2?'#d8b48a':'#caa078';B(s,h,1.8-k*.12,x,y+h/2,z,col);B(s+.3,.14,2-k*.12,x,y+h,z,'#9a7050');
     const n=Math.max(3,s/.75|0);for(let i=0;i<n;i++){const px=x-s/2+s*(i+.5)/n,fz=z+(1.8-k*.12)/2+.03;B(.3,h*.6,.06,px,y+h*.4,fz,'#5f3f28');S(.1,px,y+h*.52,fz+.05,'#e6c9a0');C(.06,.11,h*.3,px,y+h*.28,fz+.05,'#e6c9a0');S(.17,px,y+h*.78,fz,'#b88a60',{s:[1,.6,.5]})}
     y+=h+.07;s*=.87}
@@ -125,6 +126,7 @@ function scenery(){G=new THREE.Group();live=[];
   // paved street with carved kerbs, and stepping blocks over the temple pond
   for(const q of L.p){const w=q.b-q.a,c=(q.a+q.b)/2;if(q.t==='g'){B(w,.5,7.4,c,-.25,0,'#d9c2a0',{t:paving});for(const z of[-3.8,3.8])B(w,.5,.3,c,-.1,z,'#d2ac80',{t:frieze})}
     else{B(w,.5,3.4,c,-.25,0,'#c9a076',{t:frieze});C(.4,.5,2,c,-1.4,0,'#8d6a48',{n:8});T(.5,.07,c,.02,0,'#e8b84a',{r:[1.57,0,0]})}}
+  for(const[a,b]of[[-130,-6],[143.6,260]]){B(b-a,.5,7.4,(a+b)/2,-.26,0,'#d9c2a0',{t:paving});B(b-a,1,80,(a+b)/2,-.8,0,'#b48a5c')}
   for(const[a,b]of[[-40,76],[87.6,170]])for(const z of[-19,19])B(b-a,1,30,(a+b)/2,-.75,z,'#b48a5c');
   // pushkarani: stone steps going down to the water, little shrines around it
   B(11.8,.2,34,81.8,-1.25,0,'#2f7f86');for(const s of[-1,1])for(let k=0;k<5;k++){B(11.8,.28,1,81.8,-.14-k*.24,s*(8-k),'#c49a70',{t:granite})}
@@ -143,7 +145,7 @@ function scenery(){G=new THREE.Group();live=[];
   // flower strings, saffron flags and arches over the street
   for(let x=2;x<72;x+=7){for(let z=-4;z<=4;z+=.3){const y=6.4-Math.cos(z/4*1.57)*.6;S(.09,x,y,z,(z*3.4|0)%2?'#ff9a00':'#ffd000')}for(let z=-3;z<=3;z+=1.5)C(0,.22,.4,x,5.55+z*z*.05,z,(z|0)%2?'#b8261c':'#1f7a6a',{r:[Math.PI,0,0],n:4})}
   // the great temple at the end of the street
-  {const prev=G,g=new THREE.Group();G=g;gopuram(0,0,13,9);for(const d of[-5,-3,3,5]){pillar(d,2,5);S(.3,d,5.4,2,'#e8b84a')}for(let i=0;i<5;i++)B(6-i*.4,.16,.5,0,.05,3.4-i*.45,'#d2ac80',{t:frieze});for(let i=-9;i<=9;i++)S(.14,i*.33,3.35+Math.cos(i/6)*.4,1.2,'#ff9a00');
+  {const prev=G,g=new THREE.Group();G=g;gopuram(0,0,13,9,true);for(const d of[-5,-3,3,5]){pillar(d,2,5);S(.3,d,5.4,2,'#e8b84a')}for(let i=0;i<5;i++)B(6-i*.4,.16,.5,0,.05,3.4-i*.45,'#d2ac80',{t:frieze});for(let i=-9;i<=9;i++)S(.14,i*.33,3.35+Math.cos(i/6)*.4,1.2,'#ff9a00');
     g.position.set(134,-.1,0);g.rotation.y=-Math.PI/2;prev.add(g);G=prev}
   // brass lamps and mango-leaf torans along the street
   for(let x=5,i=0;x<130;x+=5.5,i++){if(x>73&&x<90)continue;
