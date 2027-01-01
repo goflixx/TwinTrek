@@ -1,8 +1,8 @@
 window.TwinTrekMaleCharacter = {
-  shirt: '#1d1f25',
+  shirt: '#2f86e0',
   hair: '#4a2511',
-  pants: '#22242b',
-  shin: '#5d606a',
+  pants: '#46648c',
+  shin: '#46648c',
   bag: '#e8a21a',
   lowerPart: 'pants',
   lowerTop: .2,
@@ -10,13 +10,14 @@ window.TwinTrekMaleCharacter = {
   lowerHeight: .2,
   lowerY: .76,
   lowerColor: 'pants',
-  iris: '#6e4a24',
-  lash: .0075,
-  brow: .0105,
-  lip: '#a95a4e',
-  lipLight: '#c27266',
+  iris: '#7a3f18',
+  jaw: .1,
+  lash: .008,
+  brow: .0128,
+  lip: '#c97a62',
+  lipLight: '#d8907a',
   lipHighlight: '#d68f83',
-  shoes: '#1b1c21',
+  shoes: '#a8342e',
   shoeBase: true,
   decorateEye() {},
   buildHair({head,add,dome,THREE,hair,cap}) {
@@ -25,7 +26,6 @@ window.TwinTrekMaleCharacter = {
     head.children.forEach(m => {
       if (m.geometry&&m.geometry.parameters&&(m.geometry.parameters.radius===.288)) m.userData.hair=0;
     });
-    if(cap)return;
     head.children.filter(m=>m.userData.hair===0).forEach(m=>head.remove(m));
     const line=[[0,.86],[.4,.83],[.8,.98],[1.08,1.12],[1.3,1.6],[1.48,1.34],[1.75,1.36],[2.1,1.92],[3.1416,2.12]];
     const edge=a=>{
@@ -35,9 +35,9 @@ window.TwinTrekMaleCharacter = {
     const A=160,R=44,pos=[],uv=[],ix=[];
     for(let j=0;j<=R;j++)for(let i=0;i<=A;i++){
       const a=i/A*6.2832-3.1416,u=j/R,t=u*edge(a),fade=Math.sqrt(1-Math.pow(u,5));
-      const quiff=.105*Math.exp(-Math.pow((t-.6)/.4,2))*Math.pow(Math.max(0,Math.cos((a-.3)*.8)),2);
+      const quiff=(cap?0:.105)*Math.exp(-Math.pow((t-.6)/.4,2))*Math.pow(Math.max(0,Math.cos((a-.3)*.8)),2);
       const lock=Math.pow(Math.abs(Math.sin(a*6.5-t*4.2+Math.sin(t*3))),.45),side=1-.6*Math.min(1,Math.max(0,Math.abs(a)-.8))*Math.min(1,Math.max(0,t-.6));
-      const r=.277+fade*(.014+quiff+lock*.02*side*Math.min(1,t*2.5));
+      const r=.277+fade*(.014+quiff+lock*(cap?.008:.02)*side*Math.min(1,t*2.5));
       pos.push(Math.sin(t)*Math.sin(a)*r+quiff*.28*fade,.268+Math.cos(t)*r*1.06,Math.sin(t)*Math.cos(a)*r-.006+quiff*.18*fade);
       uv.push(i/A*3,1-u);
     }
