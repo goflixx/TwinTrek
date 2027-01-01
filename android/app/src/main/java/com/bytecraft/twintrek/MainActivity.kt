@@ -582,6 +582,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // show the page as soon as it draws, so the opening scene plays while the game loads
+        override fun onPageCommitVisible(view: WebView?, url: String?) {
+            super.onPageCommitVisible(view, url)
+            if (!hasMainFrameError) {
+                hideLoadingOverlay()
+            }
+        }
+
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
             cancelInitialLoadTimeout()
