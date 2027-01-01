@@ -36,7 +36,7 @@ function run(dt){const who=byKid();who.forEach((p,i)=>{if(press[i])use(i)});
 let Z=[-.7,.7],friendZ=null,cam=null,zsent=0;const zk={l:0,r:0};
 const pad=document.createElement('div');pad.hidden=true;document.body.append(pad);
 const pads=on=>{for(const id of['l','r'])$(id).style.visibility=on?'hidden':''};
-for(const[txt,x,y,o,k]of[['▲',70,78,keys,'r'],['◀',4,10,zk,'l'],['▼',70,10,keys,'l'],['▶',136,10,zk,'r']]){const b=document.createElement('button');b.textContent=txt;
+for(const[txt,x,y,o,k]of[['▲',70,78,keys,'r'],['◀',4,10,zk,'l'],['▼',70,10,keys,'l'],['▶',136,10,zk,'r']]){const b=document.createElement('button');b.textContent=txt;b.className='hpad';
   b.style.cssText=`position:fixed;z-index:5;left:calc(${x+8}px + env(safe-area-inset-left,0px));bottom:calc(${y}px + env(safe-area-inset-bottom,0px));width:62px;height:62px;border-radius:50%;border:1px solid #ffffff55;background:#10242bcc;color:#fff;font-size:22px;touch-action:none;user-select:none`;
   const set=v=>e=>{e.preventDefault();o[k]=v};b.addEventListener('pointerdown',set(1));for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,set(0));b.addEventListener('contextmenu',e=>e.preventDefault());pad.append(b)}
 const KEY={ArrowUp:[keys,'r'],ArrowDown:[keys,'l'],ArrowLeft:[zk,'l'],ArrowRight:[zk,'r']};
