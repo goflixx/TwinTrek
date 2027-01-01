@@ -6,7 +6,7 @@
   box.id = 'intro';
   box.style.cssText = 'position:fixed;inset:0;z-index:100;background:#0b1030;transition:opacity .6s;touch-action:none';
   bg.style.cssText = cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
-  shade.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 62%,#04122855 100%)';
+  shade.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 55% 45%,transparent 55%,#04122877 100%)';
   const hint = document.createElement('div'); hint.textContent = 'Tap to skip';
   hint.style.cssText = 'position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));padding:6px 14px;border-radius:20px;background:#0b103099;color:#fff;font:600 13px system-ui,sans-serif';
   box.append(bg, cv, shade, hint); (document.body || document.documentElement).appendChild(box);
@@ -27,10 +27,10 @@
     [.92, [[.18,0],[.86,0],[.86,.24],[.3,.24],[.26,.3],[.26,.4],[.92,.4],[.92,.8],[.72,1.02],[.2,1.02],[0,.8],[0,.2]]],
     [.96, [[0,0],[0,1.4],[.26,1.4],[.26,.64],[.6,1],[.94,1],[.55,.58],[.96,0],[.65,0],[.36,.41],[.26,.31],[.26,0]]]];
   const S2 = .92, GAP = .19, clamp01 = v => Math.max(0, Math.min(1, v)), TOTAL = GLYPHS.reduce((n, q) => n + q[0] + GAP, -GAP) * S2;
-  const shape = pts => {   // every corner rounded off
+  const shape = pts => {   // corners only barely eased
     const sh = new THREE.Shape(), n = pts.length;
     pts.forEach((p, i) => {
-      const cutAt = q => { const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy), u = Math.min(.11, d * .45) / d; return [p[0] + dx * u, p[1] + dy * u]; };
+      const cutAt = q => { const dx = q[0] - p[0], dy = q[1] - p[1], d = Math.hypot(dx, dy), u = Math.min(.025, d * .45) / d; return [p[0] + dx * u, p[1] + dy * u]; };
       const a = cutAt(pts[(i + n - 1) % n]), b = cutAt(pts[(i + 1) % n]);
       i ? sh.lineTo(...a) : sh.moveTo(...a); sh.quadraticCurveTo(p[0], p[1], ...b);
     });
@@ -56,37 +56,37 @@
     const wood = (base, grain) => {   // painted grain, knots and all
       const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), q = c.getContext('2d');
       q.fillStyle = base; q.fillRect(0, 0, 256, 256); q.strokeStyle = grain;
-      for (let i = 0; i < 70; i++) { const y = i * 3.7; q.globalAlpha = .18 + (i * 37 % 10) / 22; q.lineWidth = 1 + i % 3; q.beginPath(); q.moveTo(0, y);
+      for (let i = 0; i < 48; i++) { const y = i * 5.4; q.globalAlpha = .08 + (i * 37 % 10) / 45; q.lineWidth = 1 + i % 2; q.beginPath(); q.moveTo(0, y);
         q.bezierCurveTo(70, y + Math.sin(i) * 9, 180, y - Math.cos(i * 2) * 9, 256, y); q.stroke(); }
-      q.globalAlpha = .7; for (const [kx, ky] of [[60, 70], [190, 180]]) for (let r = 2; r < 14; r += 3) { q.lineWidth = 1.5; q.beginPath(); q.ellipse(kx, ky, r * 2, r, 0, 0, 7); q.stroke(); }
       const tx = new THREE.CanvasTexture(c); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4; return tx;
     };
     const timber = (map, color) => new THREE.MeshStandardMaterial({ map, color, roughness: .75, metalness: 0 });
-    const oak = wood('#e3b778', '#8a5524'), teak = wood('#c9752f', '#6a3410'), walnut = wood('#6e4424', '#2c1708');
-    const steel = new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: .7, roughness: .3, emissive: '#30343a' }), slot = new THREE.MeshBasicMaterial({ color: '#3a3f46' });
+    const oak = wood('#ecd2a4', '#8f6a3c'), teak = wood('#c98a3e', '#6b3d12'), walnut = wood('#6e4424', '#2c1708');
+    const steel = new THREE.MeshStandardMaterial({ color: '#a8916a', metalness: .8, roughness: .35, emissive: '#241a0a' }), slot = new THREE.MeshBasicMaterial({ color: '#2a1e0c' });
     const screw = (parent, px, py, pz, turn) => {
-      const head = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .035, 16), steel); head.rotation.x = Math.PI / 2; head.position.set(px, py, pz); parent.add(head);
-      for (const a of [0, Math.PI / 2]) { const cut = new THREE.Mesh(new THREE.BoxGeometry(.06, .012, .006), slot); cut.rotation.z = a + turn; cut.position.set(px, py, pz + .019); parent.add(cut); }
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(.027, .033, .025, 20), steel); head.rotation.x = Math.PI / 2; head.position.set(px, py, pz); parent.add(head);
+      for (const a of [0, Math.PI / 2]) { const cut = new THREE.Mesh(new THREE.BoxGeometry(.036, .007, .006), slot); cut.rotation.z = a + turn; cut.position.set(px, py, pz + .014); parent.add(cut); }
     };
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(TOTAL + .7, .2, .62), timber(walnut, '#ffffff'));
-    plank.position.set(0, -.1, 0); plank.castShadow = plank.receiveShadow = true; sc.add(plank);
-    floor.position.y = -.21;
-    for (const end of [-1, 1]) for (const dy of [-.06, -.14]) screw(sc, end * (TOTAL / 2 + .24), dy, .315, dy * 20);
-    const SCREWS = [[[.12,1.27],[.88,1.27],[.5,.16]], [[.2,.85],[1.2,.85]], [[.14,.15],[.14,.85]], [[.13,.15],[.73,.15]], [[.12,1.27],[.88,1.27],[.5,.16]], [[.13,.15],[.13,.84]], [[.13,.5],[.72,.12]], [[.13,1.26],[.13,.15]]];
+    const SCREWS = [[[.13,1.27],[.87,1.27]], [[.18,.88],[1.22,.88]], [[.14,.15]], [[.13,.15],[.73,.15]], [[.13,1.27],[.87,1.27]], [[.13,.15]], [[.13,.5]], [[.13,1.26],[.13,.15]]];
     let x = -TOTAL / 2;
     letters = GLYPHS.map(([w, ...parts], i) => {
       const holder = new THREE.Group(), gold = i > 3;
-      const face = timber(gold ? teak : oak, '#ffffff'), edge = timber(walnut, '#d9a878');
+      const face = timber(gold ? teak : oak, '#ffffff'); face.vertexColors = true; const edge = timber(walnut, '#d9a878');
       for (const pts of parts) {
         const sh = shape(pts);
         if (i === 6) sh.holes.push(new THREE.Path([[.26,.6],[.66,.6],[.66,.78],[.26,.78]].map(p => new THREE.Vector2(...p))));
-        const geo = new THREE.ExtrudeGeometry(sh, { depth: .24, bevelEnabled: true, bevelThickness: .07, bevelSize: .03, bevelSegments: 5, curveSegments: 10 });
+        const geo = new THREE.ExtrudeGeometry(sh, { depth: .24, bevelEnabled: true, bevelThickness: .035, bevelSize: .022, bevelSegments: 1, curveSegments: 10 });
+        const pos = geo.attributes.position, cols = [];
+        for (let v = 0; v < pos.count; v++) { const k = .74 + .26 * clamp01(pos.getY(v) / 1.2); cols.push(k, k * .98, k * .95); }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
         const m = new THREE.Mesh(geo, [face, edge]); m.position.set(-w / 2, 0, -.12); m.castShadow = true; holder.add(m);
-        const rimGeo = new THREE.ExtrudeGeometry(sh, { depth: .12, bevelEnabled: true, bevelThickness: .03, bevelSize: .085, bevelSegments: 3, curveSegments: 10 });
-        const rim2 = new THREE.Mesh(rimGeo, timber(walnut, '#9a7050')); rim2.position.set(-w / 2, 0, -.2); holder.add(rim2);
+        const trim = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: true, bevelThickness: .02, bevelSize: .042, bevelSegments: 1, curveSegments: 10 }),
+          new THREE.MeshStandardMaterial({ color: '#f6e7c1', roughness: .4, emissive: '#241c0a' }));
+        trim.position.set(-w / 2, 0, -.13); holder.add(trim);
+        const rimGeo = new THREE.ExtrudeGeometry(sh, { depth: .12, bevelEnabled: true, bevelThickness: .02, bevelSize: .075, bevelSegments: 1, curveSegments: 10 });
+        const rim2 = new THREE.Mesh(rimGeo, timber(walnut, '#6f4e36')); rim2.position.set(-w / 2, 0, -.2); holder.add(rim2);
       }
-      SCREWS[i].forEach(([px, py], n) => screw(holder, px - w / 2, py, .2, i * 1.3 + n));
-      screw(sc, x + w * S2 / 2, -.1, .315, i);   // pins the letter to the plank
+      SCREWS[i].forEach(([px, py], n) => screw(holder, px - w / 2, py, .17, i * 1.3 + n));
       holder.scale.setScalar(S2); holder.position.x = x + w * S2 / 2; holder.userData = { home: holder.position.x, half: w * S2 / 2 }; x += (w + GAP) * S2; sc.add(holder);
       return holder;
     });
@@ -111,58 +111,88 @@
   // daytime trail, painted once per screen size; clouds, birds, butterflies and the near grass move
   const layer = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
   const puff = (c, x, y, r, col, a) => { const q = c.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(.6, `rgba(${col},${a * .6})`); q.addColorStop(1, `rgba(${col},0)`); c.fillStyle = q; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
-  const clouds = Array.from({ length: 4 }, (_, n) => {   // soft heaps: shaded underneath, sunlit on top
-    const cv2 = layer(420, 200), c = cv2.getContext('2d');
-    for (const [col, dy, a, shrink] of [['150,175,205', 14, .8, 1], ['226,236,248', 0, .85, .92], ['255,255,255', -12, .9, .66]])
-      for (let i = 0; i < 46; i++) { const u = rnd(i + n * 60), x = 70 + u * 280, top = Math.sin(u * Math.PI); puff(c, x, 135 - rnd(i + n * 9 + 3) * top * 80 + dy, (18 + rnd(i + n) * 34 * top) * shrink, col, a); }
-    return cv2;
+  // smooth fractal noise for clouds and rock
+  const hash = (x, y) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+    return mix(mix(hash(i, j), hash(i + 1, j), a), mix(hash(i, j + 1), hash(i + 1, j + 1), a), b); };
+  const fbm = (x, y, n = 5) => { let sum = 0, amp = .5; for (let i = 0; i < n; i++) { sum += noise(x, y) * amp; x *= 2.03; y *= 2.03; amp *= .5; } return sum; };
+  const clouds = Array.from({ length: 4 }, (_, n) => {
+    const cv2 = layer(420, 200), c = cv2.getContext('2d'), im = c.createImageData(420, 200), d = im.data;
+    const density = (x, y) => fbm(x / 55 + n * 13, y / 42) * 1.9 - .55 - Math.hypot((x - 210) / 190, (y - 115) / (y > 115 ? 42 : 95)) * .85;
+    for (let y = 0; y < 200; y++) for (let x = 0; x < 420; x++) {
+      const q = density(x, y); if (q <= 0) continue;
+      const lit = clamp(.62 + (q - density(x - 7, y - 14)) * 1.6), k = (y * 420 + x) * 4;
+      d[k] = mix(150, 255, lit); d[k + 1] = mix(172, 253, lit); d[k + 2] = mix(204, 250, lit); d[k + 3] = clamp(q * 3.2) * 240;
+    }
+    c.putImageData(im, 0, 0); return cv2;
   });
   let blades = [];
   const blade = (c, x, y, len, bend, col, wid) => { c.strokeStyle = col; c.lineWidth = wid; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + bend * .2, y - len * .65, x + bend, y - len); c.stroke(); };
+  // one real leaf: pointed blade, shaded half, midrib and stalk
+  const leaf = (c, x, y, len, a, col) => {
+    c.save(); c.translate(x, y); c.rotate(a); const half = len * .34;
+    c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(len * .2, -half, len * .65, -half * .9, len, 0); c.bezierCurveTo(len * .65, half * .9, len * .2, half, 0, 0); c.fill();
+    c.fillStyle = 'rgba(8,40,8,.22)'; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(len * .2, half, len * .65, half * .9, len, 0); c.fill();
+    c.strokeStyle = 'rgba(232,248,170,.55)'; c.lineWidth = Math.max(.5, len * .045); c.beginPath(); c.moveTo(-len * .18, 0); c.lineTo(len * .85, 0); c.stroke();
+    c.restore();
+  };
+  // a tapered grass blade: lit on one side, shaded on the other
+  const grass = (c, x, y, len, bend, wid, lit, dark) => {
+    const tx = x + bend, ty = y - len, mx = x + bend * .25, my = y - len * .65;
+    c.fillStyle = lit; c.beginPath(); c.moveTo(x - wid, y); c.quadraticCurveTo(mx - wid * .6, my, tx, ty); c.quadraticCurveTo(mx, my, x, y); c.fill();
+    c.fillStyle = dark; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx, my, tx, ty); c.quadraticCurveTo(mx + wid * .6, my, x + wid, y); c.fill();
+  };
+  // soft oval shadow that fades into the ground
+  const shadow = (c, x, y, rx, ry, a) => { c.save(); c.translate(x, y); c.scale(1, ry / rx); puff(c, 0, 0, rx, '8,34,10', a); c.restore(); };
+  const TONES = [['#b4dd63', '#79b23c'], ['#8cc84a', '#55932f'], ['#6aac39', '#3b7627'], ['#c6df74', '#8fb046'], ['#54962f', '#2b5c20']];
   function paint(w, h, gy) {
     still.width = w; still.height = h; const c = still.getContext('2d'), hz = gy - h * .12; c.lineCap = 'round';
     const fill = (stops, y0, y1) => { const q = c.createLinearGradient(0, y0, 0, y1); stops.forEach((col, i) => q.addColorStop(i / (stops.length - 1), col)); return q; };
     const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.fill(); };
     c.fillStyle = fill(['#14509f', '#4f9be0', '#9fd0f5', '#e8f6ff'], 0, hz); c.fillRect(0, 0, w, h);
     puff(c, w * .8, h * .14, h * .55, '255,232,170', .55); puff(c, w * .8, h * .14, h * .09, '255,255,245', 1);
-    // two rows of rocky ranges: jagged ridges, shaded faces, snow that follows the ridge, haze at the foot
-    for (const [row, base, amp, lit, dark] of [[0, hz - h * .03, .34, '#90abd0', '#7391bd'], [1, hz + h * .02, .24, '#6c87ad', '#4d688f']]) {
-      const ridge = [];
-      // fractal ridge: split each stretch and nudge the middle, again and again
-      let pts = Array.from({ length: row ? 11 : 7 }, (_, i) => { const n = row ? 10 : 6; return [-10 + (w + 30) * i / n, base - h * amp * (i % 2 ? .65 + rnd(i + row * 31) * .4 : .22 + rnd(i + row * 47) * .22)]; });
-      for (let d = 0, jag = h * amp * .2; d < 6; d++, jag *= .52) pts = pts.flatMap((p, i) => { const q = pts[i + 1]; return q ? [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + (rnd(i * 13 + d * 101 + row) - .5) * jag * 2]] : [p]; });
-      ridge.push(...pts);
-      poly([[-10, h], ...ridge, [w + 14, h]], lit);
-      for (let i = 1; i < ridge.length - 1; i++) {
-        const [x, y] = ridge[i];
-        if (y < ridge[i - 1][1] && y <= ridge[i + 1][1]) poly([[x, y], [x + h * .09, base], [x + h * .015, base], [x - h * .004, y + h * .07]], dark);
+    const mw = Math.ceil(w / 2), mh = Math.ceil((hz + h * .05) / 2), land = layer(mw, mh), lc = land.getContext('2d');
+    for (const [row, base, amp, haze] of [[0, hz - h * .01, .4, .3], [1, hz + h * .035, .25, .05]]) {
+      const im = lc.createImageData(mw, mh), d = im.data, H = h / 2;
+      for (let x = 0; x < mw; x++) {
+        const u = x / H, peak = 1 - Math.abs(fbm(u * (row ? 2.6 : 1.7) + row * 7.3, row * 3.1) * 2 - 1);
+        const top = base / 2 - H * amp * clamp(peak * peak * 1.15 - .08 + (fbm(u * 11, row + 9) - .5) * .22);
+        for (let y = Math.max(0, Math.floor(top)); y < mh; y++) {
+          const v = y / H, depth = v - top / H, wx = u * 9 + fbm(u * 5, v * 5, 3) * 2.2 + depth * (noise(u * 3, row) - .5) * 14;
+          const rock = z => 1 - Math.abs(fbm(z, v * 4.5 + row * 5, 4) * 2 - 1), a = rock(wx), light = clamp(.5 + (a - rock(wx + .09)) * 4.2), grain = fbm(u * 70, v * 70, 3);
+          const snow = clamp((.065 - depth + (a - .72) * .22 + (grain - .5) * .12) * 22) * (row ? .85 : 1);
+          const sky = [186, 214, 240], stone = [mix(52, 162, light), mix(62, 152, light), mix(92, 146, light)], white = [mix(148, 255, light), mix(178, 250, light), mix(220, 244, light)];
+          const mist = clamp(haze + clamp((v * H - base / 2 + H * .14) / (H * .15)) * .6), k = (y * mw + x) * 4;
+          for (let n = 0; n < 3; n++) d[k + n] = mix(mix(stone[n] * (.82 + grain * .36), white[n], snow), sky[n], mist);
+          d[k + 3] = clamp(y - top + 1) * 255;
+        }
       }
-      // snow: everything inside the range above a ragged snow line, so the caps follow the ridge
-      c.save(); c.beginPath(); c.moveTo(-10, h); ridge.forEach(p => c.lineTo(...p)); c.lineTo(w + 14, h); c.clip();
-      const snow = [[-10, 0], [w + 14, 0]];
-      for (let x = w + 14; x >= -10; x -= 9) snow.push([x, base - h * amp * .6 + (rnd(x + row) - .5) * h * .035 + (x % 2 ? h * .012 : 0)]);
-      poly(snow, '#f5faff');
-      for (let i = 1; i < ridge.length - 1; i++) { const [x, y] = ridge[i]; if (y < ridge[i - 1][1] && y <= ridge[i + 1][1]) poly([[x, y], [x + h * .07, base - h * amp * .5], [x + h * .01, base - h * amp * .55], [x - h * .003, y + h * .05]], '#c3d6ee'); }
-      c.restore();
-      c.save(); c.beginPath(); c.moveTo(-10, h); ridge.forEach(p => c.lineTo(...p)); c.lineTo(w + 14, h); c.clip();
-      for (let i = 0; i < 1100; i++) { const p = ridge[(i * 7) % ridge.length], y = p[1] + rnd(i + row * 9) ** 2 * h * amp, dir = rnd(i + 2) - .5;
-        c.strokeStyle = i % 3 ? 'rgba(35,55,90,.2)' : 'rgba(255,255,255,.28)'; c.lineWidth = 1 + rnd(i) * 1.6; c.beginPath(); c.moveTo(p[0], y); c.lineTo(p[0] + dir * 14, y + 6 + rnd(i + 4) * 20); c.stroke(); }
-      c.restore();
-      c.fillStyle = fill(['#dcefff00', '#dcefffcc'], base - h * .13, base); c.fillRect(0, base - h * .13, w, h * .16);
+      const part = layer(mw, mh); part.getContext('2d').putImageData(im, 0, 0); lc.drawImage(part, 0, 0);
     }
+    c.drawImage(land, 0, 0, mw * 2, mh * 2);
     const pine = (x, y, s, dark, light) => {   // a fir built from many drooping needle strokes
       c.fillStyle = '#5a3a20'; c.fillRect(x - s * .03, y - s * .2, s * .06, s * .22);
       for (let k = 0; k < 15; k++) { const u = k / 15, yy = y - s * (.14 + u * .86), half = s * .27 * (1 - u) + s * .025;
         for (let j = -6; j <= 6; j++) { const dx = j / 6 * half; blade(c, x + dx * .25, yy - s * .05, -s * (.06 + rnd(k * 13 + j + x) * .03), dx * .75, j > 1 ? light : dark, Math.max(1, s * .028)); } }
     };
-    for (const [n, drop, amp, col, count, size, dark, light] of [[0, 0, .075, '#7fb98f', 90, .045, '#437d63', '#5c9a78'], [1, .045, .055, '#56a062', 55, .075, '#25603d', '#3a8550'], [2, .085, .035, '#458f45', 22, .12, '#1c4d2c', '#2f7440']]) {
+    for (const [n, drop, amp, col, count, size, dark, light] of [[0, 0, .075, '#5f9a76', 520, .045, '#437d63', '#5c9a78'], [1, .045, .055, '#468a50', 130, .075, '#25603d', '#3a8550'], [2, .085, .035, '#458f45', 22, .12, '#1c4d2c', '#2f7440']]) {
       const yAt = x => hz + h * drop - h * amp * (.5 + .5 * Math.sin(x / w * (7 + n * 3) + n * 2));
       const pts = [[0, h]]; for (let x = 0; x <= w + 10; x += 10) pts.push([x, yAt(x)]); pts.push([w, h]);
       c.fillStyle = fill([col, '#3c7d39'], hz - h * .06, gy); c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.fill();
-      for (let i = 0; i < count; i++) { const x = rnd(i + n * 97) * w; if (n && Math.abs(x / w - .5) < .33) continue; pine(x, yAt(x) + h * (.01 + rnd(i + 31) * .025), h * size * (.65 + rnd(i + 5) * .7), dark, light); }
+      for (let i = 0; i < count; i++) { const x = rnd(i + n * 97) * w; if (n > 1 && Math.abs(x / w - .5) < .33) continue; pine(x, yAt(x) + h * (.01 + rnd(i + 31) * .025), h * size * (.65 + rnd(i + 5) * .7), dark, light); }
+      if (n < 2) for (let i = 0; i < 14; i++) { c.save(); c.translate(rnd(i + n * 51) * w, hz + h * (.015 + drop) + rnd(i + 8) * h * .02); c.scale(1, .16); puff(c, 0, 0, h * (.1 + rnd(i) * .14), '222,238,248', .34); c.restore(); }
     }
     c.fillStyle = fill(['#86c94c', '#4d9a34', '#1f5424'], gy - h * .04, h); c.fillRect(0, gy - h * .03, w, h);
-    for (let i = 0; i < 2600; i++) { const u = rnd(i + 201), y = gy - h * .025 + u * u * (h - gy + h * .03), len = 3 + u * h * .035; blade(c, rnd(i + 301) * w, y, len, (rnd(i + 401) - .5) * len, ['#a4dc5a', '#6fb53d', '#3f8a2c', '#8ac94a', '#2f7026'][i % 5], .8 + u * 1.6); }
+    // uneven ground: broad patches of shade and sunlight
+    for (let i = 0; i < 46; i++) { const u = rnd(i + 131), y = gy + h * .07 + u * (h - gy - h * .07), r = h * (.04 + u * .09);
+      c.save(); c.translate(rnd(i + 151) * w, y); c.scale(1, .3); puff(c, 0, 0, r, i % 3 ? '12,56,16' : '196,226,96', i % 3 ? .42 : .3); c.restore(); }
+    // clumps drawn far to near, each sitting on its own shadow
+    const clumps = Math.ceil(w * 2.2);
+    for (let i = 0; i < clumps; i++) {
+      const u = (i + rnd(i + 201)) / clumps, y = gy - h * .022 + u ** 1.5 * (h - gy + h * .05), x = rnd(i + 301) * w, len = h * (.006 + u * .036), tone = Math.floor(rnd(i + 5) * 5);
+      if (i % 7 === 0) shadow(c, x + len * .35, y, len * .9, len * .26, .45);
+      for (let k = 0; k < 7; k++) grass(c, x + (k - 3) * len * .11, y + rnd(i + k) * 2, len * (.55 + rnd(i * 7 + k) * .75), (k - 3) * len * .17 + (rnd(i + k * 13) - .5) * len * .5, .5 + len * .05, ...TONES[k % 3 ? tone : (tone + 1) % 5]);
+    }
     // dirt trail with ragged grassy edges and shaded pebbles
     const top = x => gy - h * .02 + Math.sin(x * .013) * h * .006, bot = x => gy + h * .05 + Math.sin(x * .017 + 2) * h * .009, xs = Array.from({ length: Math.ceil(w / 8) + 2 }, (_, i) => i * 8);
     c.fillStyle = fill(['#d9b57c', '#eed39c', '#b08150'], gy - h * .02, gy + h * .055); c.beginPath(); xs.forEach((x, i) => i ? c.lineTo(x, top(x)) : c.moveTo(x, top(x))); [...xs].reverse().forEach(x => c.lineTo(x, bot(x))); c.fill();
@@ -172,6 +202,7 @@
     for (let i = 0; i < w / 3; i++) for (const y of [top(i * 3), bot(i * 3) + 3]) blade(c, i * 3, y + 1, 3 + rnd(i) * 7, (rnd(i + 9) - .5) * 7, i % 2 ? '#5fa836' : '#86c94a', 1.5);
     for (let i = 0; i < 90; i++) {   // daisies and buttercups on stems
       const u = rnd(i + 701), x = rnd(i + 801) * w, y = gy + h * .075 + u * (h - gy - h * .075), s = 2 + u * h * .009;
+      shadow(c, x + s * 1.4, y + s * 3, s * 2.4, s * .8, .5);
       blade(c, x, y + s * 3, s * 3, s * .5, '#3d7f2b', 1.3); c.fillStyle = ['#ffffff', '#ffd83d', '#ff86b0', '#b99cff'][i % 4];
       for (let k = 0; k < 6; k++) { c.beginPath(); c.ellipse(x + s * .5 + Math.cos(k * 1.047) * s, y + Math.sin(k * 1.047) * s * .65, s * .75, s * .4, k * 1.047, 0, 7); c.fill(); }
       c.fillStyle = '#f29f05'; c.beginPath(); c.arc(x + s * .5, y, s * .45, 0, 7); c.fill();
@@ -182,20 +213,28 @@
       const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len, mx = (x + ex) / 2 + (rnd(d * 17 + x) - .5) * len * .3, my = (y + ey) / 2;
       const line = (col, lw, off) => { o.strokeStyle = col; o.lineWidth = lw; o.beginPath(); o.moveTo(x + off, y); o.quadraticCurveTo(mx + off, my, ex + off * .6, ey); o.stroke(); };
       line('#3d2614', wid, 0); line('#6b4526', wid * .65, -wid * .1); line('#9a6c40', wid * .18, -wid * .28);
-      for (let i = 0; i < wid * .7; i++) line('rgba(35,20,8,.45)', 1, (rnd(i + d + x) - .5) * wid * .85);
+      const dx = ex - x, dy = ey - y;
+      for (let i = 0; i < wid * 5; i++) {   // short broken ridges and furrows along the grain
+        const u = rnd(i + d * 7 + x), off = (rnd(i * 3 + y) - .5) * wid * .86, q = 1 - u;
+        const px = q * q * x + 2 * q * u * mx + u * u * ex + off * (1 - u * .35), py = q * q * y + 2 * q * u * my + u * u * ey, k = .05 + rnd(i) * .09;
+        o.strokeStyle = i % 3 ? 'rgba(32,18,6,.6)' : 'rgba(200,154,104,.5)'; o.lineWidth = .7 + rnd(i + 2) * 1.5; o.beginPath(); o.moveTo(px, py); o.quadraticCurveTo(px + dx * k * .5 + (rnd(i + 5) - .5) * 4, py + dy * k * .5, px + dx * k, py + dy * k); o.stroke();
+      }
+      if (d < 2) for (let i = 0; i < 140; i++) { const u = rnd(i + 41 + d), q = 1 - u; o.fillStyle = ['#5f8f2e99', '#86b13f88', '#3f6b2499'][i % 3];
+        o.beginPath(); o.arc(q * q * x + 2 * q * u * mx + u * u * ex - wid * (.28 + rnd(i) * .2), q * q * y + 2 * q * u * my + u * u * ey, .8 + rnd(i + 9) * 2, 0, 7); o.fill(); }
       if (d > 2) tips.push([ex, ey]);
       if (d < 5) for (const [turn, cutLen] of [[-.55, .76], [.5, .72], [.04, .62]]) if (turn !== .04 || d < 3) limb(ex, ey, a + turn + (rnd(d * 5 + ex + turn) - .5) * .35, len * cutLen, wid * .62, d + 1);
     };
     const base = W * .6;
     for (const [dx, wd] of [[-.11, 13], [-.05, 20], [.07, 16], [.13, 10]]) { o.strokeStyle = '#4a2f19'; o.lineWidth = wd * h / 500; o.beginPath(); o.moveTo(base, H * .88); o.quadraticCurveTo(base + dx * W * .4, H * .955, base + dx * W, H * .985); o.stroke(); }
     limb(base, H * .955, -1.59, H * .27, h * .062, 0);
-    // leaves: dark ones underneath, sunlit ones on top, each with its own angle
-    [['#1f5a24', .045, 12], ['#2f7d2c', .018, 11], ['#4fa236', -.006, 9], ['#86c646', -.024, 5], ['#c3e765', -.034, 2]].forEach(([col, lift, per], layerNo) => {
-      o.fillStyle = col;
-      tips.forEach(([x, y], n) => { for (let i = 0; i < per; i++) { const r = rnd(n * 31 + i + layerNo * 977) ** .5 * H * .062, a = rnd(n * 7 + i * 3 + layerNo) * 6.283, s = H * (.006 + rnd(i + n) * .005);
-        o.beginPath(); o.ellipse(x + Math.cos(a) * r, y + Math.sin(a) * r * .8 + lift * H * .5, s * 1.7, s * .8, a * 2 + i, 0, 7); o.fill(); } });
+    for (const [kx, ky, r] of [[.006, .87, .011], [-.008, .77, .007]]) { const x = base + kx * H, y = H * ky;   // knots
+      for (const [col, m] of [['#8a6038', 1.5], ['#3a2210', 1], ['#1c0f06', .45]]) { o.fillStyle = col; o.beginPath(); o.ellipse(x, y, r * h * m * .65, r * h * m, .15, 0, 7); o.fill(); } }
+    // foliage in depth: deep shade behind, sunlit leaves in front, each spray hanging from its twig
+    [['#17421d', .05, 16, .075], ['#25632a', .022, 15, .07], ['#37842f', .002, 12, .064], ['#5aa436', -.016, 8, .054], ['#93c63f', -.03, 4, .045], ['#d2e66a', -.04, 1, .036]].forEach(([col, lift, per, spread], ly) => {
+      tips.forEach(([x, y], n) => { for (let i = 0; i < per; i++) { const q = n * 31 + i + ly * 977, r = rnd(q) ** .5 * H * spread, a = rnd(n * 7 + i * 3 + ly) * 6.283;
+        leaf(o, x + Math.cos(a) * r, y + Math.sin(a) * r * .78 + lift * H * .5, H * (.019 + rnd(q + 5) * .012), 1.57 + (rnd(q + 11) - .5) * 2.6, col); } });
     });
-    blades = Array.from({ length: Math.ceil(w / 5) }, (_, i) => ({ x: i * 5 + rnd(i) * 5, len: h * (.035 + rnd(i + 44) ** 2 * .1) * (Math.abs(i * 5 / w - .5) < .3 ? .6 : 1), col: ['#1d5220', '#2f7a29', '#49952f', '#6cb23c'][i % 4] }));
+    blades = Array.from({ length: Math.ceil(w / 5) }, (_, i) => ({ x: i * 5 + rnd(i) * 5, len: h * (.035 + rnd(i + 44) ** 2 * .1) * (Math.abs(i * 5 / w - .5) < .3 ? .6 : 1), tone: [4, 2, 1, 0][i % 4] }));
   }
   function scenery(w, h, t, gy) {
     if (still.width !== w || still.height !== h) paint(w, h, gy);
@@ -212,12 +251,14 @@
     const tx = w * .935 - tree.width * .6, ty = gy + h * .085 - tree.height * .97;
     g.fillStyle = '#0d2a1255'; g.beginPath(); g.ellipse(tx + tree.width * .58, gy + h * .075, tree.width * .22, h * .022, 0, 0, 7); g.fill();
     g.save(); g.translate(tx, ty + tree.height); g.transform(1, 0, Math.sin(t * 1.4) * .008, 1, 0, 0); g.drawImage(tree, 0, -tree.height); g.restore();
+    const warm = g.createRadialGradient(w * .8, h * .14, 0, w * .8, h * .14, w * .75); warm.addColorStop(0, '#ffcf7a38'); warm.addColorStop(1, '#ffcf7a00'); g.fillStyle = warm; g.fillRect(0, 0, w, h);
     // leaves drifting down from the tree
     for (let i = 0; i < 16; i++) {
       const u = (rnd(i + 90) + t * (.07 + rnd(i) * .05)) % 1, x = w * (.96 - rnd(i + 14) * .2) - u * w * .16 + Math.sin(t * 2 + i) * 14, y = ty + tree.height * .35 + u * (gy + h * .08 - ty - tree.height * .35);
-      g.fillStyle = ['#86c646', '#c3e765', '#e8b23a'][i % 3]; g.beginPath(); g.ellipse(x, y, h * .008, h * .004, t * 2 + i, 0, 7); g.fill();
+      leaf(g, x, y, h * .022, t * 2 + i + Math.sin(t * 3 + i), ['#6fae35', '#a9cf45', '#d89b2c'][i % 3]);
     }
-    blades.forEach((b, i) => blade(g, b.x, h + 3, b.len, Math.sin(t * 1.7 + b.x * .02) * b.len * .16 + (rnd(i + 8) - .5) * b.len * .6, b.col, 2.4));
+    const fade = g.createLinearGradient(0, h * .86, 0, h); fade.addColorStop(0, '#0a260c00'); fade.addColorStop(1, '#0a260c99'); g.fillStyle = fade; g.fillRect(0, h * .86, w, h * .14);
+    blades.forEach((b, i) => { for (let k = 0; k < 3; k++) grass(g, b.x + (k - 1) * 3, h + 4, b.len * (1 - k * .18), Math.sin(t * 1.7 + b.x * .02 + k) * b.len * .14 + (rnd(i + k * 17 + 8) - .5) * b.len * .8, 2.2, ...TONES[k ? b.tone : 4]); });
     for (let i = 0; i < 3; i++) { const x = w * (.14 + i * .34) + Math.sin(t * 1.3 + i * 2) * 35, y = gy + h * (.1 + i * .02) + Math.sin(t * 2.7 + i) * 14, f = 2 + Math.abs(Math.sin(t * 14 + i)) * 6; g.fillStyle = ['#ffb422', '#ff6f91', '#ffffff'][i];
       for (const d of [-1, 1]) { g.beginPath(); g.ellipse(x + d * f * .6, y - 2, f * .6, 5, d * .5, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + d * f * .45, y + 4, f * .4, 3, -d * .5, 0, 7); g.fill(); } }
   }
@@ -311,17 +352,6 @@
         }
       }
     });
-    // hearts rise between the twins once both are settled
-    for (let i = 0; i < 7; i++) {
-      const u = (t - 4.6 - i * .22) / 1.8; if (u <= 0 || u >= 1) continue;
-      const p = new THREE.Vector3((rnd(i + 12) - .5) * 2.4, 1.35 + u * 1.1, 0).project(cam);
-      const hx = (p.x + 1) / 2 * w + Math.sin(u * 7 + i) * 8, hy = (1 - p.y) / 2 * h, s = h * .016 * (.6 + rnd(i) * .6);
-      g.globalAlpha = Math.sin(u * Math.PI); g.fillStyle = i % 2 ? '#ff5d8f' : '#ff8fb1';
-      g.beginPath(); g.moveTo(hx, hy + s);
-      g.bezierCurveTo(hx - s * 2, hy - s * .4, hx - s * .7, hy - s * 1.6, hx, hy - s * .5);
-      g.bezierCurveTo(hx + s * .7, hy - s * 1.6, hx + s * 2, hy - s * .4, hx, hy + s); g.fill();
-      g.globalAlpha = 1;
-    }
     ren.render(sc, cam);
     if (t > 7.2 && document.readyState === 'complete') end();
   }
