@@ -1,7 +1,7 @@
 // Map 6: Hampi, the Stone Kingdom. Carved bazaar street, temple towers, boulder hills and street people.
 (()=>{
-const L=course('Hampi Bazaar','hampi',k=>{k.ground(114,0)});
-L.noDoor=true;L.door=102;L.checks=[{x:-3,y:0},{x:66,y:0}];window.TwinTrekLevels.push(L);
+const L=course('Hampi Bazaar','hampi',k=>{k.ground(82,0);for(const g of[1.2,1.3,1.3]){k.gap(g);k.stone(2.2,0)}k.gap(1.2);k.ground(42,0)});
+L.noDoor=true;L.door=115;L.checks=[{x:-3,y:0},{x:44,y:0},{x:73,y:0},{x:89,y:0}];window.TwinTrekLevels.push(L);
 THEMES.hampi=Object.assign({},THEMES.day,{top:'#3f7fc4',low:'#ffd9a0',fog:'#eecfa6',sun:'#ffdfae',power:.85,hemi:.62,under:'#7a5636',water:'#4f8f86',deep:'#5a3f2a'});
 const mine=()=>LEVELS[level]===L,R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
 const tex=(w,h,draw,rx,ry)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(rx){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry||1)}t.anisotropy=4;return t};
@@ -81,37 +81,49 @@ const oldPlatform=platform;platform=function(q,T,w){if(T!==THEMES.hampi)return o
   const m=new THREE.Group(),o=Object.assign({amp:0,vy:0,ph:0},q,{m,base:q.top,off:0,d:0,dy:0,fell:0,solid:true,timer:0});w.add(m);return o};
 const oldHorizon=horizon;horizon=function(end,T){if(T!==THEMES.hampi)return oldHorizon(end,T)};
 let live=[];
+// build something on one side of the street (s=-1 left, 1 right), turned to face the walkers
+const side=(s,x,d,fn)=>{const prev=G,g=new THREE.Group();G=g;fn();g.position.set(x,0,s*d);g.rotation.y=s>0?Math.PI:0;prev.add(g);G=prev};
+// gold and diamond merchant's counter
+function jewels(i){stall(0,i%3===1?0:i%3);const z=-2.5;B(2.1,.12,.5,0,.68,z,'#5a1030');
+  for(let k=0;k<5;k++){const x=-.8+k*.4;T(.12,.028,x,.82,z,'#ffd24a');T(.08,.02,x,.98,z-.15,'#ffc21a');add(new THREE.OctahedronGeometry(.09),dia,x,.84,z+.18)}
+  for(let k=0;k<7;k++){T(.16,.018,-.9+k*.3,2.0-(k%2)*.12,z-.2,'#ffd24a');add(new THREE.OctahedronGeometry(.06),dia,-.9+k*.3,1.8-(k%2)*.12,z-.18)}
+  for(const x of[-1,1])for(let k=0;k<14;k++)S(.07,x*.95+(R(k)-.5)*.3,.76+(k%4)*.05,z+(R(k+3)-.5)*.3,'#ffc21a')}
+const dia=new THREE.MeshPhongMaterial({color:'#bff4ff',emissive:'#2a6a80',shininess:160,specular:'#fff'});
+const nandi=()=>{B(1.8,.5,1,0,.25,0,'#8d6a48',{t:frieze});S(.6,0,.9,0,'#55504c',{s:[1.25,.8,.8]});S(.3,.75,1.4,0,'#55504c');S(.2,-.2,1.35,0,'#55504c');for(const d of[-.18,.18])C(0,.07,.28,.8,1.72,d,'#d8c8a8');T(.27,.05,.65,1.2,0,'#ffc21a',{r:[0,1.57,.6]})};
+const lampTower=()=>{C(.18,.34,5,0,2.5,0,'#b89068',{n:8});for(let k=0;k<7;k++){const y=.8+k*.6;T(.5-k*.04,.06,0,y,0,'#8d6a48',{r:[1.57,0,0]});for(let i=0;i<6;i++)S(.07,Math.cos(i)*(.5-k*.04),y+.1,Math.sin(i)*(.5-k*.04),'#ffb12a')}S(.25,0,5.2,0,'#e8b84a')};
 function scenery(){G=new THREE.Group();live=[];
-  // street, plinth with the carved frieze, and the town ground behind
-  B(140,.5,6.2,50,-.25,-.4,'#d9c2a0',{t:paving});B(140,1.1,.4,50,-1,2.9,'#d2ac80',{t:frieze});B(140,4,6,50,-3.5,-.4,'#8a6648',{t:granite});B(150,1,34,50,-.75,-20,'#b48a5c');
-  // boulder hills
-  for(let i=0;i<110;i++){const x=-30+R(i)*170,far=R(i+7),z=-22-far*22,r=1.2+R(i+3)*3;boulder(x,r*.4+R(i+5)*far*7,z,r,i);if(i%3===0)boulder(x+r*.6,r*1.5+far*4,z,r*.6,i+200)}
-  gopuram(13,-13,7,7);gopuram(75,-16,5.4,5);gopuram(102,-2.6,5,3);
-  for(let i=0;i<26;i++)palm(-14+i*5.4+R(i)*2,-9-R(i+4)*8,3.4+R(i+9)*2.4);
-  // royal entry at the start: two guardian pillars and a scalloped arch
-  for(const x of[-6,0]){pillar(x,-2,4.4);pillar(x,-3,4.4)}B(7.4,.6,1.6,-3,4.6,-2.5,'#c9a076',{t:frieze});for(let i=0;i<=10;i++)T(.3,.09,-5.7+i*.54,4.15+Math.sin(i/10*Math.PI)*.2,-1.9,'#b48a62');
-  mantapa(3,-4.4,4);mantapa(18,-4.6,3);mantapa(45,-5.2,8);mantapa(68,-4.4,3);mantapa(88,-4.6,4);
-  [5,10,16,21,26].forEach((x,i)=>stall(x,i));chariot(34,-4.2);
-  // royal enclosure walls with lamps
-  for(let x=37;x<100;x+=1.9){B(1.86,1.7,.6,x,.85,-7.2,'#b89470',{t:granite});S(.35,x,1.8,-7.2,'#a47e5c',{s:[1,.8,.8]})}
-  // inscribed stones and banners
-  const ins=(x,z,word)=>{const t=tex(256,192,(g,w,h)=>{g.fillStyle='#6d5a4a';g.fillRect(0,0,w,h);grain(g,w,h,900);g.fillStyle='#ecd9b8';g.textAlign='center';g.font='700 52px sans-serif';g.fillText(word,128,82);g.font='26px sans-serif';for(let i=0;i<3;i++)g.fillText('ಕರ್ನಾಟ ಸಾಮ್ರಾಜ್ಯ',128,122+i*28)});
-    B(1.3,1.5,.18,x,.8,z,'#7c6652');add(new THREE.PlaneGeometry(1.18,1.3),M('#ffffff',t),x,.82,z+.1);C(.65,.65,.18,x,1.55,z,'#7c6652',{r:[Math.PI/2,0,0]})};
-  ins(1.6,-2,'ಹಂಪಿ');ins(29,-2,'ವಿಜಯನಗರ');ins(66.8,-2.2,'ಹೊಯ್ಸಳ');
-  for(const[x,c]of[[2,'#b8261c'],[14,'#e08a12'],[31,'#b8261c'],[44,'#e08a12'],[61,'#b8261c'],[73,'#1f6a5a'],[89,'#b8261c'],[98,'#e08a12']]){C(.05,.06,4.2,x,2.1,-2.3,'#5a3a20');B(.8,1.4,.04,x+.45,3.4,-2.3,c);S(.17,x+.45,3.45,-2.27,'#f2c14e',{s:[1.3,.8,.2]});for(const d of[-.2,.2])C(0,.18,.3,x+.45+d,2.6,-2.3,c,{r:[Math.PI,0,0],n:4});S(.1,x,4.25,-2.3,'#e8b84a')}
-  // flower strings and brass lamps along the street
-  for(let x=4;x<32;x+=.28){const y=3.25-Math.sin((x%5.6)/5.6*Math.PI)*.35;S(.07,x,y,-2.35,(x*3.6|0)%2?'#ff9a00':'#ffd000')}
+  // paved street with carved kerbs, and stepping blocks over the temple pond
+  for(const q of L.p){const w=q.b-q.a,c=(q.a+q.b)/2;if(q.t==='g'){B(w,.5,7.4,c,-.25,0,'#d9c2a0',{t:paving});for(const z of[-3.8,3.8])B(w,.5,.3,c,-.1,z,'#d2ac80',{t:frieze})}
+    else{B(w,.5,3.4,c,-.25,0,'#c9a076',{t:frieze});C(.4,.5,2,c,-1.4,0,'#8d6a48',{n:8});T(.5,.07,c,.02,0,'#e8b84a',{r:[1.57,0,0]})}}
+  for(const[a,b]of[[-40,76],[87.6,170]])for(const z of[-19,19])B(b-a,1,30,(a+b)/2,-.75,z,'#b48a5c');
+  // pushkarani: stone steps going down to the water, little shrines around it
+  B(11.8,.2,34,81.8,-1.25,0,'#2f7f86');for(const s of[-1,1])for(let k=0;k<5;k++){B(11.8,.28,1,81.8,-.14-k*.24,s*(8-k),'#c49a70',{t:granite})}
+  for(const x of[76.2,87.4])for(let k=0;k<4;k++)B(.4,.24,16,x+(x<80?k*.22:-k*.22),-.2-k*.26,0,'#b89068',{t:granite});
+  for(const s of[-1,1]){side(s,81.3,10,()=>mantapa(-2.85,0,4));for(let k=0;k<7;k++)S(.4,77+k*1.4,-1.1,s*(2.6+R(k)*1.2),'#3f8f4a',{s:[1,.08,1]});for(let k=0;k<4;k++)S(.16,78+k*2,-.98,s*(2.8+R(k+4)),'#ff8ab0',{s:[1,.7,1]})}
+  // both sides of the street
+  for(const s of[-1,1]){
+    for(let i=0;i<8;i++)side(s,6+i*4.6+(s>0?2:0),2.2,()=>jewels(i+(s>0?1:0)));
+    for(const x of[4,16,28,40,50,60,91,101])side(s,x,8,()=>mantapa(-2.85,0,4));
+    for(let x=-6;x<118;x+=6.3)if(x<74||x>88)side(s,x,4.3,()=>pillar(0,0,3.8));
+    for(const x of[14,46,78,106])side(s,x,15,()=>gopuram(0,0,6,5));
+    for(const x of[64,97,108])side(s,x,5.5,nandi);
+    for(const x of[92,105])side(s,x,4.6,lampTower);
+    for(let i=0;i<60;i++){const x=-30+i*3.4,r=1.6+R(i+s*5)*3;boulder(x,r*.5+R(i)*3,s*(23+R(i+9)*10),r,i)}
+    for(let i=0;i<18;i++)palm(-8+i*7.4,s*(11+R(i+s)*2),3.6+R(i)*2)}
+  // flower strings, saffron flags and arches over the street
+  for(let x=2;x<72;x+=7){for(let z=-4;z<=4;z+=.3){const y=4.6-Math.cos(z/4*1.57)*.6;S(.09,x,y,z,(z*3.4|0)%2?'#ff9a00':'#ffd000')}for(let z=-3;z<=3;z+=1.5)C(0,.22,.4,x,3.75+z*z*.05,z,(z|0)%2?'#b8261c':'#1f7a6a',{r:[Math.PI,0,0],n:4})}
+  for(const x of[-4,88]){for(const z of[-4.2,4.2])pillar(x,z,5.4);B(1,.8,9.6,x,5.7,0,'#c9a076',{t:frieze});for(let z=-4;z<=4;z+=1){S(.25,x,6.3,z,'#d5ad80',{s:[1,1.5,1]});C(0,.08,.35,x,6.75,z,'#e8b84a')}}
+  // the great temple at the end of the street
+  {const prev=G,g=new THREE.Group();G=g;gopuram(0,0,13,9);for(const d of[-5,-3,3,5]){pillar(d,2,5);S(.3,d,5.4,2,'#e8b84a')}for(let i=0;i<5;i++)B(6-i*.4,.16,.5,0,.05,3.4-i*.45,'#d2ac80',{t:frieze});for(let i=-9;i<=9;i++)S(.14,i*.33,3.35+Math.cos(i/6)*.4,1.2,'#ff9a00');
+    g.position.set(119,-.1,0);g.rotation.y=-Math.PI/2;prev.add(g);G=prev}
   world.add(bake(G));
-  // the people of the bazaar
-  const put=(x,z,o,walk)=>{const p=person(x,z,o);world.add(p);live.push({p,x,walk,ph:o.i*1.7,y:o.y||0})};
-  [[5,-3.4,{w:1,a:'#c0392b',b:'#f2c14e'}],[10,-3.4,{a:'#1f7a6a',b:'#f1e8d8',t:'#d98c1f',sit:1}],[16,-3.4,{w:1,a:'#2a5ca8',b:'#e8b84a'}],[21,-3.4,{a:'#7a2a6a',b:'#f1e8d8',t:'#c0392b'}],[26,-3.4,{w:1,a:'#1f7a4a',b:'#f2c14e'}],
-   [8,-1.9,{a:'#d98c1f',b:'#f1e8d8',t:'#b8261c',hold:1}],[23.5,-2,{w:1,a:'#d94a7a',b:'#f2c14e',pot:1}],[31,-2.1,{a:'#f1e8d8',b:'#e08a12',t:'#f1e8d8'}],[60.9,-2.2,{a:'#9a1f2a',b:'#2a2a4a',t:'#e8b84a',spear:1}],[65.3,-2.2,{a:'#9a1f2a',b:'#2a2a4a',t:'#e8b84a',spear:1}],[93,-2.2,{a:'#f1e8d8',b:'#e08a12',t:'#e08a12',hold:1}]].forEach(([x,z,o],i)=>put(x,z,Object.assign({i},o)));
-  [[12,-2,{w:1,a:'#e08a12',b:'#7a1f2a',pot:1},3.5],[19,-1.9,{a:'#2a5ca8',b:'#f1e8d8',t:'#f2c14e'},2.6],[43,-3,{w:1,a:'#6a2c70',b:'#f2c14e',pot:1},4],[95,-3,{a:'#1f7a6a',b:'#f1e8d8',t:'#c0392b'},3]].forEach(([x,z,o,w],i)=>put(x,z,Object.assign({i:i+2},o),w));
-  const e=elephant(0,-6);world.add(e);live.push({p:e,x:27,walk:4,ph:2,y:0,slow:1})}
-const oldBuild=build;build=function(n){oldBuild(n);live=[];if(!mine())return;coins=coins.filter(c=>c.position.x<44||(world.remove(c),false));scenery()};
+  // happy merchants and shoppers
+  const put=(x,z,o,walk)=>{const p=person(0,0,o);p.position.set(x,0,z);p.rotation.y=walk?1.57:z>0?Math.PI:0;world.add(p);live.push({p,x,walk,ph:o.i*1.7,y:0})};
+  const C1=['#c0392b','#1f7a6a','#2a5ca8','#7a2a6a','#d98c1f','#d94a7a'];
+  for(let i=0;i<24;i++){const s=i%2?1:-1,w=i%3===0;put(5+i*1.55,s*(w?4.4:5.6),{i,w:w?1:0,a:C1[i%6],b:'#f2c14e',t:C1[(i+2)%6],hold:i%2});}
+  for(let i=0;i<8;i++)put(10+i*13,(i%2?1:-1)*3,{i,w:i%2,a:C1[i%6],b:'#f1e8d8',t:'#e08a12',pot:i%2},2.4)}
+const oldBuild=build;build=function(n){oldBuild(n);live=[];if(!mine())return;scenery()};
 const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine())return;
-  for(const a of live){if(a.walk){const w=a.slow?.18:.45,q=t*w+a.ph,v=Math.cos(q);a.p.position.x=a.x+Math.sin(q)*a.walk;a.p.position.y=a.y+Math.abs(Math.sin(t*(a.slow?2:6)+a.ph))*.05;
-      const face=a.slow?(v>0?0:Math.PI):(v>0?1.35:-1.35);a.p.rotation.y+=Math.atan2(Math.sin(face-a.p.rotation.y),Math.cos(face-a.p.rotation.y))*Math.min(1,dt*4)}
-    else a.p.position.y=a.y+Math.sin(t*1.6+a.ph)*.018}};
-window.TwinTrekHampi={granite,frieze,tex,grain,M,bake,pillar:(g,x,z,h)=>{G=g;pillar(x,z,h)},B,C,S,T,add};
+  for(const a of live){if(a.walk){const q=t*.4+a.ph;a.p.position.x=a.x+Math.sin(q)*a.walk;a.p.rotation.y=Math.cos(q)>0?1.57:-1.57}a.p.position.y=Math.abs(Math.sin(t*3+a.ph))*.08}};
+window.TwinTrekHampi={granite,frieze,tex,grain,M,bake,person,elephant:()=>{const p=G;G=new THREE.Group();const e=elephant(0,0);G=p;return e},pillar:(g,x,z,h)=>{G=g;pillar(x,z,h)}};
 })();
