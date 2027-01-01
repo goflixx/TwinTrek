@@ -189,7 +189,7 @@ const ring=(r,t,c,x,y,z,p)=>{const m=add(new THREE.TorusGeometry(r,t,8,28),c,x,y
     lay(k.smile,style.lip,-w,w,x=>mid(x)+.0135*Math.pow(u(x),.75)*(1-.28*Math.exp(-x*x/.0001)),mid,.0012,.0025);
     lay(k.smile,style.lipLight,-w*.82,w*.82,mid,x=>mid(x)-.02*Math.pow(Math.max(0,1-x*x/(w*w*.67)),.7),.0012,.0045);
     lay(k.smile,'#8a4038',-w-.003,w+.003,x=>mid(x)+.0011,x=>mid(x)-.0011,.0026);
-    for(const d of[-1,1])arc([[d*.064,1.547,skinZ(.064,1.547)+.0004],[d*.065,1.539,skinZ(.065,1.539)+.0016],[d*.061,1.533,skinZ(.061,1.533)+.0006]],.0012,'#b56d50',body)}
+  }
   k.mouth=add(ball(.06),'#6b1f1a',0,1.51,.235);const teeth=add(ball(.04),'#fff',0,.016,.04,k.mouth);teeth.scale.set(1,.28,.6);k.flat=add(box(.1,.022,.02),'#8c3a30',0,1.51,.248);k.mouth.visible=k.flat.visible=false;
   // height from the hip, width outwards, width towards the middle, depth
   const THIGH=[[-.37,.062,.062,.062],[-.3,.065,.065,.065],[-.22,.069,.069,.07],[-.14,.074,.074,.077],[-.08,.08,.09,.085],[-.04,.082,.113,.087],[0,.083,.118,.088],[.03,.079,.11,.083]];
@@ -330,9 +330,9 @@ const ring=(r,t,c,x,y,z,p)=>{const m=add(new THREE.TorusGeometry(r,t,8,28),c,x,y
   part='';
   const head=k.head=new THREE.Group();head.position.y=1.432;body.add(head);
   body.children.filter(m=>m!==head&&m.position.y>1.42).forEach(m=>{m.position.y-=1.4;head.add(m)});
-  head.scale.set(1.19,1.12,1.14);
+  head.scale.set(1.04,.98,1);
   const dome=(r,from,len,t0,t1)=>add(new THREE.SphereGeometry(r,32,16,from,len,t0,t1),hair,0,.28,-.015,head);
-  const straw=o.cap?o.cap.startsWith('hat:'):!girl;if(o.cap)part='cap';
+  const straw=!!o.cap&&o.cap.startsWith('hat:');if(o.cap)part='cap';
   style.buildHair({head,add,dome,box,THREE,hair,cap:!!o.cap||straw});
   if(straw){const hat=new THREE.Group();hat.position.set(0,.428,-.012);hat.rotation.set(-.05,0,-.03);head.add(hat);
     const weave=canvasTex(128,g=>{g.fillStyle='#e9b94f';g.fillRect(0,0,128,128);for(let y=0;y<128;y+=6){g.fillStyle='rgba(150,100,30,.35)';g.fillRect(0,y,128,2);for(let x=(y/6%2)*6;x<128;x+=12){g.fillStyle='rgba(255,235,170,.5)';g.fillRect(x,y+2,6,3)}}});
