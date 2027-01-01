@@ -1,7 +1,7 @@
 // Map 6: Hampi, the Stone Kingdom. Carved bazaar street, temple towers, boulder hills and street people.
 (()=>{
-const L=course('Hampi Bazaar','hampi',k=>{k.ground(82,0);for(const g of[1.2,1.3,1.3]){k.gap(g);k.stone(2.2,0)}k.gap(1.2);k.ground(42,0)});
-L.noDoor=true;L.door=115;L.checks=[{x:-3,y:0},{x:44,y:0},{x:73,y:0},{x:89,y:0}];window.TwinTrekLevels.push(L);
+const L=course('Hampi Bazaar','hampi',k=>{k.ground(82,0);for(const g of[1.2,1.3,1.3]){k.gap(g);k.stone(2.2,0)}k.gap(1.2);k.ground(56,0)});
+L.noDoor=true;L.door=130;L.checks=[{x:-3,y:0},{x:44,y:0},{x:73,y:0},{x:89,y:0},{x:100,y:0}];window.TwinTrekLevels.push(L);
 THEMES.hampi=Object.assign({},THEMES.day,{top:'#3f7fc4',low:'#ffd9a0',fog:'#eecfa6',sun:'#ffdfae',power:.85,hemi:.62,under:'#7a5636',water:'#4f8f86',deep:'#5a3f2a'});
 const mine=()=>LEVELS[level]===L,R=n=>{const q=Math.sin(n*91.7)*43758.5;return q-Math.floor(q)};
 const tex=(w,h,draw,rx,ry)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);if(rx){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry||1)}t.anisotropy=4;return t};
@@ -103,8 +103,8 @@ function scenery(){G=new THREE.Group();live=[];
   // both sides of the street
   for(const s of[-1,1]){
     for(let i=0;i<8;i++)side(s,6+i*4.6+(s>0?2:0),2.2,()=>jewels(i+(s>0?1:0)));
-    for(const x of[4,16,28,40,50,60,91,101])side(s,x,8,()=>mantapa(-2.85,0,4));
-    for(let x=-6;x<118;x+=6.3)if(x<74||x>88)side(s,x,4.3,()=>pillar(0,0,3.8));
+    for(const x of[4,16,28,40,50,60,91,101,123,134])side(s,x,8,()=>mantapa(-2.85,0,4));
+    for(let x=-6;x<132;x+=6.3)if(x<74||x>88)side(s,x,4.3,()=>pillar(0,0,3.8));
     for(const x of[14,46,78,106])side(s,x,15,()=>gopuram(0,0,6,5));
     for(const x of[64,97,108])side(s,x,5.5,nandi);
     for(const x of[92,105])side(s,x,4.6,lampTower);
@@ -112,18 +112,17 @@ function scenery(){G=new THREE.Group();live=[];
     for(let i=0;i<18;i++)palm(-8+i*7.4,s*(11+R(i+s)*2),3.6+R(i)*2)}
   // flower strings, saffron flags and arches over the street
   for(let x=2;x<72;x+=7){for(let z=-4;z<=4;z+=.3){const y=6.4-Math.cos(z/4*1.57)*.6;S(.09,x,y,z,(z*3.4|0)%2?'#ff9a00':'#ffd000')}for(let z=-3;z<=3;z+=1.5)C(0,.22,.4,x,5.55+z*z*.05,z,(z|0)%2?'#b8261c':'#1f7a6a',{r:[Math.PI,0,0],n:4})}
-  for(const x of[-4,88]){for(const z of[-4.2,4.2])pillar(x,z,5.4);B(1,.8,9.6,x,5.7,0,'#c9a076',{t:frieze});for(let z=-4;z<=4;z+=1){S(.25,x,6.3,z,'#d5ad80',{s:[1,1.5,1]});C(0,.08,.35,x,6.75,z,'#e8b84a')}}
   // the great temple at the end of the street
   {const prev=G,g=new THREE.Group();G=g;gopuram(0,0,13,9);for(const d of[-5,-3,3,5]){pillar(d,2,5);S(.3,d,5.4,2,'#e8b84a')}for(let i=0;i<5;i++)B(6-i*.4,.16,.5,0,.05,3.4-i*.45,'#d2ac80',{t:frieze});for(let i=-9;i<=9;i++)S(.14,i*.33,3.35+Math.cos(i/6)*.4,1.2,'#ff9a00');
-    g.position.set(119,-.1,0);g.rotation.y=-Math.PI/2;prev.add(g);G=prev}
+    g.position.set(134,-.1,0);g.rotation.y=-Math.PI/2;prev.add(g);G=prev}
   world.add(bake(G));
   // happy merchants and shoppers
   const put=(x,z,o,walk)=>{const p=person(0,0,o);p.position.set(x,0,z);p.rotation.y=walk?1.57:z>0?Math.PI:0;world.add(p);live.push({p,x,walk,ph:o.i*1.7,y:0})};
   const C1=['#c0392b','#1f7a6a','#2a5ca8','#7a2a6a','#d98c1f','#d94a7a'];
   for(let i=0;i<24;i++){const s=i%2?1:-1,w=i%3===0;put(5+i*1.55,s*(w?4.4:5.6),{i,w:w?1:0,a:C1[i%6],b:'#f2c14e',t:C1[(i+2)%6],hold:i%2});}
-  for(let i=0;i<8;i++)put(10+i*13,(i%2?1:-1)*3,{i,w:i%2,a:C1[i%6],b:'#f1e8d8',t:'#e08a12',pot:i%2},2.4)}
+  for(let i=0;i<8;i++)put(10+i*13,(i%2?1:-1)*3.75,{i,w:i%2,a:C1[i%6],b:'#f1e8d8',t:'#e08a12',pot:i%2},2.4)}
 const oldBuild=build;build=function(n){oldBuild(n);live=[];if(!mine())return;scenery()};
 const oldStep=step;step=function(dt,t){oldStep(dt,t);if(!mine())return;
-  for(const a of live){if(a.walk){const q=t*.4+a.ph;a.p.position.x=a.x+Math.sin(q)*a.walk;a.p.rotation.y=Math.cos(q)>0?1.57:-1.57}a.p.position.y=Math.abs(Math.sin(t*3+a.ph))*.08}};
+  for(const a of live){if(a.walk){a.p.position.x=((a.x-t*1.5)%120+120)%120-4;a.p.rotation.y=-1.57;a.p.visible=a.p.position.x<75||a.p.position.x>88}a.p.position.y=Math.abs(Math.sin(t*3+a.ph))*.08}};
 window.TwinTrekHampi={granite,frieze,tex,grain,M,bake,person,elephant:()=>{const p=G;G=new THREE.Group();const e=elephant(0,0);G=p;return e},pillar:(g,x,z,h)=>{G=g;pillar(x,z,h)}};
 })();
