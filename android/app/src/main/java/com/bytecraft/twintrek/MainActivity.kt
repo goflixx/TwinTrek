@@ -17,6 +17,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.Uri
 import android.net.http.SslError
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -51,7 +52,9 @@ import com.google.android.material.button.MaterialButton
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlin.concurrent.thread
+import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * Fullscreen landscape WebView host for TwinTrek (Stage 5: Offline-First Option A).
@@ -103,53 +106,78 @@ class MainActivity : AppCompatActivity() {
     private lateinit var loadingPercent: TextView
     private lateinit var netStatus: TextView
     private var shownPercent = 0
+    private var lastDrawnPercent = -1
+    private var lastShownOnline: Boolean? = null
     private var pagePercent = 0
     private var ticks = 0
     private var readyChecks = 0
+    private var progressTickerRunning = false
+    private var waitingForHome = false
+    private var exitDialog: android.app.Dialog? = null
+    private var reconnectExecutor: ExecutorService? = null
 
     // Moves the bar smoothly: follows the real page progress and never looks stuck.
     private val progressTicker = object : Runnable {
         override fun run() {
-            if (loadingOverlay.visibility != View.VISIBLE) return
+            if (loadingOverlay.visibility != View.VISIBLE) {
+                progressTickerRunning = false
+                return
+            }
             val target = pagePercent * 9 / 10
             if (shownPercent < target) {
-                shownPercent += maxOf(1, (target - shownPercent) / 8)
-            } else if (shownPercent < 95 && ++ticks % 8 == 0) {
+                shownPercent += maxOf(1, (target - shownPercent) / 6)
+            } else if (shownPercent < 95 && ++ticks % 5 == 0) {
                 shownPercent++
             }
-            drawPercent()
-            mainHandler.postDelayed(this, 50L)
+            if (shownPercent != lastDrawnPercent) {
+                drawPercent()
+            }
+            mainHandler.postDelayed(this, PROGRESS_TICK_INTERVAL_MS)
         }
     }
 
     // The loading screen is removed only when the home page is really drawn.
     private val homeReadyCheck = object : Runnable {
         override fun run() {
-            if (isFinishing || isDestroyed || rendererCrashed || hasMainFrameError) return
+            if (isFinishing || isDestroyed || rendererCrashed || hasMainFrameError ||
+                loadingOverlay.visibility != View.VISIBLE
+            ) {
+                waitingForHome = false
+                return
+            }
             webView.evaluateJavascript(HOME_READY_JS) { ready ->
-                if (hasMainFrameError || rendererCrashed) return@evaluateJavascript
-                if (ready == "true" || ++readyChecks > 200) {
+                if (hasMainFrameError || rendererCrashed || loadingOverlay.visibility != View.VISIBLE) {
+                    waitingForHome = false
+                    return@evaluateJavascript
+                }
+                if (ready == "true" || ++readyChecks > MAX_READY_CHECKS) {
+                    waitingForHome = false
                     hideLoadingOverlay()
                 } else {
                     mainHandler.removeCallbacks(this)
-                    mainHandler.postDelayed(this, 100L)
+                    mainHandler.postDelayed(this, HOME_READY_CHECK_INTERVAL_MS)
                 }
             }
         }
     }
 
     private fun waitForHome() {
+        if (waitingForHome || loadingOverlay.visibility != View.VISIBLE) return
+        waitingForHome = true
         readyChecks = 0
         mainHandler.removeCallbacks(homeReadyCheck)
         mainHandler.post(homeReadyCheck)
     }
 
     private fun drawPercent() {
+        lastDrawnPercent = shownPercent
         loadingProgress.progress = shownPercent
         loadingPercent.text = "$shownPercent%"
     }
 
     private fun showNetStatus(online: Boolean) {
+        if (lastShownOnline == online) return
+        lastShownOnline = online
         netStatus.text = if (online) "\u25CF Online" else "\u25CF Offline \u2013 Solo mode"
         netStatus.setTextColor(if (online) 0xFF6EE7A0.toInt() else 0xFFFFB422.toInt())
     }
@@ -231,6 +259,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun getReconnectExecutor(): ExecutorService {
+        return reconnectExecutor ?: Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "twintrek-reconnect").apply { isDaemon = true }
+        }.also { reconnectExecutor = it }
+    }
+
     /** Checks the server quietly, and switches to the live game only when it really answers. */
     private fun tryReconnect() {
         if (!needsReconnect() || isCheckingServer) return
@@ -239,7 +273,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         isCheckingServer = true
-        thread {
+        getReconnectExecutor().execute {
             val serverReady = isServerReady()
             mainHandler.post {
                 isCheckingServer = false
@@ -260,7 +294,15 @@ class MainActivity : AppCompatActivity() {
                 connection.connectTimeout = SERVER_CHECK_TIMEOUT_MS
                 connection.readTimeout = SERVER_CHECK_TIMEOUT_MS
                 connection.useCaches = false
-                connection.responseCode in 200..399
+                connection.instanceFollowRedirects = true
+                val code = connection.responseCode
+                // Close stream promptly so keep-alive connections can be reused without leaking.
+                try {
+                    (if (code >= 400) connection.errorStream else connection.inputStream)?.close()
+                } catch (_: IOException) {
+                    // Ignored.
+                }
+                code in 200..399
             } finally {
                 connection.disconnect()
             }
@@ -306,6 +348,9 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setContentView(R.layout.activity_main)
+        // Remove the window background now that the opaque root container covers the screen,
+        // avoiding a full-screen overdraw pass on every frame during gameplay.
+        window.setBackgroundDrawable(null)
         applyImmersiveFullscreen()
 
         webView = findViewById(R.id.game_webview)
@@ -380,7 +425,13 @@ class MainActivity : AppCompatActivity() {
             setSupportMultipleWindows(false)
         }
 
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // Let Chromium render directly into the hardware-accelerated window without an extra
+        // offscreen View layer copy (reduces GPU memory bandwidth and improves WebGL pacing).
+        webView.setLayerType(View.LAYER_TYPE_NONE, null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Keep the renderer at full priority while visible, waiving it when backgrounded.
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
+        }
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
         // No phone buzz when a game button is held down.
@@ -494,10 +545,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun isTrustedGameUrl(uri: Uri?): Boolean {
         if (uri == null) return false
-        val scheme = uri.scheme?.lowercase() ?: return false
-        val host = uri.host?.lowercase() ?: return false
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return false
         val portOk = uri.port == -1 || uri.port == 443
-        return scheme == "https" && host == BuildConfig.GAME_HOST.lowercase() && portOk
+        return scheme == "https" && host == GAME_HOST_LOWER && portOk
     }
 
     private fun isOnline(): Boolean {
@@ -511,7 +562,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openExternalUri(uri: Uri) {
-        val scheme = uri.scheme?.lowercase() ?: return
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return
         if (scheme != "https" && scheme != "mailto" && scheme != "tel") {
             return
         }
@@ -528,19 +579,28 @@ class MainActivity : AppCompatActivity() {
         if (loadingOverlay.visibility != View.VISIBLE) {
             shownPercent = 0
             pagePercent = 0
+            ticks = 0
+            lastDrawnPercent = -1
             drawPercent()
             loadingOverlay.visibility = View.VISIBLE
         }
         showNetStatus(isOnline() && !isOfflineFallbackActive)
-        mainHandler.removeCallbacks(progressTicker)
-        mainHandler.post(progressTicker)
+        if (!progressTickerRunning) {
+            progressTickerRunning = true
+            mainHandler.removeCallbacks(progressTicker)
+            mainHandler.post(progressTicker)
+        }
     }
 
     private fun hideLoadingOverlay() {
+        progressTickerRunning = false
+        waitingForHome = false
         mainHandler.removeCallbacks(progressTicker)
         mainHandler.removeCallbacks(homeReadyCheck)
-        shownPercent = 100
-        drawPercent()
+        if (shownPercent != 100 || lastDrawnPercent != 100) {
+            shownPercent = 100
+            drawPercent()
+        }
         loadingOverlay.visibility = View.GONE
         if (!hasMainFrameError && customFullscreenView == null) {
             webView.visibility = View.VISIBLE
@@ -664,11 +724,16 @@ class MainActivity : AppCompatActivity() {
         card.addView(row, LinearLayout.LayoutParams(full, wrap).apply { topMargin = px(20) })
 
         dialog.setContentView(card)
-        dialog.setOnDismissListener { applyImmersiveFullscreen() }
+        dialog.setOnDismissListener {
+            if (exitDialog === dialog) exitDialog = null
+            applyImmersiveFullscreen()
+        }
         dialog.window?.setBackgroundDrawable(
             android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
         )
         dialog.window?.setDimAmount(0.7f)
+        exitDialog?.dismiss()
+        exitDialog = dialog
         dialog.show()
         dialog.window?.setLayout(px(360), wrap)
     }
@@ -911,7 +976,12 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         isStarted = true
         registerNetworkCallback()
-        scheduleReconnect(RECONNECT_FIRST_DELAY_MS)
+        if (loadingOverlay.visibility == View.VISIBLE && hasMainFrameError && !isMaintenance && !rendererCrashed) {
+            mainHandler.removeCallbacks(startRetryRunnable)
+            mainHandler.postDelayed(startRetryRunnable, RECONNECT_FIRST_DELAY_MS)
+        } else {
+            scheduleReconnect(RECONNECT_FIRST_DELAY_MS)
+        }
     }
 
     override fun onResume() {
@@ -925,10 +995,23 @@ class MainActivity : AppCompatActivity() {
             mainHandler.removeCallbacks(initialLoadTimeoutRunnable)
             mainHandler.postDelayed(initialLoadTimeoutRunnable, INITIAL_LOAD_TIMEOUT_MS)
         }
+        if (loadingOverlay.visibility == View.VISIBLE && !hasMainFrameError) {
+            if (!progressTickerRunning) {
+                progressTickerRunning = true
+                mainHandler.post(progressTicker)
+            }
+            if (!waitingForHome && !initialOnlineLoadInFlight) {
+                waitForHome()
+            }
+        }
     }
 
     override fun onPause() {
         mainHandler.removeCallbacks(initialLoadTimeoutRunnable)
+        progressTickerRunning = false
+        mainHandler.removeCallbacks(progressTicker)
+        mainHandler.removeCallbacks(homeReadyCheck)
+        waitingForHome = false
         if (!rendererCrashed) {
             webView.onPause()
         }
@@ -939,6 +1022,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         isStarted = false
         mainHandler.removeCallbacks(reconnectRunnable)
+        mainHandler.removeCallbacks(startRetryRunnable)
         unregisterNetworkCallback()
         super.onStop()
     }
@@ -962,7 +1046,13 @@ class MainActivity : AppCompatActivity() {
         cancelInitialLoadTimeout()
         pendingMicRequest?.deny()
         pendingMicRequest = null
+        exitDialog?.dismiss()
+        exitDialog = null
+        progressTickerRunning = false
+        waitingForHome = false
         mainHandler.removeCallbacksAndMessages(null)
+        reconnectExecutor?.shutdownNow()
+        reconnectExecutor = null
         unregisterNetworkCallback()
         if (customFullscreenView != null) {
             hideCustomFullscreenView()
@@ -971,6 +1061,8 @@ class MainActivity : AppCompatActivity() {
             (webView.parent as? FrameLayout)?.removeView(webView)
             webView.stopLoading()
             webView.webChromeClient = null
+            webView.webViewClient = WebViewClient()
+            webView.removeAllViews()
             webView.destroy()
         }
         super.onDestroy()
@@ -1004,13 +1096,17 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val HOME_READY_JS =
             "!document.getElementById('boot') && (document.readyState !== 'loading' || !!window.ttHomeShown)"
+        val GAME_HOST_LOWER = BuildConfig.GAME_HOST.lowercase(Locale.ROOT)
+        const val PROGRESS_TICK_INTERVAL_MS = 80L
+        const val HOME_READY_CHECK_INTERVAL_MS = 150L
+        const val MAX_READY_CHECKS = 140
         const val MAX_NETWORK_CHECKS = 3
         const val NETWORK_CHECK_DELAY_MS = 700L
         const val RECONNECT_FIRST_DELAY_MS = 1000L
         const val RECONNECT_INTERVAL_MS = 5000L
         const val LEVEL_CHECK_INTERVAL_MS = 2000L
         const val MAINTENANCE_INTERVAL_MS = 15_000L
-        const val SERVER_CHECK_TIMEOUT_MS = 8000
+        const val SERVER_CHECK_TIMEOUT_MS = 5000
         const val INITIAL_LOAD_TIMEOUT_MS = 60_000L
         const val KEY_OFFLINE_MODE = "offline_fallback_active"
     }

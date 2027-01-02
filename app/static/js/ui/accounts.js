@@ -93,16 +93,19 @@ const inbox=()=>user&&api('inbox').then(badge).catch(()=>{});
 async function card(){
   if(store.card&&store.social)drawCard(store.card,store.social);else $('flist').replaceChildren(empty('Loading…'));
   const [d,s]=await Promise.all([api('card'),getSocial()]);store.card=d;stash();drawCard(d,s)}
+let lastCardKey='',lastCnameKey='',lastChatsKey='';
 function drawCard(d,s){if(document.activeElement!==$('pa'))$('pa').value=d.age||'';
   $('preq').textContent=d.requests.length;$('preq').hidden=!d.requests.length;stats();
-  $('reqbox').hidden=!d.requests.length;
-  $('reqs').replaceChildren(...d.requests.map(askRow));
-  $('flist').replaceChildren(...d.friends.map(f=>{const acts=[[f.mutual?'Remove':'Cancel request',b=>{if(f.mutual&&b.textContent==='Remove')b.textContent='Confirm remove';else post('unfriend',f.id,b)},'quiet']];
-    const p=row(f.name,f.mutual?status(f):'Request sent',acts);if(f.mutual)p.classList.add(f.online?'on':'off');return flagBtn(p,f)}));
-  if(!d.friends.length)$('flist').replaceChildren(empty('No friends yet. Search by name or user ID.'));
-  $('recent').replaceChildren(...s.recent.map(recentRow));
-  if(!s.recent.length)$('recent').replaceChildren(empty('Players you meet online appear here.'));
-  drawBlocked(s.blocked||[]);
+  const key=JSON.stringify([d.requests,d.friends,s.recent,s.blocked||[]]);
+  if(key!==lastCardKey){lastCardKey=key;
+    $('reqbox').hidden=!d.requests.length;
+    $('reqs').replaceChildren(...d.requests.map(askRow));
+    $('flist').replaceChildren(...d.friends.map(f=>{const acts=[[f.mutual?'Remove':'Cancel request',b=>{if(f.mutual&&b.textContent==='Remove')b.textContent='Confirm remove';else post('unfriend',f.id,b)},'quiet']];
+      const p=row(f.name,f.mutual?status(f):'Request sent',acts);if(f.mutual)p.classList.add(f.online?'on':'off');return flagBtn(p,f)}));
+    if(!d.friends.length)$('flist').replaceChildren(empty('No friends yet. Search by name or user ID.'));
+    $('recent').replaceChildren(...s.recent.map(recentRow));
+    if(!s.recent.length)$('recent').replaceChildren(empty('Players you meet online appear here.'));
+    drawBlocked(s.blocked||[])}
   inbox()}
 let chat=null,chatSeen='';
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
@@ -165,11 +168,12 @@ const toEnd=()=>$('clog').scrollTop=$('clog').scrollHeight;
 async function loadChat(){const id=chat;if(!id)return;const d=await api('messages?friend='+id);chatCache[id]=d;if(chat!==id)return;
   drawChat(d)}
 function drawChat(d){
-  $('cname').replaceChildren(el('span',d.name),el('small',status(d),d.online?'on':'off'));
+  const st=status(d),ck=d.name+'|'+d.online+'|'+st;
+  if(ck!==lastCnameKey){lastCnameKey=ck;$('cname').replaceChildren(el('span',d.name),el('small',st,d.online?'on':'off'))}
   const key=JSON.stringify(d.messages);if(key===chatSeen||held)return;chatSeen=key;
   $('clog').replaceChildren(...d.messages.map(bubble));
   if(!d.messages.length)$('clog').replaceChildren(empty('No messages yet. Say hello 👋'));toEnd();inbox()}
-function showChat(id){$('ctext').blur();release();setReply(null);chat=id;chatSeen='';$('chat').hidden=!id;$('social').hidden=$('chats').hidden=!!id;$('pmsg').textContent='';$('clog').replaceChildren();$('cname').textContent='';const l=$('lobby');$('ctext').value=id&&l&&!l.hidden?'Join my private room. Code: '+l.dataset.code+' Map '+(pick+1):''}
+function showChat(id){$('ctext').blur();release();setReply(null);chat=id;chatSeen='';lastCnameKey='';$('chat').hidden=!id;$('social').hidden=$('chats').hidden=!!id;$('pmsg').textContent='';$('clog').replaceChildren();$('cname').textContent='';const l=$('lobby');$('ctext').value=id&&l&&!l.hidden?'Join my private room. Code: '+l.dataset.code+' Map '+(pick+1):''}
 const openChat=id=>{showChat(id);
   const old=chatCache[id],f=store.social?.friends.find(x=>x.id===id);
   if(old)drawChat(old);else{if(f)$('cname').textContent=f.name;$('clog').replaceChildren(empty('Loading…'))}
@@ -192,14 +196,16 @@ $('csend').onclick=()=>sendChat($('ctext').value.trim(),true);
 $('csend').onpointerdown=e=>e.preventDefault(); // keeps the phone keyboard open
 async function loadChats(){drawChats(await getSocial())}
 function drawChats(d){
-  const convo=f=>{const p=el('button','','convo '+(f.online?'on':'off')),who=el('span',f.name,'who');p.type='button';
-    who.append(el('small',f.text?(f.mine?'You: ':'')+f.text:'Say hello 👋'));p.append(avatar(f),who,dot(f));
-    if(f.unread)p.append(el('b',f.unread));p.onclick=()=>openChat(f.id);return p};
-  const sent=f=>row(f.name,'',[['Request sent'],['Cancel',b=>post('unfriend',f.id,b),'quiet']],avatar(f));
-  $('clist').replaceChildren(...d.requests.map(askRow),...d.friends.map(convo),...d.sent.map(sent));
-  if(!$('clist').children.length)$('clist').replaceChildren(empty('No friends yet. Add someone you played with, or search in My profile.'));
-  $('rlist').replaceChildren(...d.recent.map(recentRow));
-  if(!d.recent.length)$('rlist').replaceChildren(empty('Players you meet online appear here.'));
+  const key=JSON.stringify([d.requests,d.friends,d.sent,d.recent]);
+  if(key!==lastChatsKey){lastChatsKey=key;
+    const convo=f=>{const p=el('button','','convo '+(f.online?'on':'off')),who=el('span',f.name,'who');p.type='button';
+      who.append(el('small',f.text?(f.mine?'You: ':'')+f.text:'Say hello 👋'));p.append(avatar(f),who,dot(f));
+      if(f.unread)p.append(el('b',f.unread));p.onclick=()=>openChat(f.id);return p};
+    const sent=f=>row(f.name,'',[['Request sent'],['Cancel',b=>post('unfriend',f.id,b),'quiet']],avatar(f));
+    $('clist').replaceChildren(...d.requests.map(askRow),...d.friends.map(convo),...d.sent.map(sent));
+    if(!$('clist').children.length)$('clist').replaceChildren(empty('No friends yet. Add someone you played with, or search in My profile.'));
+    $('rlist').replaceChildren(...d.recent.map(recentRow));
+    if(!d.recent.length)$('rlist').replaceChildren(empty('Players you meet online appear here.'))}
   inbox()}
 function openMessages(){$('prof').classList.add('msgs');showChat(null);const known=user||store.name;$('acc').hidden=!known;
   if(known&&store.social)drawChats(store.social);else{$('clist').replaceChildren(...(known?[empty('Loading…')]:[]));$('rlist').replaceChildren()}
@@ -257,12 +263,10 @@ $('psave').onclick=async()=>{const b=$('psave');b.disabled=true;b.textContent='S
   catch(e){oops(e);b.textContent='Save changes'}
   b.disabled=false;setTimeout(()=>b.textContent='Save changes',1600)};
 $('prof').addEventListener('focusin',e=>{if(e.target.matches('input'))setTimeout(()=>e.target.scrollIntoView({block:'center'}),150)});
-// the profile picture is ready before the first tap
-setTimeout(()=>{if(!playing)picture(S.look,false,S.look.g==='girl')},4500);
 $('pfind').onclick=()=>api('search?q='+encodeURIComponent($('pq').value.trim())).then(d=>{
   $('found').replaceChildren(...d.map(f=>flagBtn(row(f.name,'',f.state==='friends'?[['Friends']]:f.state==='sent'?[['Request sent']]
     :[[f.state==='received'?'Accept':'Add friend',b=>{b.disabled=true;api('friend',{id:f.id}).then(r=>{b.textContent=r.state==='friends'?'Friends':'Request sent';return card()}).catch(e=>{b.disabled=false;oops(e)})},'go']],avatar(f)),f)));
   $('pmsg').textContent=d.length?'':'No player found.'}).catch(oops);
-save();dress(0,S.look);cards();build(0);requestAnimationFrame(frame);
+save();dress(0,S.look);cards();requestAnimationFrame(frame);
 
 // refit after screen off or app switch

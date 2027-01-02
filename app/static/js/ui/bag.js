@@ -32,6 +32,6 @@ btn.onclick=()=>{list.hidden=!list.hidden;show()};
 addEventListener('pointerdown',e=>{if(!ui.contains(e.target))list.hidden=true},true);
 list.onclick=e=>{if(e.target.closest('[data-buy]'))return buy();
   const it=e.target.closest('[data-item]');if(it&&uses.some(f=>f(it.dataset.item)))list.hidden=true};
-setInterval(()=>{ui.hidden=!playing;if(ui.hidden)list.hidden=true},300);
+setInterval(()=>{if(document.hidden)return;const hide=!playing;if(ui.hidden!==hide){ui.hidden=hide;if(hide)list.hidden=true}},300);
 return{add:f=>sources.push(f),hide:f=>hidden.push(f),use:f=>uses.push(f),note:f=>info.push(f),full:()=>items().length>=slots(),show:()=>{if(!list.hidden)show()}};
 })();

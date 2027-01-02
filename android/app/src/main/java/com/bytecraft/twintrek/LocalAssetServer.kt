@@ -4,9 +4,11 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -22,12 +24,18 @@ class LocalAssetServer(context: Context) {
     private val appContext = context.applicationContext
     private val assetManager = appContext.assets
 
+    // Requests arrive concurrently on WebView IO threads.
+    private val hashes = ConcurrentHashMap<String, String>()
+
+    @Volatile
+    private var cachedOfflineHtml: String? = null
+
     fun intercept(request: WebResourceRequest): WebResourceResponse? {
         if (!request.method.equals("GET", ignoreCase = true)) return null
         val uri = request.url ?: return null
         if (!uri.scheme.equals("https", ignoreCase = true)) return null
 
-        val host = uri.host?.lowercase() ?: return null
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return null
         val path = uri.path ?: return null
 
         // 1. Exact external CDN intercepts (Three.js r128 & Google Fonts).
@@ -50,7 +58,7 @@ class LocalAssetServer(context: Context) {
         }
 
         // 2. Same-origin TwinTrek static assets.
-        if (host != BuildConfig.GAME_HOST.lowercase()) return null
+        if (host != GAME_HOST_LOWER) return null
 
         return when {
             path == "/logo-192.png" -> {
@@ -70,7 +78,7 @@ class LocalAssetServer(context: Context) {
                     openAssetResponse(
                         assetPath = "vendor/fonts/$fileName",
                         mimeType = "font/woff2",
-                        extraHeaders = mapOf("Access-Control-Allow-Origin" to GAME_ORIGIN)
+                        headers = FONT_RESPONSE_HEADERS
                     )
                 }
             }
@@ -79,14 +87,13 @@ class LocalAssetServer(context: Context) {
             // downloaded. The bundled offline page has no "?v=" and always uses the copies here.
             path.startsWith("/static/") -> {
                 val relative = path.removePrefix("/static/")
+                if (!isSafeRelativePath(relative)) return null
                 val version = uri.getQueryParameter("v")
                 val hash = uri.getQueryParameter("h")
-                if (!isSafeRelativePath(relative)) {
-                    null
-                } else if (version == null || version == BuildConfig.ASSET_VERSION ||
-                    (hash != null && hash == bundledHash(relative))
-                ) {
+                if (version == null || version == BuildConfig.ASSET_VERSION) {
                     openAssetResponse("web/static/$relative", mimeTypeFor(relative))
+                } else if (hash != null) {
+                    openMatchingHashedAsset(relative, hash)
                 } else {
                     null
                 }
@@ -95,32 +102,71 @@ class LocalAssetServer(context: Context) {
         }
     }
 
-    // Requests arrive on several threads at once.
-    private val hashes = ConcurrentHashMap<String, String>()
-
-    /** First 10 characters of the bundled file's MD5, the same as "h=" from app/main.py. */
-    private fun bundledHash(relative: String): String = hashes.getOrPut(relative) {
-        try {
-            val bytes = assetManager.open("web/static/$relative").use { it.readBytes() }
-            MessageDigest.getInstance("MD5").digest(bytes)
-                .joinToString("") { "%02x".format(it) }
-                .take(10)
-        } catch (_: IOException) {
-            ""
+    /**
+     * Checks whether the bundled asset matches [expectedHash] (first 10 hex chars of MD5,
+     * matching `h=` from app/main.py) without opening/decompressing the APK entry twice on
+     * a cache miss.
+     */
+    private fun openMatchingHashedAsset(relative: String, expectedHash: String): WebResourceResponse? {
+        val assetPath = "web/static/$relative"
+        val cached = hashes[relative]
+        if (cached != null) {
+            return if (cached == expectedHash) {
+                openAssetResponse(assetPath, mimeTypeFor(relative))
+            } else {
+                null
+            }
         }
+
+        val bytes = try {
+            assetManager.open(assetPath).use { it.readBytes() }
+        } catch (_: IOException) {
+            hashes.putIfAbsent(relative, "")
+            return null
+        }
+
+        val computed = computeShortMd5Hex(bytes)
+        hashes.putIfAbsent(relative, computed)
+        return if (computed == expectedHash) {
+            WebResourceResponse(
+                mimeTypeFor(relative),
+                "UTF-8",
+                200,
+                "OK",
+                DEFAULT_RESPONSE_HEADERS,
+                ByteArrayInputStream(bytes)
+            )
+        } else {
+            null
+        }
+    }
+
+    /** Fast 10-char lowercase MD5 hex digest without String.format allocations. */
+    private fun computeShortMd5Hex(bytes: ByteArray): String {
+        val digest = md5ThreadLocal.get()!!
+        digest.reset()
+        val raw = digest.digest(bytes)
+        val out = CharArray(10)
+        for (i in 0 until 5) {
+            val v = raw[i].toInt() and 0xFF
+            out[i * 2] = HEX_CHARS[v ushr 4]
+            out[i * 2 + 1] = HEX_CHARS[v and 0x0F]
+        }
+        return String(out)
     }
 
     /**
      * Returns the bundled TwinTrek homepage HTML augmented with a tiny offline-mode
      * click guard so online-only buttons show a friendly message without modifying
-     * any original file under `app/`.
+     * any original file under `app/`. Cached in memory after first load.
      */
     fun loadOfflineHomepageHtml(): String? {
+        cachedOfflineHtml?.let { return it }
         return try {
             val baseHtml = assetManager.open("web/templates/index.html")
                 .bufferedReader(Charsets.UTF_8)
                 .use { it.readText() }
-            baseHtml + OFFLINE_GUARD_SCRIPT
+            (baseHtml + OFFLINE_GUARD_SCRIPT).also { cachedOfflineHtml = it }
         } catch (_: IOException) {
             null
         }
@@ -141,16 +187,13 @@ class LocalAssetServer(context: Context) {
     private fun openAssetResponse(
         assetPath: String,
         mimeType: String,
-        extraHeaders: Map<String, String> = emptyMap()
+        headers: Map<String, String> = DEFAULT_RESPONSE_HEADERS
     ): WebResourceResponse? {
         val stream: InputStream = try {
             assetManager.open(assetPath)
         } catch (_: IOException) {
             return null
         }
-        val headers = HashMap<String, String>(extraHeaders.size + 1)
-        headers["Cache-Control"] = "public, max-age=31536000, immutable"
-        headers.putAll(extraHeaders)
         return WebResourceResponse(
             mimeType,
             "UTF-8",
@@ -174,19 +217,20 @@ class LocalAssetServer(context: Context) {
     }
 
     private fun mimeTypeFor(path: String): String {
-        val lower = path.lowercase()
-        return when {
-            lower.endsWith(".js") || lower.endsWith(".mjs") -> "text/javascript"
-            lower.endsWith(".css") -> "text/css"
-            lower.endsWith(".png") -> "image/png"
-            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
-            lower.endsWith(".svg") -> "image/svg+xml"
-            lower.endsWith(".webp") -> "image/webp"
-            lower.endsWith(".woff2") -> "font/woff2"
-            lower.endsWith(".woff") -> "font/woff"
-            lower.endsWith(".json") -> "application/json"
-            lower.endsWith(".webmanifest") -> "application/manifest+json"
-            lower.endsWith(".html") -> "text/html"
+        val dot = path.lastIndexOf('.')
+        if (dot < 0 || dot == path.length - 1) return "application/octet-stream"
+        return when (path.substring(dot + 1).lowercase(Locale.ROOT)) {
+            "js", "mjs" -> "text/javascript"
+            "css" -> "text/css"
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "svg" -> "image/svg+xml"
+            "webp" -> "image/webp"
+            "woff2" -> "font/woff2"
+            "woff" -> "font/woff"
+            "json" -> "application/json"
+            "webmanifest" -> "application/manifest+json"
+            "html" -> "text/html"
             else -> "application/octet-stream"
         }
     }
@@ -198,6 +242,18 @@ class LocalAssetServer(context: Context) {
         const val CDN_FONTS_PATH = "/css2"
         const val VIRTUAL_FONTS_PREFIX = "/__android_assets__/fonts/"
         const val GAME_ORIGIN = "https://${BuildConfig.GAME_HOST}"
+        val GAME_HOST_LOWER = BuildConfig.GAME_HOST.lowercase(Locale.ROOT)
+        val DEFAULT_RESPONSE_HEADERS = mapOf(
+            "Cache-Control" to "public, max-age=31536000, immutable"
+        )
+        val FONT_RESPONSE_HEADERS = mapOf(
+            "Cache-Control" to "public, max-age=31536000, immutable",
+            "Access-Control-Allow-Origin" to GAME_ORIGIN
+        )
+        val HEX_CHARS = "0123456789abcdef".toCharArray()
+        val md5ThreadLocal: ThreadLocal<MessageDigest> = ThreadLocal.withInitial {
+            MessageDigest.getInstance("MD5")
+        }
 
         // Only injected into the offline fallback page; never injected when online.
         val OFFLINE_GUARD_SCRIPT = """

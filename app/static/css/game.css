@@ -88,7 +88,7 @@ body:not(.playing) .pad,body:not(.playing) #hud,body:not(.playing) #home{display
 .who .new{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:20px;background:#e0343f;font-size:11px}
 #prof .empty{display:block;background:none;text-align:left;color:#9fb6c0;font-weight:400;font-size:13px}
 #chat .head{display:flex;gap:10px;align-items:center;margin-top:18px}#prof #chat h4{margin:0}
-#clog{height:200px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0;padding:10px;border-radius:10px;background:#0a151c;touch-action:pan-y}
+#clog{height:200px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0;padding:10px;border-radius:10px;background:#0a151c;touch-action:pan-y;overscroll-behavior:contain;contain:content}
 #clog p{margin:0;max-width:80%;align-self:flex-start;padding:7px 11px;border-radius:12px;background:#1b313e;font-weight:400;overflow-wrap:anywhere;user-select:text}#clog p.mine{align-self:flex-end;background:#4a3a1c}#clog small{display:block;font-size:10px;color:#9fb6c0}
 @media(max-width:540px){#prof[open]{grid-template-columns:1fr}}
 .map img,#menu .lv img{display:block;width:100%;height:clamp(48px,15vh,100px);object-fit:cover;border-radius:8px;margin-bottom:5px}.shut img{filter:grayscale(1)}
@@ -163,7 +163,9 @@ html #vcText{width:0;min-height:36px;padding:8px 13px}
 #vcLog p{white-space:pre-wrap}
 
 /* wardrobe (the shop) */
-button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,a,[role=button]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:is(#playScr,#modeScr,#shop,#regionDlg,#lobby) button{transition:transform .08s}
+:is(#playScr,#modeScr,#shop,#regionDlg,#lobby) button:active:not(:disabled){transform:scale(.96)}
 #shop:not([hidden]){position:fixed;inset:0;z-index:7;display:grid;grid-template-columns:minmax(180px,33%) minmax(0,1fr);grid-template-rows:100%;color:#fff;font-family:Outfit,system-ui,sans-serif;text-align:center;
   background:radial-gradient(120% 90% at 0% 100%,#5b2a86 0,#0000 55%),radial-gradient(90% 70% at 100% 0%,#0f6b6b 0,#0000 60%),#0c1030;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
 #menu #shop button{margin:0;box-shadow:none;text-shadow:none;cursor:pointer;transition:transform .08s,filter .08s}

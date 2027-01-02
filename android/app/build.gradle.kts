@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
 }
@@ -5,7 +7,7 @@ plugins {
 // Same fingerprint the server puts in "?v=" (app/main.py). When they match,
 // the app loads the game files from the APK instead of downloading them.
 fun gameFilesVersion(): String {
-    val digest = java.security.MessageDigest.getInstance("MD5")
+    val digest = MessageDigest.getInstance("MD5")
     for (name in listOf("static", "templates")) {
         val dir = rootProject.file("../app/$name")
         dir.walkTopDown()
@@ -58,7 +60,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

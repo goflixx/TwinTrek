@@ -216,13 +216,18 @@ for (const id of ['vcSend', 'vcQuick']) el(id).addEventListener('pointerdown', e
 // space is the jump key, so buttons must not keep keyboard focus after a mouse click
 el('vc').onpointerup = e => e.target.closest('button')?.blur();
 
+let lastVcHide = null;
 setInterval(() => {
+  if (document.hidden) return;
   const online = !!room && !solo;
   if (!online && (mic || pc || el('vcLog').childElementCount)) hangUp();
   line(online);
-  el('vc').hidden = !online || !playing;
+  const hide = !online || !playing;
+  if (hide !== lastVcHide) {
+    lastVcHide = hide;
+    el('vc').hidden = hide;
+    if (hide) { el('vcText').blur(); el('vcBox').hidden = el('vcPop').hidden = true; }
+  }
   if (online && !warmed && window.ac0) { warmed = true; ready(); }
-  if (el('vc').hidden) el('vcText').blur();
-  if (el('vc').hidden) el('vcBox').hidden = el('vcPop').hidden = true;
 }, 300);
 })();

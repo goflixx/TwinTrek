@@ -61,7 +61,7 @@ const TUNE=[69,0,72,76,0,74,72,69, 65,69,72,0,77,0,76,72, 76,0,0,72,74,76,79,0, 
 const inNativeApp=navigator.userAgent.includes('TwinTrekApp');
 let homeShown=false;
 const homeReady=()=>inNativeApp?homeShown:!document.getElementById('boot');
-function playMusic(){if(S.music===false||!homeReady()||!ac||ac.state!=='running')return;
+function playMusic(){if(document.hidden||S.music===false||!homeReady()||!ac||ac.state!=='running')return;
   if(when<ac.currentTime)when=ac.currentTime+.05;
   for(;when<ac.currentTime+.25;when+=.22,beat++){const i=beat%64,k=i%8,at=when-ac.currentTime,r=ROOTS[i>>3],n=TUNE[i];
     if(n){tone(hz(n),.3,'square',0.045,0,at);tone(hz(n),.42,'triangle',0.108,0,at)}

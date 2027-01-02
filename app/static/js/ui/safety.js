@@ -96,7 +96,7 @@ const link=connect;
 connect=function(...a){mate=null;link(...a);ws.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.pal)mate=m.pal;else if(m.t==='left')mate=null})};
 const flag=$('flagGame');
 flag.onclick=()=>{if(mate)openSafety(mate.id,mate.name)};
-setInterval(()=>{flag.hidden=!(mate&&!solo&&playing)},500);
+setInterval(()=>{if(document.hidden)return;const hide=!(mate&&!solo&&playing);if(flag.hidden!==hide)flag.hidden=hide},500);
 
 // About box
 const about=$('about'),q=c=>about.querySelector(c),text=q('.text');

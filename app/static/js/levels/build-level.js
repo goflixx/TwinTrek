@@ -1,6 +1,7 @@
 function build(n){
   level=n;const L=LEVELS[n],T=THEMES[L.theme];
-  if(world){scene.remove(world);world.traverse(m=>{if(m.geometry&&!Object.values(GEO).includes(m.geometry))m.geometry.dispose()})}
+  if(world){const sharedGeo=new Set(Object.values(GEO));scene.remove(world);world.traverse(m=>{if(m.geometry&&!sharedGeo.has(m.geometry))m.geometry.dispose()})}
+  if(flow&&flow.dispose){flow.dispose();flow=null}
   world=new THREE.Group();scene.add(world);sway=[];slices={};seed=1234+n*99;
   if(scene.background&&scene.background.dispose)scene.background.dispose();
   scene.background=skyTex(T);scene.fog.color.set(T.fog);sun.color.set(T.sun);sun.intensity=T.power;hemi.intensity=T.hemi;hemi.groundColor.set(T.under);

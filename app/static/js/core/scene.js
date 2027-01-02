@@ -9,11 +9,12 @@ const THEMES={
 const scene=new THREE.Scene();scene.fog=new THREE.Fog('#c4e0ee',22,95);
 const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,.1,220);
 const LOW=matchMedia('(pointer:coarse)').matches||(navigator.hardwareConcurrency||8)<=4;
-let ratio=Math.min(devicePixelRatio,2),spent=0,frames=0;const SHARP=Math.min(devicePixelRatio,1.25);
-const gl=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});gl.setPixelRatio(ratio);gl.setSize(innerWidth,innerHeight);gl.shadowMap.enabled=!LOW;document.body.prepend(gl.domElement);
+const MAX_RATIO=LOW?1.25:1.75,MIN_RATIO=LOW?.75:1;
+let ratio=Math.min(devicePixelRatio||1,MAX_RATIO),spent=0,frames=0;const SHARP=Math.min(devicePixelRatio||1,1.25);
+const gl=new THREE.WebGLRenderer({antialias:!LOW,powerPreference:'high-performance'});gl.setPixelRatio(ratio);gl.setSize(innerWidth,innerHeight);gl.shadowMap.enabled=!LOW;document.body.prepend(gl.domElement);
 const sun=new THREE.DirectionalLight('#fff3d0',.8);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-18,right:18,top:16,bottom:-16});
 const hemi=new THREE.HemisphereLight('#fff','#3f6b2f',.7);scene.add(hemi,sun,sun.target);
-gl.shadowMap.type=THREE.PCFShadowMap;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0006;
+gl.shadowMap.type=THREE.PCFShadowMap;sun.shadow.mapSize.set(LOW?512:1024,LOW?512:1024);sun.shadow.bias=-.0006;
 const wind={value:0};
 const disc=new THREE.Mesh(new THREE.SphereGeometry(2.2,24,16),new THREE.MeshBasicMaterial({color:'#fff2b0',fog:false}));scene.add(disc);
 function mesh(g,c,x,y,z,parent){const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}

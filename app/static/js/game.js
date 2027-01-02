@@ -44,11 +44,11 @@ if(matchMedia('(pointer:coarse)').matches){
   // tapping these must not close the keyboard
   for(const e of[$('csend'),$('emob'),$('emo')])e.addEventListener('pointerdown',v=>v.preventDefault());
   addEventListener('resize',fit);
-  setInterval(()=>{if(t&&!t.getClientRects().length)t.blur()},300);   // its box was closed or hidden
+  setInterval(()=>{if(!document.hidden&&t&&!t.getClientRects().length)t.blur()},300);   // its box was closed or hidden
 }
 // some phones change the screen size without telling the page: check and redraw
 let lastSize=innerWidth+'x'+innerHeight;
-setInterval(()=>{const size=innerWidth+'x'+innerHeight;if(size!==lastSize){lastSize=size;dispatchEvent(new Event('resize'))}},300);
+setInterval(()=>{if(document.hidden)return;const size=innerWidth+'x'+innerHeight;if(size!==lastSize){lastSize=size;dispatchEvent(new Event('resize'))}},300);
 
 // ask before leaving a game (own box, because confirm() would show the site address)
 document.body.insertAdjacentHTML('beforeend','<dialog id="sure"><p>Are you sure you want to leave the game?</p><form method="dialog"><button value="no">No</button><button value="yes">Yes</button></form></dialog>');
