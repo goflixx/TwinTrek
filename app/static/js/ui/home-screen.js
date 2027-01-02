@@ -447,9 +447,15 @@ const fishArt=(()=>{const c=Object.assign(document.createElement('canvas'),{widt
   fin('M304 108C288 134 266 148 242 146C256 132 270 118 290 104Z',302,108,fan(302,108,66,2.2,2.9,9));
   return c})();
 // true while a pop-up or the shop is over the home screen
-const covered=()=>!$('shop').hidden||!!document.querySelector('dialog[open]');
+// the effects also stop for a moment after a tap, so the tapped button answers first
+let tapped=-1e9;
+addEventListener('pointerdown',e=>{if(e.target.id!=='aKids')tapped=performance.now()},true);
+const covered=()=>performance.now()-tapped<400||!$('shop').hidden||!!document.querySelector('dialog[open]');
+// a slow phone draws the effects less often: after each picture it rests three times as long as that took
+let rest=30,drawn=0;
+const pace=ms=>{if(drawn&&ms>drawn){rest=Math.min(150,Math.max(30,(ms-drawn)*3));drawn=0}};
 let streamed=0;
-function stream(ms){requestAnimationFrame(stream);if(ms-streamed<30||covered()||!flow.getClientRects().length)return;streamed=ms;
+function stream(ms){requestAnimationFrame(stream);pace(ms);if(ms-streamed<rest||covered()||!flow.getClientRects().length)return;streamed=drawn=ms;
   const c2=flow.getContext('2d'),t=still?0:ms/1000,{k,ox,oy,q}=view2,end=Math.min((flow.height-oy)/k,1600);
   c2.setTransform(1,0,0,1,0,0);c2.clearRect(0,0,flow.width,flow.height);c2.setTransform(k,0,0,k,ox+q*k,oy);c2.lineCap='round';
   const seg=(x,y,a,b,w,al)=>{c2.strokeStyle=`rgba(232,246,255,${al})`;c2.lineWidth=w;c2.beginPath();c2.moveTo(x,y);c2.lineTo(a,b);c2.stroke()};
@@ -601,10 +607,11 @@ cv.onpointercancel = () => { drag = null; };
 let posed = 0;
 const live = ms => {
   requestAnimationFrame(live);
-  if (ms - posed < 30 || covered()) return;
+  pace(ms);
+  if (ms - posed < rest || covered()) return;
   const w = cv.clientWidth, h = cv.clientHeight;
   if (!w) return;
-  posed = ms;
+  posed = drawn = ms;
   dressUp();
   const r = Math.min(Math.min(devicePixelRatio || 1, 2) * (parseFloat(cv.style.scale) || 1), 4);
   if (cv.width !== Math.floor(w * r)) { ren.setPixelRatio(r); ren.setSize(w, h, false); }
