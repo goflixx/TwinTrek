@@ -573,12 +573,12 @@ $('eDone').onclick = () => edit(false);
 Object.keys(NAMES).forEach(place);
 
 // the two 3D characters: drag to turn, tap to jump; the game's pose() gives them breathing, blinking and waving
-const cv = $('aKids'), ren = new THREE.WebGLRenderer({ canvas: cv, antialias: !LOW, alpha: true });
+const cv = $('aKids'), ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
 const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 440 / 420, .1, 30);
 const sun = new THREE.DirectionalLight('#ffe2b0', .55); sun.position.set(3, 4, 3);
 sc.add(new THREE.HemisphereLight('#dcefff', '#8a7355', .95), sun); cam.position.set(0, 1.18, 6.35);
 const rim = new THREE.DirectionalLight('#bfe3ff', .5); rim.position.set(-3, 2, -3); sc.add(rim);
-ren.shadowMap.enabled = !LOW; ren.shadowMap.type = THREE.PCFShadowMap; sun.castShadow = !LOW; sun.shadow.mapSize.set(512, 512); sun.shadow.bias = -.001;
+ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.001;
 Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1 }); sun.shadow.camera.updateProjectionMatrix();
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), new THREE.ShadowMaterial({ opacity: .35 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
 const angle = [.3, -.3];
@@ -615,7 +615,7 @@ const live = ms => {
   if (!w) return;
   posed = drawn = ms;
   dressUp();
-  const r = Math.min(devicePixelRatio || 1, LOW ? 1.25 : 1.75);
+  const r = Math.min(devicePixelRatio || 1, 2);
   if (w !== lastW || h !== lastH || r !== lastR) { lastW = w; lastH = h; lastR = r; ren.setPixelRatio(r); ren.setSize(w, h, false); }
   team.forEach((k, i) => { k.position.y = 0; TwinTrekCharacter.pose(k, i, ms, false, false, false, 0, 0, 0, false); k.rotation.y = angle[i]; });
   ren.render(sc, cam);

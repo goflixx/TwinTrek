@@ -7,9 +7,6 @@ body{-webkit-user-select:none;user-select:none}input{-webkit-user-select:text;us
     :root{color-scheme:dark;font-family:Outfit,system-ui,sans-serif}
     body{margin:0;min-height:100svh;padding:24px;display:grid;place-items:safe center;overflow-x:hidden;background:#0b1430;color:#fff;text-align:center}
     #bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(ellipse at 50% -10%,#6a3fd1aa,transparent 60%),radial-gradient(ellipse at 50% 115%,#e8791f66,transparent 55%),linear-gradient(#070817,#150c30 60%,#1d0e24)}
-    #bg:before{content:"";position:absolute;left:50%;top:-80vmax;width:160vmax;height:160vmax;margin-left:-80vmax;background:repeating-conic-gradient(#ffe3a016 0 5deg,transparent 5deg 18deg);-webkit-mask:radial-gradient(#000,transparent 65%);mask:radial-gradient(#000,transparent 65%);animation:rays 90s linear infinite}
-    #bg i{position:absolute;bottom:-10px;border-radius:50%;background:#ffd98a;box-shadow:0 0 8px 2px #ffb84a;animation:rise linear infinite}
-    @keyframes rays{to{transform:rotate(360deg)}}@keyframes rise{to{transform:translate(40px,-110vh);opacity:0}}
     .wrap{width:min(100%,420px);position:relative}
     .brand{display:flex;justify-content:center;align-items:center;gap:13px;margin:0 0 24px}
     .brand-name{margin:0;font-family:Cinzel,serif;font-size:clamp(26px,7vw,38px);font-weight:900;line-height:1.15;background:linear-gradient(#fffbe6,#ffd45a 55%,#c0861c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #5a3a08)}
@@ -35,3 +32,75 @@ body{-webkit-user-select:none;user-select:none}input{-webkit-user-select:text;us
     :focus-visible{outline:3px solid #ffd45a;outline-offset:3px}
     @media(max-width:420px){body{padding:18px}.panel{padding:25px 21px 21px}.brand{margin-bottom:20px}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important}}
+
+    /* professional layout and mascot */
+    body{background:#0f1230}
+    #bg{background:linear-gradient(160deg,#1b2150,#0d1029 60%)}
+    .brand{margin-bottom:6px}.brand-name{filter:none}
+    #mascot{display:block;width:200px;margin:0 auto -30px;position:relative;z-index:1;overflow:hidden}
+    #mascot .paw{transform:translateY(90px);opacity:0;transition:transform .35s,opacity .25s}
+    #mascot .eyes{transform:translate(calc(var(--x,0)*5px),calc(var(--y,0)*3px));transition:transform .15s}
+    #mascot.cover .paw{transform:none;opacity:1}
+    #mascot.peek .paw{opacity:1}#mascot.peek .left{transform:translateY(6px)}#mascot.peek .right{transform:translate(12px,40px)}
+    .panel{padding:46px 32px 26px;border:1px solid #ffffff1f;border-radius:20px;background:#181d42;box-shadow:0 24px 60px #0008}
+    h2{font-family:Outfit,system-ui,sans-serif;font-weight:700}
+    .sub{color:#aeb6dc}label{color:#d9deff;font-weight:500}
+    input{background:#0f1333;border:1px solid #3a4277;color:#fff}input::placeholder{color:#7f88b8}
+    input:focus{border-color:#ffb347;box-shadow:0 0 0 3px #ffb34733}
+    button.submit{background:#ffb347;color:#2b1600;box-shadow:none;font-weight:700;font-size:16px}
+    button.submit:active{box-shadow:none;transform:translateY(1px)}
+    .password-wrap input{padding-right:52px}
+    .toggle{color:#aeb6dc;display:flex}.toggle.on{color:#ffb347}.toggle.on .slash{display:none}
+    .divider{color:#aeb6dc}.divider:before,.divider:after{background:#3a4277}
+    a{color:#ffc46b}
+    button.submit,.toggle{font-family:Outfit,system-ui,sans-serif}
+
+    /* neutral light theme */
+    :root{color-scheme:light}
+    body,#bg{background:#f4f5f7;color:#1c2230}
+    .brand-name{background:none;color:#1c2230}
+    .panel{background:#fff;border:1px solid #e1e4ea;box-shadow:0 12px 32px #1c223014}
+    h2,label{color:#1c2230}.sub,.signup,.remember,.divider,.back{color:#636b7c}
+    input{background:#fff;border:1px solid #cdd2dc;color:#1c2230}input::placeholder{color:#8a92a3}
+    input:focus{border-color:#2f5d4a;box-shadow:0 0 0 3px #2f5d4a26}
+    button.submit{background:#1c2230;color:#fff}
+    a,.message,.toggle.on{color:#2f5d4a}.toggle{color:#636b7c}
+    .divider:before,.divider:after{background:#e1e4ea}
+    .remember input{accent-color:#2f5d4a}
+    :focus-visible{outline-color:#2f5d4a}
+
+    /* soft sage background */
+    body{background:#d5e0da}
+    #bg{background:linear-gradient(165deg,#e3ebe6,#c3d2ca)}
+    .panel{background:#fbfaf7;border-color:#ffffff}
+    input{background:#fff}
+    #mascot{width:min(272px,80%);margin-bottom:-40px}
+    #mascot{width:150px;margin-bottom:-22px;transform:rotate(calc(var(--x,0)*var(--y,0)*-6deg)) translateY(calc(var(--y,0)*4px));transform-origin:50% 90%;transition:transform .2s}
+    .brand{margin-bottom:14px}
+
+    /* head bends down to read the letters */
+    #mascot{transform:none;overflow:visible;clip-path:inset(-20% -20% 0)}
+    #mascot .head{transform:translate(calc(var(--x,0)*var(--y,0)*9px),calc(var(--y,0)*20px)) rotate(calc(var(--x,0)*var(--y,0)*10deg));transform-origin:110px 150px;transition:transform .25s ease-out}
+    #mascot .eyes{transform:translate(calc(var(--x,0)*5px),calc(var(--y,0)*4.5px))}
+    /* cleaner layout */
+    .divider{display:none}
+    .brand-name{font-family:Outfit,system-ui,sans-serif;font-size:26px;letter-spacing:-.01em}
+    .brand img{width:44px;height:44px}
+    .panel{border-radius:16px;padding:40px 32px 28px}
+    .signup{margin-top:18px;padding-top:18px;border-top:1px solid #e1e4ea}
+    h2{font-size:24px;letter-spacing:-.01em}
+
+    /* muted slate theme */
+    :root{color-scheme:dark}
+    body{background:#1e282d;color:#eef1f0}#bg{background:linear-gradient(165deg,#2a373d,#172024)}
+    .panel{background:#2c393f;border-color:#3d4c53;box-shadow:0 18px 40px #0006}
+    .brand-name,h2,label{color:#eef1f0}.sub,.signup,.remember,.back,.toggle{color:#aab7b8}
+    input{background:#202b30;border-color:#47575e;color:#fff}input::placeholder{color:#8b999c}
+    input:focus{border-color:#8fc4a8;box-shadow:0 0 0 3px #8fc4a833}
+    button.submit{background:#e07a35;color:#1d1008}
+    a,.message,.toggle.on{color:#a6d8bd}.signup{border-color:#3d4c53}
+    #mascot .eyes{transform:translate(calc(var(--x,0)*4px),calc(var(--y,0)*1.5px))}
+    /* gaze: pupils down, lids lowered, face tipped toward the letters */
+    #mascot .eyes{transform:translate(calc(var(--x,0)*4.5px),calc(var(--y,0)*3.5px))}
+    #mascot .lid{transform:translateY(calc(var(--y,0)*4px));transition:transform .2s}
+    #mascot .face{transform:translate(calc(var(--x,0)*var(--y,0)*3px),calc(var(--y,0)*6px));transition:transform .2s}

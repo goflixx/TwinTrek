@@ -31,7 +31,7 @@ function rest(dt){let top=-99,on=null;
 $('sw').onpointerdown=swap;addEventListener('keydown',e=>{if(e.key==='s')swap()});
 $('j').onpointerdown=jump;$('a').onpointerdown=act;
 // holding a control must not trigger Android's long-press buzz; pointer events still fire
-addEventListener('touchstart',e=>{if(e.target.closest?.('.pad,#kb'))e.preventDefault()},{passive:false});
+addEventListener('touchstart',e=>{if(e.target.closest?.('.pad,.hpad,#kb'))e.preventDefault()},{passive:false});
 onkeydown=e=>{if(e.key==='ArrowLeft')keys.l=1;if(e.key==='ArrowRight')keys.r=1;if(e.key===' ')jump();if(e.key==='e')act()};
 onkeyup=e=>{if(e.key==='ArrowLeft')keys.l=0;if(e.key==='ArrowRight')keys.r=0};
 oncontextmenu=e=>e.preventDefault();

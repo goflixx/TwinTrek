@@ -1,10 +1,9 @@
-// adapt quality automatically when a device cannot keep up: first disable shadows, then step pixel ratio down
+// adapt quality automatically when a device cannot keep up: step pixel ratio down conservatively if needed
 let warm=0,fxTick=0,settled=false;
 const sharpness=v=>{if(Math.abs(ratio-v)<.01)return;ratio=v;gl.setPixelRatio(v);gl.setSize(innerWidth,innerHeight)};
-function tune(gap){if(settled||gap>250||(warm+=gap)<3000)return;spent+=gap;if(++frames<60)return;const avg=spent/frames;spent=frames=0;
-  if(avg<24)return;
-  if(gl.shadowMap.enabled){gl.shadowMap.enabled=false;scene.traverse(m=>{if(m.material)m.material.needsUpdate=true});return}
-  if(ratio>MIN_RATIO){sharpness(Math.max(MIN_RATIO,Math.round((ratio-.25)*100)/100));return}
+function tune(gap){if(settled||gap>250||(warm+=gap)<3000)return;spent+=gap;if(++frames<120)return;const avg=spent/frames;spent=frames=0;
+  if(avg<33.3)return;
+  if(ratio>MIN_RATIO){sharpness(Math.max(MIN_RATIO,Math.round((ratio-.1)*100)/100));return}
   settled=true}
 const mark=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([[0,.24],[0,0],[-.065,.08],[0,0],[.065,.08],[0,0]].map(([x,y])=>new THREE.Vector3(x,y,0))),new THREE.LineBasicMaterial({color:'#fff',fog:false}));mark.visible=false;scene.add(mark);
 // a clock that moves evenly with the screen, so moving platforms do not stutter
@@ -33,12 +32,12 @@ function frame(ms){
   flies.forEach((b,i)=>{b.visible=playing;if(!playing)return;const home=wrap(i*4.75,38);b.position.set(home+Math.sin(t*.7+i)*1.2,(heightAt(home)||0)+1.1+(i%3)*.5+Math.sin(t*2.3+i*2)*.3,-1+Math.cos(t*.8+i));b.wings.forEach((w,n)=>w.rotation.z=(n?1:-1)*Math.sin(t*14+i))});
   crates.forEach(c=>{if(c.by<0)c.m.position.set(c.x,c.y,0)});
   if(river&&river.visible){
-    if(!LOW||(fxTick&1)===0){const wave=river.geometry.attributes.position,rx=river.position.x,t2=t*2,t16=t*1.6;
-      for(let i=0;i<wave.count;i++)wave.setY(i,Math.sin((wave.getX(i)+rx)*.9+t2)*.14+Math.cos(wave.getZ(i)*1.3+t16)*.12);
-      wave.needsUpdate=true}
+    const wave=river.geometry.attributes.position,rx=river.position.x,t2=t*2,t16=t*1.6;
+    for(let i=0;i<wave.count;i++)wave.setY(i,Math.sin((wave.getX(i)+rx)*.9+t2)*.14+Math.cos(wave.getZ(i)*1.3+t16)*.12);
+    wave.needsUpdate=true;
     river.position.x=river.bed.position.x=Math.round(camX)}
   for(let i=0;i<flags.length;i++){const f=flags[i];if(!f.cloth.parent||Math.abs(f.cloth.position.x-camX)>28)continue;
-    if(!LOW||(fxTick&1)===0){const p=f.cloth.geometry.attributes.position,t6=t*6;for(let n=0;n<p.count;n++){const x=p.getX(n)+.475;p.setZ(n,Math.sin(x*6-t6)*.08*x)}p.needsUpdate=true}
+    const p=f.cloth.geometry.attributes.position,t6=t*6;for(let n=0;n<p.count;n++){const x=p.getX(n)+.475;p.setZ(n,Math.sin(x*6-t6)*.08*x)}p.needsUpdate=true;
     f.fire.scale.set(1,.85+Math.sin(t*17+i)*.2,1)}
   flow.offset.y=(t*.9)%1;
   wind.value=ms/1000;

@@ -1,6 +1,7 @@
 function build(n){
   level=n;const L=LEVELS[n],T=THEMES[L.theme];
-  if(world){scene.remove(world);world.traverse(m=>{if(m.geometry&&!Object.values(GEO).includes(m.geometry))m.geometry.dispose()})}
+  if(world){const sharedGeo=new Set(Object.values(GEO));scene.remove(world);world.traverse(m=>{if(m.geometry&&!sharedGeo.has(m.geometry))m.geometry.dispose()})}
+  if(flow&&flow.dispose){flow.dispose();flow=null}
   world=new THREE.Group();scene.add(world);sway=[];slices={};seed=1234+n*99;
   if(scene.background&&scene.background.dispose)scene.background.dispose();
   scene.background=skyTex(T);scene.fog.color.set(T.fog);sun.color.set(T.sun);sun.intensity=T.power;hemi.intensity=T.hemi;hemi.groundColor.set(T.under);
@@ -15,12 +16,14 @@ function build(n){
   if(n===2){const post=(x,y)=>lantern(x,y,world);L.p.filter(q=>q.t==='g').forEach(q=>{for(let x=q.a+1.5;x<q.b-1;x+=5.5)post(x,q.top)})}
   horizon(L.end,T);
   // the way out: a stone arch with a heavy wooden door
+  if(!L.noDoor){
   const top=L.p[L.p.length-1].top,D=L.door;
   for(const d of[-1.35,1.35]){for(let i=0;i<7;i++)put(box(.72-(i%2)*.08,.46,.72),mat(i%2?'#98a0a8':'#b2b8be','stone'),D+d,top+.23+i*.47,-1.5);put(ball(.18),mat('#ffc94a',null,'#a86a00'),D+d,top+2.35,-1.05)}
   for(let i=0;i<=8;i++){const a=i*Math.PI/8;put(box(.55,.48,.72),mat(i%2?'#98a0a8':'#b2b8be','stone'),D+Math.cos(a)*1.35,top+3.25+Math.sin(a)*.8,-1.5,{rz:a-1.57})}
   for(let i=0;i<8;i++)put(box(.24,3.3+Math.sin(i*Math.PI/7)*.55,.16),mat('#8a5a30','wood'),D-.87+i*.25,top+1.65,-1.66);
   for(const y of[.7,2.3])put(box(2,.12,.06),mat('#3d4148'),D,top+y,-1.55);
   put(geo('knocker',()=>new THREE.TorusGeometry(.14,.03,8,20)),mat('#ffd45a',null,'#553'),D+.4,top+1.45,-1.5);
+  }
   weld(world);sprout(world);
   river=new THREE.Mesh(new THREE.PlaneGeometry(110,46,LOW?36:70,LOW?12:26).rotateX(-Math.PI/2),new THREE.MeshPhongMaterial({color:T.water,specular:'#cfefff',shininess:90,flatShading:true,transparent:true,opacity:.86}));
   river.position.set(0,-5.4,-4);world.add(river);river.bed=mesh(box(110,1,46),T.deep,0,-7.2,-4,world);

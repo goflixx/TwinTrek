@@ -1,7 +1,23 @@
-const bg=document.getElementById('bg');
-    bg.innerHTML=Array.from({length:36},()=>{const d=8+Math.random()*12,z=2+Math.random()*3;return `<i style="left:${Math.random()*100}%;width:${z}px;height:${z}px;animation-duration:${d}s;animation-delay:-${Math.random()*d}s"></i>`}).join('');
-    const password=document.getElementById('password'),toggle=document.getElementById('toggle-password');
-    toggle.addEventListener('click',()=>{const showing=password.type==='text';password.type=showing?'password':'text';toggle.textContent=showing?'Show':'Hide';toggle.setAttribute('aria-label',showing?'Show password':'Hide password')});
+const password=document.getElementById('password'),toggle=document.getElementById('toggle-password');
+    toggle.addEventListener('click',()=>{const showing=password.type==='text';password.type=showing?'password':'text';toggle.classList.toggle('on',!showing);toggle.setAttribute('aria-label',showing?'Show password':'Hide password');mood()});
+    // mascot: covers its eyes while a password is typed, peeks when it is shown
+    const mascot=document.getElementById('mascot');
+    function mood(){const a=document.activeElement,r=document.getElementById('r-pass');
+      const typing=a===password||a===toggle||a===r,shown=a===r?r.type==='text':password.type==='text';
+      mascot.setAttribute('class',typing?(shown?'peek':'cover'):'')}
+    toggle.addEventListener('mousedown',e=>e.preventDefault());
+    toggle.addEventListener('click',()=>password.focus());
+    document.addEventListener('focusin',mood);document.addEventListener('focusout',()=>setTimeout(mood));
+    // fox looks down at the field in use and follows the caret from left to right
+    const ruler=document.createElement('canvas').getContext('2d');
+    function look(){const a=document.activeElement,r=toggle===a?password:a;
+      const on=r&&r.tagName==='INPUT'&&['text','email','password'].includes(r.type);
+      let x=0;
+      if(on){const s=getComputedStyle(r);ruler.font=`${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const w=ruler.measureText(r.value.slice(0,r.selectionStart??r.value.length)).width;
+        x=Math.min(1,w/(r.clientWidth-60))*2-1}
+      mascot.style.setProperty('--x',x.toFixed(2));mascot.style.setProperty('--y',on?1:0)}
+    for(const t of['input','keyup','click','focusin','focusout'])document.addEventListener(t,()=>setTimeout(look));
     const $=id=>document.getElementById(id);let creating=false;
     $('signup-link').onclick=e=>{e.preventDefault();creating=!creating;
       $('mail-field').hidden=!creating;$('mail').required=creating;$('message').textContent='';
@@ -9,7 +25,7 @@ const bg=document.getElementById('bg');
       document.querySelector('[for=email]').textContent=creating?'Player name':'Email or player name';
       $('email').placeholder=creating?'3 to 12 letters or numbers':'Enter your email or name';
       password.autocomplete=creating?'new-password':'current-password';
-      document.querySelector('.submit').textContent=creating?'Create account':'Enter the game';
+      document.querySelector('.submit').textContent=creating?'Create account':'Sign in';
       $('ask').textContent=creating?'Have an account?':'No account?';
       $('signup-link').textContent=creating?'Sign in':'Create account'};
     const enterGame=()=>{sessionStorage.removeItem('ls');location.href='/'};

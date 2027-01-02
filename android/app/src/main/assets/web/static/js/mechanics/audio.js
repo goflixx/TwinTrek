@@ -1,5 +1,5 @@
 let ac,beat=0,when=0,hiss,wasOn=false;
-// try to start music as soon as the game opens; browsers that block this start it on the first tap
+// audio is unlocked early, but music only plays once the home page is on screen
 try{ac=window.ac0||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}
 function tone(f,d,type,vol,to,at=0){if(!ac||ac.state!=='running')return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
   o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);
@@ -36,12 +36,32 @@ function ha(p,k){if(!ac||ac.state!=='running')return;const t=ac.currentTime,o=ac
 const FX={boy:()=>ha(150,1),girl:()=>ha(320,1.18),coin:()=>{tone(988,.08,'sine',.2);tone(1319,.25,'sine',.2,0,.08)},
   box:()=>tone(140,.15,'triangle',.3,80),button:()=>tone(440,.25,'triangle',.2,660),fall:()=>{tone(400,.35,'sine',.1,90);grit(.6,.6,'lowpass',2800,.7,.25,250);for(let i=0;i<8;i++)tone(500+Math.random()*700,.07,'sine',.07,1400,.4+Math.random()*.4)},
   win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.35,'triangle',.2,0,i*.14))};
-const sfx=n=>{if(S.sound!==false)FX[n]()};
+// jump voices: a buzzing throat shaped by vowel filters; girls are pitched higher
+const VOW={a:[800,1200,2800],e:[500,1900,2600],i:[320,2300,3000],o:[500,900,2600],u:[350,750,2400]};
+function voice(girl,pitch,vow,d,breath=0){if(!ac||ac.state!=='running')return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain(),base=(girl?330:165)*(.97+Math.random()*.06),k=girl?1.17:1;
+  if(breath)grit(.07,breath,'bandpass',1300*k,1.2);
+  o.type='sawtooth';pitch.forEach((p,i)=>o.frequency[i?'linearRampToValueAtTime':'setValueAtTime'](base*p,t+d*i/(pitch.length-1)));
+  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.65,t+.035);g.gain.setValueAtTime(.65,t+d*.7);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  [1,.55,.2].forEach((v,n)=>{const f=ac.createBiquadFilter(),l=ac.createGain();f.type='bandpass';f.Q.value=8+n*2;l.gain.value=v;
+    [...vow].forEach((c,i)=>f.frequency[i?'linearRampToValueAtTime':'setValueAtTime'](VOW[c][n]*k,t+d*i/Math.max(1,vow.length-1)));o.connect(f).connect(l).connect(g)});
+  g.connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+const VOICES={hup:g=>voice(g,[1,1.15,.85],'au',.19,.2),hiya:g=>voice(g,[1,1.5,1.2],'iaa',.34,.15),yahoo:g=>voice(g,[1.1,1.5,1.3,1.8,1.4],'iaauu',.55),
+  wee:g=>voice(g,[1.2,1.7,1.9,1.5],'uii',.5),tou:g=>voice(g,[1.4,1.6,1],'ouu',.3,.25),kya:g=>voice(g,[1.6,2.1,1.9],'iaa',.32),
+  hero:g=>voice(g,[.75,1,.7],'oaa',.4,.3),oof:g=>voice(g,[.95,.7],'uo',.2,.3),
+  boing:()=>{tone(180,.3,'sine',.35,620);tone(360,.22,'triangle',.12,900,.03)}};
+function jumpVoice(v,girl){if(VOICES[v])VOICES[v](girl);else FX[girl?'girl':'boy']()}
+window.TwinTrekSound=()=>S.sound!==false;
+const sfx=(n,v=S.look.sound)=>{if(S.sound===false)return;if(n==='boy'||n==='girl')jumpVoice(v,n==='girl');else FX[n]()};
 // adventure theme: 8 bars of melody, galloping bass, arpeggio and drums
 const hz=m=>440*2**((m-69)/12),ROOTS=[45,41,48,43,45,41,43,40];
 const TUNE=[69,0,72,76,0,74,72,69, 65,69,72,0,77,0,76,72, 76,0,0,72,74,76,79,0, 74,0,71,0,67,71,74,0,
  81,0,79,76,0,79,81,0, 77,0,76,72,0,69,72,77, 79,0,77,74,0,71,74,79, 80,0,76,0,71,76,80,83];
-setInterval(()=>{if(S.music===false||!ac||ac.state!=='running')return;
+// the Android app has its own loading screen and calls ttHomeShown() the moment it is removed;
+// in a browser the home page is on screen as soon as #boot is gone
+const inNativeApp=navigator.userAgent.includes('TwinTrekApp');
+let homeShown=false;
+const homeReady=()=>inNativeApp?homeShown:!document.getElementById('boot');
+function playMusic(){if(document.hidden||S.music===false||!homeReady()||!ac||ac.state!=='running')return;
   if(when<ac.currentTime)when=ac.currentTime+.05;
   for(;when<ac.currentTime+.25;when+=.22,beat++){const i=beat%64,k=i%8,at=when-ac.currentTime,r=ROOTS[i>>3],n=TUNE[i];
     if(n){tone(hz(n),.3,'square',0.045,0,at);tone(hz(n),.42,'triangle',0.108,0,at)}
@@ -49,7 +69,9 @@ setInterval(()=>{if(S.music===false||!ac||ac.state!=='running')return;
     if(k%2)tone(hz(r+24+[0,r===45?3:4,7,12][k>>1]),.16,'sine',0.072,0,at);
     if(k===0||k===4||k===5)tone(130,.16,'sine',0.450,45,at);
     if(k===2||k===6)noise(.14,0.162,1500,at);
-    noise(.04,0.045,7000,at)}},50);
+    noise(.04,0.045,7000,at)}}
+setInterval(playMusic,50);
+window.ttHomeShown=()=>{homeShown=true;if(ac)ac.resume().then(playMusic).catch(()=>{})};
 // phones only unlock audio when a tap ends (pointerup/touchend/click), not when it starts
 for(const e of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,()=>{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()},true);
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});

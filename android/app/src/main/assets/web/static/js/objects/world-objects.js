@@ -29,8 +29,10 @@ function signpost(x,y,text,col){put(box(.12,1.1,.12),mat('#7a5434','wood'),x,y+.
   const m=new THREE.Mesh(new THREE.PlaneGeometry(.52,.52),new THREE.MeshBasicMaterial({map:t,transparent:true}));m.position.set(x,y+1.16,-1.33);world.add(m)}
 function hazard(h,w){
   const o=Object.assign({},h),part=(g,color,x,y,z,parent=w,tex)=>{const e=mesh(g,color,x,y,z,parent);if(tex){e.material.map=TEX[tex]}return e};
-  if(h.t==='spikes'){put(box(h.w+.2,.12,3),mat('#4a3424','dirt'),h.x+h.w/2,h.y+.02,0);
-    for(let x=.12;x<h.w;x+=.23)for(let z=-1.3;z<=1.3;z+=.44){put(geo('stake',()=>new THREE.ConeGeometry(.085,.46,7)),mat('#d9bd7a','wood'),h.x+x,h.y+.29,z+((x*13)%1)*.1,{rz:Math.sin(x*31+z*17)*.14})}}
+  if(h.t==='spikes'){const cx=h.x+h.w/2;put(box(h.w+.1,.02,2.9),mat('#120b07'),cx,h.y+.02,0);   // dug pit with a stone edge
+    for(let k=0;k<8;k++){const z=-1.3+k*.37;for(const x of[h.x-.08,h.x+h.w+.08])put(box(.24,.2,.34),mat(k%2?'#a8805a':'#8d6846','stone'),x,h.y+.08,z,{ry:Math.sin(k*7+x)*.2})}
+    for(let x=h.x-.05;x<h.x+h.w+.1;x+=.34)for(const z of[-1.52,1.52])put(box(.32,.2,.22),mat('#9a744f','stone'),x,h.y+.08,z);
+    for(let x=.16;x<h.w-.08;x+=.23)for(let z=-1.15;z<=1.15;z+=.38)put(geo('stake',()=>new THREE.ConeGeometry(.065,.28,7)),mat('#cfc6b4','stone'),h.x+x,h.y+.15,z)}
   else if(h.t==='log'){for(const d of[-3.7,3.7]){put(tube(.13,.17,5),mat('#6e4c30','bark'),h.x+d,h.y+2.5,-1.55);put(box(.5,.25,.5),mat('#8b939c','stone'),h.x+d,h.y+.1,-1.55)}
     put(box(7.9,.26,.26),mat('#6e4c30','bark'),h.x,h.y+5,-1.55);put(box(.24,.24,1.8),mat('#6e4c30','bark'),h.x,h.y+5,-.75);
     o.arm=new THREE.Group();o.arm.position.set(h.x,h.y+4.9,0);w.add(o.arm);
@@ -42,7 +44,7 @@ function hazard(h,w){
     for(const x of[h.x-.8,h.x+h.run+.8])stoneAt(x,h.y+.12,-1.35,.42,x|0);}
   else if(h.t==='rocks'){o.ball=part(lump(.5,1,.24,7),'#7c828a',h.x,h.y+9,0,w,'stone');
     o.shadow=part(new THREE.CircleGeometry(.62,20),'#000',h.x,h.y+.03,0);o.shadow.rotation.x=-Math.PI/2;o.shadow.material.transparent=true;o.shadow.castShadow=false;
-    for(let i=0;i<5;i++)put(geo('ledge',()=>lump(1,1,.3,13)),mat('#7d8178','stone'),h.x+i*.55-1.1,h.y+9.2+(i%2)*.4,-.9,{sx:.75,sy:.5,sz:1.1,ry:i})}
+    for(let i=0;i<(level===3?0:5);i++)put(geo('ledge',()=>lump(1,1,.3,13)),mat('#7d8178','stone'),h.x+i*.55-1.1,h.y+9.2+(i%2)*.4,-.9,{sx:.75,sy:.5,sz:1.1,ry:i})}
   else if(h.t==='fire'){put(tube(.5,.62,.2),mat('#5b5e66','stone'),h.x,h.y+.1,0);put(tube(.3,.3,.06),mat('#1c1412'),h.x,h.y+.22,0);
     for(let i=0;i<8;i++)stoneAt(h.x+Math.cos(i*.785)*.6,h.y+.08,Math.sin(i*.785)*.6,.13,i);
     o.flame=new THREE.Group();o.flame.position.set(h.x,h.y+.2,0);w.add(o.flame);
@@ -58,6 +60,8 @@ function gateAt(g,w){const o=Object.assign({k:0,open:false},g),col=KEYCOL[g.keys
   for(let z=-1.05;z<=1.06;z+=.35){mesh(box(.13,5,.13),'#4a4f58',0,2.5,z,o.door);const t=mesh(new THREE.ConeGeometry(.1,.25,6),'#3a3e46',0,-.1,z,o.door);t.rotation.x=Math.PI}
   for(const y of[.6,1.9,3.2,4.5])mesh(box(.18,.14,2.35),y<1?col:'#5a606a',0,y,0,o.door);return o}
 function checkpoint(c,i,w){const o={x:c.x,y:c.y};
+  // Map 4: checkpoints still save, but nothing marks them in the world
+  if(level===3||LEVELS[level].name==='Hampi Bazaar')return Object.assign(o,{cloth:{material:{color:new THREE.Color()},geometry:new THREE.PlaneGeometry(.95,.55,10,1),position:new THREE.Vector3()},fire:new THREE.Group()});
   put(tube(.05,.065,2.3),mat('#7a5434','wood'),c.x,c.y+1.15,-1.4);put(ball(.1),mat('#ffd45a',null,'#552'),c.x,c.y+2.34,-1.4);
   o.cloth=new THREE.Mesh(new THREE.PlaneGeometry(.95,.55,10,1),new THREE.MeshLambertMaterial({color:'#8d96a0',side:THREE.DoubleSide}));o.cloth.position.set(c.x+.52,c.y+1.95,-1.4);o.cloth.castShadow=true;w.add(o.cloth);
   for(let k=0;k<7;k++)stoneAt(c.x-.7+Math.cos(k*.9)*.3,c.y+.05,-1.35+Math.sin(k*.9)*.3,.09,k);

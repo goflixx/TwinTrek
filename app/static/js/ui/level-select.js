@@ -1,6 +1,6 @@
 let pick=null,camX=2;
 const art=[];
-function paint(i){if(art[i])return art[i];const c=document.createElement('canvas'),W=480,H=300,g=(c.width=W,c.height=H,c.getContext('2d'));let n=i*97+13;const R=()=>(n=(n*16807)%2147483647)/2147483647;
+function paint(i){if(art[i])return art[i];const c=document.createElement('canvas'),W=960,H=600,g=(c.width=W,c.height=H,c.getContext('2d'));let n=i*97+13;const R=()=>(n=(n*16807)%2147483647)/2147483647;
   const P=[['#3f86c9','#cfeaf7','#8fb3c4','#4d7f6a','#1f4a2c','#2c7896'],['#4a2d6b','#ffb45e','#b4677a','#7c3f42','#2f1b1c','#8a5560'],['#050a24','#31467a','#2b3d68','#172744','#07101f','#14284c'],['#6d8299','#dfe8ef','#a9bccd','#6f859b','#33465a','#8aa2b5']][i===4?3:i%4];
   const grad=(y0,y1,a,b)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,a);q.addColorStop(1,b);return q};
   const dot=(x,y,r,col,a=1)=>{g.globalAlpha=a;g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.globalAlpha=1};
@@ -29,7 +29,7 @@ function paint(i){if(art[i])return art[i];const c=document.createElement('canvas
     ell(240,32,32,14,'#c99a6a');for(const x of[224,240,256])ell(x,16,4,8,'#e8b84a');g.fillStyle='#9a7050';g.fillRect(0,212,W,88);g.fillStyle='#c9a076';for(let x=10;x<W;x+=46){g.fillRect(x,222,14,66);g.fillRect(x-7,214,28,9)}}
   if(i!==5)for(const x of[14,42,70,424,455])pine(x,H-8-R()*30,110+R()*60);
   const v=g.createRadialGradient(240,150,120,240,150,320);v.addColorStop(0,'#0000');v.addColorStop(1,'#0009');g.fillStyle=v;g.fillRect(0,0,W,H);
-  return art[i]=c.toDataURL('image/jpeg',.82)}
+  return art[i]=c.toDataURL('image/jpeg',.90)}
 const thumb=i=>`<img alt="" src="${paint(i)}">`;
 const state=(i,done)=>i<done?'Cleared':i>done?'Locked':'Ready to play';
 function cards(){const open=Math.min(saved(),LEVELS.length-1);$('done').textContent=`Level ${open+1}`;if(pick===null)pick=open;

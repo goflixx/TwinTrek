@@ -188,7 +188,7 @@ const v=g.createRadialGradient(x0+X/2,y0+Y/2,Math.max(X,Y)*.28,x0+X/2,y0+Y/2,Mat
 
 // ---- Wooden buttons and title, same style as before, made with CSS and SVG ----
 const ico=d=>`<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d="${d}"/></svg>`;
-const GEAR=ico('M10 2h4l.5 3 2 1L19 4l2 3-2 3v3l3 1-1 4-3-.5-2 2v3h-4l-1-3h-2l-2 2-3-3 2-2-1-2-3-.5v-4l3-.5 1-2-2-3 3-3 3 2 2-1zM12 8a4 4 0 100 8 4 4 0 000-8z');
+const GEAR=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.700 1.700 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.700 1.700 0 0 0-1.870-.34 1.700 1.700 0 0 0-1 1.560V21a2 2 0 1 1-4 0v-.09a1.700 1.700 0 0 0-1.110-1.560 1.700 1.700 0 0 0-1.870.34l-.06.06a2 2 0 1 1-2.830-2.830l.06-.06a1.700 1.700 0 0 0 .34-1.870 1.700 1.700 0 0 0-1.560-1H3a2 2 0 1 1 0-4h.09a1.700 1.700 0 0 0 1.560-1.110 1.700 1.700 0 0 0-.34-1.870l-.06-.06a2 2 0 1 1 2.830-2.830l.06.06a1.700 1.700 0 0 0 1.870.34H9a1.700 1.700 0 0 0 1-1.560V3a2 2 0 1 1 4 0v.09a1.700 1.700 0 0 0 1 1.560 1.700 1.700 0 0 0 1.870-.34l.06-.06a2 2 0 1 1 2.830 2.830l-.06.06a1.700 1.700 0 0 0-.34 1.870V9a1.700 1.700 0 0 0 1.560 1H21a2 2 0 1 1 0 4h-.09a1.700 1.700 0 0 0-1.510 1z"/></svg>`;
 const STAR=ico('M12 1l3.3 7 7.7 1-5.6 5.3 1.4 7.7-6.800-3.800L5.2 22l1.4-7.700L1 9l7.7-1z');
 // a leaf 100 long, painted once on a canvas: toothed edge, pointed tip, veins, folds and blemishes
 const leafPics={};
@@ -246,41 +246,36 @@ function leaf(x,y,a,len,tone){const p=leafPic(tone,Math.abs(Math.round(a+len))%2
 const sprig=()=>`<path d="M-4 2Q-28 -2 -52 -8M-20 -3Q-30 -20 -38 -30M-26 -3Q-36 14 -44 26" stroke="#5b4a1e" stroke-width="4" fill="none" stroke-linecap="round"/>`+
   leaf(-12,-8,-106,52,0)+leaf(-14,10,106,50,1)+leaf(-36,-28,-128,62,1)+leaf(-42,24,128,64,2)+leaf(-20,-4,-158,72,2)+leaf(-30,4,154,74,1)+leaf(-50,-8,-174,80,0);
 const leaves=c=>`<svg class="lf ${c}" viewBox="-130 -90 144 180" overflow="visible">${sprig()}</svg>`;
-// a fir painted needle by needle: drooping boughs, lit from the right, with a pointed leader
+// a pine: layered boughs with ragged tips, each one shading the bough below, lit from the right
 const firPics=[];
 function firPic(v){
   if(firPics[v])return firPics[v];
   const S=7,c=Object.assign(document.createElement('canvas'),{width:80*S,height:108*S}),g=c.getContext('2d');
   let n=v*7919+31;const R=(a=0,b=1)=>a+(b-a)*((n=n*16807%2147483647)/2147483647);
   g.scale(S,S);g.translate(40,0);g.lineCap='round';
-  const line=(x,y,a,b,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()};
-  // trunk
-  const bark=g.createLinearGradient(-4,0,4,0);bark.addColorStop(0,'#2a170a');bark.addColorStop(.65,'#7a4c26');bark.addColorStop(1,'#3d240f');
-  g.fillStyle=bark;g.beginPath();g.moveTo(-1,20);g.lineTo(1,20);g.lineTo(4,106);g.lineTo(-4,106);g.fill();
-  // one bough: a twig that sags and lifts at the end, thick with needles
-  const bough=(y,d,len,light)=>{const end=[d*len,y+len*R(.28,.42)],bow=[d*len*.55,y+len*R(.42,.55)],
-      at=t=>[0,1].map(k=>(1-t)*(1-t)*[0,y][k]+2*(1-t)*t*bow[k]+t*t*end[k]);
-    g.strokeStyle='#2b1c0d';g.lineWidth=.8;g.beginPath();g.moveTo(0,y);g.quadraticCurveTo(...bow,...end);g.stroke();
-    for(let i=0,m=len*4;i<m;i++){const t=i/m,[x,py]=at(t),size=(1.4+4.2*(1-t*.75))*R(.75,1.2),lit=light+(d>0?7:-3)+t*9;
-      for(const side of[-.35,.55,1.15]){const an=side+R(-.3,.3);
-        line(x,py,x+d*Math.cos(an)*size*.8,py+Math.sin(an)*size,`hsl(${R(118,150)},${R(36,55)}%,${lit+R(-7,9)+(side<0?9:0)}%)`,R(.35,.7))}}};
-  // tiers from the bottom up, so each one hangs over the one below
-  for(let i=0;i<11;i++){const t=i/10,y=82-t*68,len=34-t*27,light=13+t*11;
-    for(const d of[-1,1]){bough(y+R(-2,2),d,len*R(.85,1.08),light);bough(y+R(1,5),d,len*R(.45,.7),light-5);bough(y-R(2,4),d,len*R(.3,.55),light+4)}
-    for(let j=0;j<40;j++){const x=R(-len,len)*.35,py=y+R(-1,7);line(x,py,x+R(-2,2),py+R(2,5),`hsl(140,45%,${light+R(-6,8)}%)`,.6)}}
-  // leader shoot
-  for(let y=3;y<18;y+=.7){const w=1+(y-3)*.34;for(const d of[-1,1])line(0,y,d*w*R(.7,1.2),y+R(1.5,3.5),`hsl(130,44%,${R(26,44)}%)`,.55)}
-  // warm evening light on the tips
-  g.globalCompositeOperation='source-atop';
-  const sun=g.createLinearGradient(-34,0,34,0);sun.addColorStop(0,'#04182855');sun.addColorStop(.5,'#00000000');sun.addColorStop(1,'#ffd9804d');
-  g.fillStyle=sun;g.fillRect(-40,0,80,108);
+  const bark=g.createLinearGradient(-5,0,5,0);bark.addColorStop(0,'#2a170a');bark.addColorStop(.65,'#8a5a30');bark.addColorStop(1,'#3d240f');
+  g.fillStyle=bark;g.beginPath();g.moveTo(-2.5,60);g.lineTo(2.5,60);g.lineTo(5,106);g.lineTo(-5,106);g.fill();
+  for(let i=0;i<8;i++){const t=i/7,top=68-t*66,low=94-t*66+(i==7?-4:0),w=37-t*27,pts=[[0,top]];
+    for(let k=0;k<=12;k++){const u=k/12*2-1,x=u*w*R(.9,1.08),y=low-(u*u)*2+(k%2?-R(5,8):R(0,3));pts.push([x,y])}
+    const path=()=>{g.beginPath();pts.forEach(([x,y],k)=>k?g.lineTo(x,y):g.moveTo(x,y));g.closePath()};
+    const q=g.createLinearGradient(-w,0,w,0);q.addColorStop(0,'#0c3324');q.addColorStop(.55,`hsl(138,48%,${19+t*8}%)`);q.addColorStop(1,`hsl(105,52%,${33+t*10}%)`);
+    g.shadowColor='#0009';g.shadowBlur=14;g.shadowOffsetY=12;g.fillStyle=q;path();g.fill();g.shadowColor='#0000';
+    g.save();path();g.clip();
+    for(let j=0;j<800;j++){const x=R(-w,w),y=R(top,low+3),d=x<0?-1:1,lit=R(14,34)+t*8+(x>0?10:0);
+      g.strokeStyle=`hsl(${R(100,150)},${R(38,60)}%,${lit}%)`;g.lineWidth=R(.2,.6);g.beginPath();g.moveTo(x,y);g.lineTo(x+d*R(1,3.5),y+R(1,3.5));g.stroke()}
+    for(let j=-3;j<=3;j++){const x=j/3*w*.85,y=low-R(1,5);g.strokeStyle='#3a2410cc';g.lineWidth=.55;g.beginPath();g.moveTo(0,top+4);g.quadraticCurveTo(x*.4,y-3,x,y);g.stroke();
+      for(let m=0;m<14;m++){const u=m/14,px=x*u,py=top+4+(y-top-4)*u;g.strokeStyle=x<0?'#2c6b45':'#93c75a';g.lineWidth=.3;g.beginPath();g.moveTo(px,py);g.lineTo(px+R(-2,2),py+R(1,3.5));g.stroke()}}
+    if(i>1&&i<6){const x=R(-w,w)*.5,y=low-7;g.fillStyle='#7a4a22';g.beginPath();g.ellipse(x,y,1.3,2.8,0,0,7);g.fill();g.fillStyle='#c99556';g.fillRect(x-.8,y-1.4,1.4,.6);g.fillRect(x-.6,y+.4,1.2,.6)}
+    g.restore();
+    for(let k=1;k<pts.length;k++){const [x,y]=pts[k];g.strokeStyle=x>0?'#6fae4e':'#1f5a36';g.lineWidth=.5;
+      for(let j=0;j<3;j++){g.beginPath();g.moveTo(x,y-1);g.lineTo(x+(x<0?-1:1)*R(0,1.8),y+R(0,2));g.stroke()}}}
   return firPics[v]=c.toDataURL();
 }
 const fir=(x,y,v)=>`<image href="${firPic(v)}" x="${x-40}" y="${y-92}" width="80" height="108"/>`;
 const AVATAR=`<i class="av"><img id="aFace" alt=""></i><svg class="crn" viewBox="0 0 48 36"><defs><linearGradient id="crg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".5" stop-color="#ffc62e"/><stop offset="1" stop-color="#e08a0c"/></linearGradient></defs><g stroke="#6b3410" stroke-width="2" stroke-linejoin="round"><path d="M8 27L5 11l11 8 8-13 8 13 11-8-3 16z" fill="url(#crg)"/><rect x="7" y="26" width="34" height="8" rx="3" fill="url(#crg)"/><g fill="url(#crg)"><circle cx="5" cy="10" r="3.500"/><circle cx="24" cy="5" r="4"/><circle cx="43" cy="10" r="3.500"/></g></g><circle cx="24" cy="30" r="2.600" fill="#e5394b"/><circle cx="15" cy="30" r="2" fill="#2f7de1"/><circle cx="33" cy="30" r="2" fill="#2f7de1"/><path d="M12 22l1.500 3M24 12l-3 6" stroke="#fff" stroke-width="1.800" stroke-linecap="round" opacity=".75"/></svg>`;
-const FACE={aMsg:`<svg class="mi" viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h16a2 2 0 012 2v11a2 2 0 01-2 2H10l-6 4v-4a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg><b id="aMsgNew" hidden></b>`,aStore:`<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 8V7a5 5 0 0110 0v1h3l1 14H3L4 8zm2.5 0h5V7a2.500 2.500 0 00-5 0z"/></svg>Shop`,aProf:`<i class="plate wd"></i>${AVATAR}<b id="aNew" hidden></b><i class="bar"></i><i class="st">${STAR}</i>`,
+const FACE={aMsg:`<svg class="mi" viewBox="0 0 24 24" fill="currentColor"><path d="M4 3h16a2 2 0 012 2v11a2 2 0 01-2 2H10l-6 4v-4a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg><b id="aMsgNew" hidden></b>`,aProf:`<i class="plate wd"></i>${AVATAR}<b id="aNew" hidden></b><i class="bar"></i><i class="st">${STAR}</i>`,
 aShop:'<i class="coin">★</i><i class="slot"></i>',aPlus:'+',
-aShare:ico('M18 2a3 3 0 11-2.400 4.800l-7 3.700v3l7 3.700a3 3 0 11-.9 1.800l-7-3.700a3 3 0 110-6.600l7-3.700A3 3 0 0118 2z'),aGear:GEAR,
+aShare:ico('M7 7V6a5 5 0 0110 0v1h3l1 15H3L4 7zM9 7h6V6a3 3 0 00-6 0z'),aGear:GEAR,
 aPlay:leaves('l')+ico('M5 3l16 9-16 9z')+'Play'+leaves('r'),aSet:GEAR+'Settings',
 aAbout:ico('M12 1a11 11 0 100 22 11 11 0 000-22zM10.500 10h3v8h-3zM10.500 5.500h3v3h-3z')+'About',aRate:STAR+'Rate it'};
 const word=(dy,a)=>`<text x="370" y="${215+dy}" font-size="142" stroke-linejoin="round" paint-order="stroke" ${a}>Twin${a.includes('url(')?'<tspan fill="url(#gTrek)">Trek</tspan>':'Trek'}</text>`;
@@ -288,17 +283,70 @@ const grd=(id,...c)=>`<linearGradient id="${id}" x1="0" y1="115" x2="0" y2="225"
 const depth3d=word(22,'fill="#000" stroke="#000" stroke-width="20" opacity=".3"')+word(15,'fill="#2a1204" stroke="#2a1204" stroke-width="20"')+
   Array.from({length:14},(_,i)=>word(14-i,`fill="hsl(27,72%,${17+i*1.6}%)" stroke="hsl(27,72%,${17+i*1.6}%)" stroke-width="7"`)).join('')+
   word(-1.500,'fill="#fff" stroke="#4a2208" stroke-width="9"')+word(1,'fill="url(#gTwin)"');
+// foliage beside the sign: fern fronds behind, then broad smooth leaves that stay separate
+// each leaf shape is drawn once and reused, so it stays light on the phone
+const LEAF='M0 0C14-22 48-34 100 0C58 30 20 24 0 0Z';
+const VEINS='M4 0Q50-4 96 0'+[20,36,52,68].map(x=>`M${x}-1Q${x+10}-7 ${x+17}-17M${x}-1Q${x+10} 5 ${x+17} 14`).join('');
+const leafDefs=()=>`<linearGradient id="gl0" x2="0" y2="1"><stop offset="0" stop-color="#6fb53c"/><stop offset="1" stop-color="#1d5418"/></linearGradient>`+
+  [0,1,2].flatMap(t=>[0,1].map(v=>`<image id="lf${t}${v}" href="${leafPic(t,v).url}" x="0" y="-38" width="104" height="76"/>`)).join('');
+// each leaf trembles on its own stalk, out of step with its neighbours
+let flutters=0;
+const flutter=inner=>{const i=flutters++;return `<g class="flt m${i*5%7%4}" style="animation-duration:${(7+i*7%23/6).toFixed(1)}s;animation-delay:-${(i*37%23/10).toFixed(1)}s">${inner}</g>`};
+const put=(x,y,a,len,t,move)=>{const v=Math.abs(Math.round(x+y))%2,art=`<path d="${leafPic(t,v).shadow}" fill="#02140a" opacity=".3" transform="translate(4 8)"/><use href="#lf${t}${v}"/>`;
+  return `<g transform="translate(${x} ${y}) rotate(${a}) scale(${len/100})">${move?flutter(art):art}</g>`};
+const fern=(x,y,a,len)=>{let p=`<path d="M0 0Q${len*.5} -14 ${len} 4" fill="none" stroke="#2c6a24" stroke-width="3" stroke-linecap="round"/>`;
+  for(let i=1;i<13;i++){const u=i/13,px=len*u,py=-28*u*(1-u)+4*u*u,size=(1-u*.75)*30;
+    for(const d of[-1,1])p+=`<path d="${LEAF}" transform="translate(${px} ${py}) rotate(${d*(62-u*18)}) scale(${size/100} ${size/80})" fill="url(#gl0)" stroke="#163f12" stroke-width="3"/><path d="M0 0H92" transform="translate(${px} ${py}) rotate(${d*(62-u*18)}) scale(${size/100} ${size/80})" stroke="#c6e88a" stroke-width="3" opacity=".6"/>`}
+  return `<g transform="translate(${x} ${y}) rotate(${a})">${p}</g>`};
+const bush=flip=>[[-122,130],[-160,140],[164,138],[126,128]].map(([a,l])=>fern(112,190,a+flip,l)).join('')+
+  [[104,150,-132,84,1],[100,226,130,84,1],[94,186,178,98,1],[104,140,-108,66,0],[102,236,104,64,0],
+   [98,166,-154,86,0],[96,212,154,84,0],[102,158,-122,62,2],[100,218,120,60,2],[92,188,-168,70,0],[92,196,166,68,2],[100,190,-142,50,2]]
+  .map(([x,y,a,l,t],i)=>put(x,y,a+flip,l,t,i>2)).join('');
+const berry=(x,y)=>[[0,0],[11,3],[4,11]].map(([a,b])=>`<circle cx="${x+a}" cy="${y+b}" r="6" fill="url(#gBerry)"/><circle cx="${x+a-2}" cy="${y+b-2}" r="1.4" fill="#fff" opacity=".85"/>`).join('');
+const foliage=flip=>`<g transform="translate(-6 0)"><g class="sway">${bush(flip)}${berry(52,152)}${berry(60,222)}</g></g>`;
+// wood painted on a canvas: wavy grain, plank joints and knots
+function woodPic(c1,c2,line,seed){
+  const S=2,c=Object.assign(document.createElement('canvas'),{width:740*S,height:345*S}),g=c.getContext('2d');
+  let n=seed;const R=(a=0,b=1)=>a+(b-a)*((n=n*16807%2147483647)/2147483647);
+  g.scale(S,S);const q=g.createLinearGradient(0,40,0,330);q.addColorStop(0,c1);q.addColorStop(1,c2);g.fillStyle=q;g.fillRect(0,0,740,345);
+  for(let i=0;i<420;i++){const y=R(0,345),p=R(0,6);g.strokeStyle=i%4?line:'#ffd9a0';g.globalAlpha=i%4?R(.08,.3):R(.04,.12);g.lineWidth=R(.4,2);
+    g.beginPath();for(let x=0;x<=740;x+=20)g.lineTo(x,y+Math.sin(x/90+p)*4+Math.sin(x/31+y)*1.2);g.stroke()}
+  for(const [x,y] of [[590,232]]){for(let r=16;r>1;r-=2.5){g.strokeStyle=line;g.globalAlpha=.35;g.lineWidth=1.3;g.beginPath();g.ellipse(x,y,r*1.8,r*.7,0,0,7);g.stroke()}}
+  for(const y of [150,214]){g.globalAlpha=.55;g.fillStyle=line;g.fillRect(0,y,740,2.5);g.globalAlpha=.25;g.fillStyle='#ffd9a0';g.fillRect(0,y+2.5,740,1.5)}
+  return c.toDataURL();
+}
+const BOARD='M60 115Q190 100 270 75Q370 20 470 75Q560 100 680 115L665 258H75Z',RIBBON='M80 250H660L642 282L660 316H80L98 282Z';
+const wood=(id,d,url,edge,w)=>`<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="#000" opacity=".35" transform="translate(0 12)"/><image href="${url}" width="740" height="345" preserveAspectRatio="none" clip-path="url(#${id})"/><g clip-path="url(#${id})" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#000" stroke-opacity=".28" stroke-width="30"/><path d="${d}" stroke="#ffd59a" stroke-opacity=".5" stroke-width="16"/></g><path d="${d}" fill="none" stroke="${edge}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const nail=(x,y)=>`<circle cx="${x}" cy="${y+1.5}" r="7" fill="#000" opacity=".4"/><circle cx="${x}" cy="${y}" r="6" fill="url(#gIron)"/>`;
+const COMPASS=`<circle cx="370" cy="64" r="53" fill="#000" opacity=".35"/><circle cx="370" cy="58" r="52" fill="url(#gBrass)" stroke="#5a3a0a" stroke-width="2"/><circle cx="370" cy="58" r="40" fill="url(#gDial)" stroke="#6b4a12" stroke-width="3"/>`+
+  Array.from({length:24},(_,i)=>`<path d="M370 21v${i%6?4:8}" stroke="#6b4a12" stroke-width="${i%6?1.2:2.5}" transform="rotate(${i*15} 370 58)"/>`).join('')+
+  `<g transform="rotate(45 370 58)"><path d="M370 25L379 58H370Z" fill="#e0503a"/><path d="M370 25L361 58H370Z" fill="#a8261a"/><path d="M370 91L379 58H370Z" fill="#7d8890"/><path d="M370 91L361 58H370Z" fill="#4a545c"/></g><circle cx="370" cy="58" r="5" fill="url(#gBrass)"/><path d="M338 50Q350 24 384 24Q352 34 338 50Z" fill="#fff" opacity=".65"/>`;
+const radial=(id,...c)=>`<radialGradient id="${id}" cx=".35" cy=".3" r=".8">${c.map((v,i)=>`<stop offset="${i/(c.length-1)}" stop-color="${v}"/>`).join('')}</radialGradient>`;
+const tree=([x,y,s,v])=>`<g transform="translate(${x} ${y}) scale(${s}) translate(${-x} ${-y})"><g class="treesway" style="transform-origin:${x}px ${y+14}px;animation-delay:-${v*.8}s">${fir(x,y,v)}</g></g>`;
+const TREES=[[118,104,.75,2],[272,88,.75,3],[468,88,.75,0],[626,108,.75,1],[165,88,1.15,0],[224,68,1.4,1],[516,68,1.4,2],[579,92,1.15,3]];
 const TITLE=`<svg id="aTitle" overflow="visible" style="${pos(466,145,740,345)}" viewBox="0 0 740 345" font-family="'Baloo 2',sans-serif" font-weight="800" text-anchor="middle">
-${[[165,75],[215,55],[525,55],[580,80]].map(([x,y],i)=>fir(x,y,i)).join('')}
-<g transform="translate(100 138) rotate(24)">${sprig()}</g><g transform="translate(100 234) rotate(-22)">${sprig()}</g>
-<g transform="translate(640 138) scale(-1 1) rotate(24)">${sprig()}</g><g transform="translate(640 234) scale(-1 1) rotate(-22)">${sprig()}</g>
-<path d="M60 115Q190 100 270 75Q370 20 470 75Q560 100 680 115L665 258H75Z" fill="#8a4a1e" stroke="#4a2208" stroke-width="10"/>
-<circle cx="370" cy="58" r="46" fill="#f6e3b0" stroke="#b87a22" stroke-width="12"/><path d="M394 34l-17 31-31 17 17-31z" fill="#c8402a"/>
-<defs>${grd('gTwin','#ffffff','#fff2d2','#e9c585')}${grd('gTrek','#ffe680','#ffb422','#e27300')}</defs>${depth3d}
-<path d="M80 260H660L642 290L660 326H80L98 290Z" fill="#5a2a0c"/>
-<path d="M80 250H660L642 282L660 316H80L98 282Z" fill="#f0c27a" stroke="#6b3410" stroke-width="7" stroke-linejoin="round"/>
-<path d="M92 257H648" stroke="#ffe6b8" stroke-width="4" stroke-linecap="round"/>
-<text x="370" y="291" font-size="24" fill="#4a2208">Two friends, one forest. Reach the gate together.</text></svg>`;
+<defs>${leafDefs()}<radialGradient id="gGlow"><stop offset=".2" stop-color="#ffe9a8" stop-opacity=".5"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>${radial('gBerry','#ff7a5c','#c4221a','#5c0b08')}${radial('gIron','#e8e8e8','#7b7b7b','#2a2a2a')}${radial('gBrass','#fff0b0','#c9932e','#6e4608')}${radial('gDial','#fffaf0','#f3ddab','#cfae6a')}${grd('gTwin','#ffffff','#fff2d2','#e9c585')}${grd('gTrek','#ffe680','#ffb422','#e27300')}</defs>
+<ellipse cx="370" cy="150" rx="410" ry="215" fill="url(#gGlow)"/>
+${TREES.map(tree).join('')}
+${foliage(0)}<g transform="translate(740 0) scale(-1 1)">${foliage(4)}</g>
+${wood('cBoard',BOARD,woodPic('#a65f2a','#6e3612','#2c1203',41),'#3a1a05',9)}
+
+${COMPASS}${depth3d}
+${wood('cRibbon',RIBBON,woodPic('#f8d597','#dfa458','#8a5418',97),'#5a2c0a',6)}
+<text x="370" y="291" font-size="23" fill="#4a2208">Two friends, one forest. Reach the gate together.</text></svg>`;
+// one slow breeze for the whole sign: it reaches each leaf a moment apart, the branch bends a little
+// and each leaf adds its own small tremble
+const breath=t=>.3*Math.sin(t*.55)+.14*Math.sin(t*1.13+1.3)+.08*Math.sin(t*.23+4);
+function blow(t){
+  const svg=document.getElementById('aTitle');if(!svg||!svg.getClientRects().length)return;
+  const side=e=>e.closest('[transform^="translate(740"]')?-1:1;
+  svg.querySelectorAll('.flt').forEach((e,i)=>{const w=breath(t-i%23*.09),strength=.4+Math.abs(w);
+    e.style.transform=`rotate(${(side(e)*w*3.6+Math.sin(t*2.1+i*2.4)*.45*strength).toFixed(2)}deg) scale(1,${(1-.05*strength*Math.max(0,Math.sin(t*1.2+i*1.7))).toFixed(3)})`});
+  svg.querySelectorAll('.sway').forEach(e=>e.style.transform=`rotate(${(side(e)*breath(t-.6)*1.5).toFixed(2)}deg)`);
+  svg.querySelectorAll('.treesway').forEach((e,i)=>e.style.transform=`rotate(${(breath(t-.9-i*.15)*1.3).toFixed(2)}deg)`);
+}
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches){let last=0;
+  const tick=ms=>{requestAnimationFrame(tick);if(ms-last<32)return;last=ms;blow(ms/1000)};requestAnimationFrame(tick)}
 const B='#menu #art #scene button';
 document.head.insertAdjacentHTML('beforeend',`<style>
 #scene .wd,${B}.w{background:repeating-linear-gradient(177deg,#0000 0 .55cqw,#8a3f0826 .55cqw .7cqw),linear-gradient(#fbc25e,#ea9833 55%,#c76c1a);border:.3cqw solid #6b3410;box-shadow:inset 0 .25cqw 0 #ffe2a0,inset 0 -.45cqw 0 #a5551799,0 .45cqw 0 #4a2208,0 .9cqw 1.3cqw #0009}
@@ -333,6 +381,7 @@ ${on} #art{display:grid;place-items:center}${on} :is(#snd,#sndbox){display:none}
 .glow{border-radius:50%;background:radial-gradient(#fff7c8cc,#ffd45a55 45%,#0000 70%);mix-blend-mode:screen;animation:glow 2.6s ease-in-out infinite}@keyframes glow{50%{opacity:.35;transform:scale(1.25)}}
 .fall{background:repeating-linear-gradient(#fff0 0,#ffffffa0 3%,#fff0 9%) 0 0/100% 50%;mix-blend-mode:soft-light;animation:fall .7s linear infinite;mask:radial-gradient(closest-side,#000 40%,#0000)}@keyframes fall{to{background-position:0 100%}}
 .mist{border-radius:50%;background:radial-gradient(closest-side,#fff8,#fff0);animation:drift 7s ease-in-out infinite alternate}@keyframes drift{to{transform:translateX(30%) scale(1.15);opacity:.4}}
+.sway{transform-origin:105px 188px}
 .leaf{top:-4%;width:1cqw;height:.55cqw;border-radius:100% 0;background:linear-gradient(#c6ef4a,#4d9a1e);animation:leaf linear infinite}@keyframes leaf{to{transform:translate(-16cqw,62cqw) rotate(900deg)}}
 .spark{width:.35cqw;height:.35cqw;border-radius:50%;background:#fff6b0;box-shadow:0 0 .8cqw .2cqw #ffd45a;animation:spark ease-in-out infinite}@keyframes spark{0%,100%{opacity:0}50%{opacity:1;transform:translateY(-3cqw)}}
 #info{border:4px solid #d99a52;border-radius:18px;background:#6b3a16;color:#fff;font:600 16px 'Baloo 2',sans-serif;text-align:center;max-width:80vw}#info::backdrop{background:#000a}
@@ -343,6 +392,7 @@ ${on} #art{display:grid;place-items:center}${on} :is(#snd,#sndbox){display:none}
 #aHome{display:none}#menu.won #aHome{display:block}
 @media(orientation:portrait){#scene .leaf,#scene .spark{display:none}#prof[open]{display:block}}
 @media(prefers-reduced-motion:reduce){#art *{animation:none!important}}
+body:has(dialog[open]) #art *,body:has(#shop:not([hidden])) #art *{animation-play-state:paused!important}
 </style>`);
 
 let fx = '';
@@ -351,15 +401,15 @@ for (let i = 0; i < 16; i++) fx += `<i class="spark" style="left:${(i * 37) % 96
 
 menu.insertAdjacentHTML('beforeend', `<div id="art"><div id="scene">${fx}<i id="sh1" class="shade" style="${pos(60, 645, 140, 36)}"></i><i id="sh2" class="shade" style="${pos(280, 655, 140, 36)}"></i><canvas id="aKids" aria-label="Drag a character to turn it, tap to jump" style="${pos(20, 270, 440, 420)}"></canvas>
 ${TITLE}<span id="aVer" class="ver wd" style="${pos(34,828,250,82)};font-size:1.45cqw">🏆 Version 1.0.7</span>
-${btn('aProf', 'My profile', 32, 28, 380, 140)}${btn('aMsg', 'Messages', 412, 52, 92, 92)}${btn('aShop', 'Dress shop', 1192, 40, 180, 62)}${btn('aPlus', 'Free coins', 1374, 40, 62, 62)}
-${btn('aShare', 'Share', 1462, 32, 78, 78)}${btn('aGear', 'Settings', 1560, 32, 80, 78)}${btn('aPlay', 'Play', 524, 537, 624, 170, 6)}
-${btn('aStore', 'Shop', 524, 726, 196, 94)}${btn('aSet', 'Settings', 738, 726, 196, 94)}${btn('aAbout', 'About', 952, 726, 196, 94)}${btn('aRate', 'Rate it', 1383, 822, 254, 94)}
+${btn('aProf', 'My profile', 32, 28, 380, 140)}${btn('aMsg', 'Messages', 412, 52, 92, 92)}${btn('aShop', 'Coins', 1192, 40, 180, 62)}${btn('aPlus', 'Free coins', 1374, 40, 62, 62)}
+${btn('aShare', 'Shop', 1462, 32, 78, 78)}${btn('aGear', 'Settings', 1560, 32, 80, 78)}${btn('aPlay', 'Play', 524, 537, 624, 170, 6)}
+${btn('aSet', 'Settings', 524, 726, 300, 94)}${btn('aAbout', 'About', 848, 726, 300, 94)}${btn('aRate', 'Rate it', 1383, 822, 254, 94)}
 ${txt('aName', 172, 55, 216, 44, 1.95, 'color:#3d1c06;text-shadow:none')}${txt('aLv', 228, 109, 118, 30, 1.3)}${txt('aCoin', 1262, 48, 108, 48, 2.1)}
 </div></div>`);
 const sky=document.createElement('canvas'),flow=document.createElement('canvas');sky.id='sky';flow.id='flow';$('art').prepend(sky,flow);
 let view2={};
 // upright phone: [parts, centre x, centre y, width in the wide layout] then screen x, y, width
-const GROUPS=[['aProf aName aLv aMsg',268,98,472,.29,.065,.54],['aShop aPlus aCoin',1314,71,244,.77,.04,.4],['aShare aGear',1551,71,178,.83,.115,.26],['aTitle',836,317,740,.5,.235,.96],['aKids sh1 sh2',240,480,440,.4,.53,.64],['aPlay',836,622,624,.5,.705,.72],['aStore aSet aAbout',836,773,624,.5,.795,.82],['aVer',159,869,250,.26,.92,.4],['aRate',1510,869,254,.74,.92,.4]];
+const GROUPS=[['aProf aName aLv aMsg',268,98,472,.29,.065,.54],['aShop aPlus aCoin',1314,71,244,.77,.04,.4],['aShare aGear',1551,71,178,.83,.115,.26],['aTitle',836,317,740,.5,.235,.96],['aKids sh1 sh2',240,480,440,.4,.53,.64],['aPlay',836,622,624,.5,.705,.72],['aSet aAbout',836,773,624,.5,.795,.82],['aVer',159,869,250,.26,.92,.4],['aRate',1510,869,254,.74,.92,.4]];
 function repaint(paint=true){const d=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight,tall=h>w,f=Math.min(1,h/w/2.1),wide=Math.min(w/W,h/H),k=tall?w/900:wide;
   const ox=tall?0:(w-W*k)/2,oy=tall?h*.5+w*.262*f+h*.03-668*k:(h-H*k)/2,q=tall?-731:0;
   if(paint){sky.width=flow.width=w*d;sky.height=flow.height=h*d;paintHome(sky,k*d,ox*d,oy*d,q);view2={k:k*d,ox:ox*d,oy:oy*d,q}}
@@ -396,7 +446,16 @@ const fishArt=(()=>{const c=Object.assign(document.createElement('canvas'),{widt
   oval(352,79,12,12,'#1d2414');oval(352,79,10,10,'#d9b85a');oval(353,79,6.500,6.500,'#07090a');oval(355.5,76,2.4,2.4,'#fff');
   fin('M304 108C288 134 266 148 242 146C256 132 270 118 290 104Z',302,108,fan(302,108,66,2.2,2.9,9));
   return c})();
-function stream(ms){requestAnimationFrame(stream);if(!flow.getClientRects().length)return;
+// true while a pop-up or the shop is over the home screen
+// the effects also stop for a moment after a tap, so the tapped button answers first
+let tapped=-1e9;
+addEventListener('pointerdown',e=>{if(e.target.id!=='aKids')tapped=performance.now()},true);
+const covered=()=>performance.now()-tapped<400||!$('shop').hidden||!!document.querySelector('dialog[open]');
+// a slow phone draws the effects less often: after each picture it rests three times as long as that took
+let rest=30,drawn=0;
+const pace=ms=>{if(drawn&&ms>drawn){rest=Math.min(150,Math.max(30,(ms-drawn)*3));drawn=0}};
+let streamed=0;
+function stream(ms){requestAnimationFrame(stream);pace(ms);if(ms-streamed<rest||covered()||!flow.getClientRects().length)return;streamed=drawn=ms;
   const c2=flow.getContext('2d'),t=still?0:ms/1000,{k,ox,oy,q}=view2,end=Math.min((flow.height-oy)/k,1600);
   c2.setTransform(1,0,0,1,0,0);c2.clearRect(0,0,flow.width,flow.height);c2.setTransform(k,0,0,k,ox+q*k,oy);c2.lineCap='round';
   const seg=(x,y,a,b,w,al)=>{c2.strokeStyle=`rgba(232,246,255,${al})`;c2.lineWidth=w;c2.beginPath();c2.moveTo(x,y);c2.lineTo(a,b);c2.stroke()};
@@ -434,24 +493,36 @@ function stream(ms){requestAnimationFrame(stream);if(!flow.getClientRects().leng
   for(let i=0;i<7;i++){const p=(t*.12+i/7)%1;dot(1202+p*34,630-p*80,4+p*15,`rgba(222,216,212,${.4*(1-p)})`)}}
 let again;repaint();requestAnimationFrame(stream);addEventListener('resize',()=>{repaint(false);clearTimeout(again);again=setTimeout(repaint,100)});
 document.body.insertAdjacentHTML('beforeend', '<dialog id="info"><p></p><form method="dialog"><button>OK</button></form></dialog>');
-document.body.insertAdjacentHTML('beforeend', `<dialog id="set">Settings<button id="sMus"></button><button id="sFx"></button><button id="sPads">Customise controls</button><button id="sAuth"></button><button id="sInst">Install app</button><button id="sDel">Delete account</button><form method="dialog"><button>Close</button></form></dialog>`);
+document.body.insertAdjacentHTML('beforeend', `<dialog id="set"><h2>Settings</h2><button id="sMus"></button><button id="sFx"></button><button id="sPads">Controls</button><button id="sInst">Install app</button><button id="sAuth"></button><button id="sDel">Delete account</button><form method="dialog"><button>Close</button></form></dialog>`);
 $('mid').querySelector('.lead').insertAdjacentHTML('beforeend', '<button id="aHome">Home</button>');
 
 const tell = text => { $('info').querySelector('p').textContent = text; $('info').showModal(); };
-const RATE_URL = ''; // put your store or feedback link here
+// after the Play Store upload: 'https://play.google.com/store/apps/details?id=YOUR.APP.ID'
+const RATE_URL = '';
+// coin packs. Purchases stay off until Google Play Billing is connected.
+const PACKS = [[50,'Mini pack'],[100,'Starter pack'],[500,'Explorer pack'],[1200,'Treasure pack']];
+document.body.insertAdjacentHTML('beforeend', `<dialog id="rate" class="sheet" aria-labelledby="rateT"><h2 id="rateT">Rate TwinTrek</h2><p>Your rating helps other players find the game.</p><button id="rateGo" class="main"></button><form method="dialog"><button>Not now</button></form></dialog>
+<dialog id="store" class="sheet" aria-labelledby="storeT"><h2 id="storeT">Coin store</h2><p>Balance: <b id="stBal"></b> coins</p><div class="item"><i></i><span><b>Daily reward</b><small id="stMsg" role="status"></small></span><button id="stFree"></button></div><div class="item"><i></i><span><b>Watch an ad</b><small>5 coins for a 30-second ad</small></span><button disabled>Coming soon</button></div>${PACKS.map(([n,name])=>`<div class="item"><i></i><span><b>${n} coins</b><small>${name}</small></span><button disabled>Coming soon</button></div>`).join('')}<form method="dialog"><button>Close</button></form></dialog>`);
+const storeState = msg => {
+  const done = S.daily === today();
+  $('stBal').textContent = S.coins;
+  $('stFree').textContent = done ? 'Claimed today' : 'Claim free'; $('stFree').disabled = done;
+  $('stMsg').textContent = msg || (done ? 'Come back tomorrow' : '5 free coins');
+};
 $('aProf').onclick = openProfile;
 $('aMsg').onclick = openMessages;
-$('aShop').onclick = $('aStore').onclick = openShop;
 // tapping the dark area around Settings or About closes it
-for (const d of [$('set'), $('info')]) d.addEventListener('click', e => {
+for (const d of [$('set'), $('info'), $('rate'), $('store')]) d.addEventListener('click', e => {
   const r = d.getBoundingClientRect();
   if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
 });
-$('aPlus').onclick = async () => { const m = await claim(); if (m) tell(m); };
+$('aPlus').onclick = $('aShop').onclick = e => { e.stopPropagation(); storeState(); if (!$('store').open) $('store').showModal(); };
+$('stFree').onclick = async () => { $('stFree').disabled = true; const m = await claim(); storeState(m); };
 $('aPlay').onclick = openPlay;
 const sync2 = () => {
   labels();
-  $('sMus').textContent = $('mus').textContent; $('sFx').textContent = $('fx').textContent;
+  $('sMus').textContent = 'Music'; $('sMus').setAttribute('aria-pressed', S.music !== false);
+  $('sFx').textContent = 'Sound'; $('sFx').setAttribute('aria-pressed', S.sound !== false);
   $('sAuth').textContent = user ? 'Sign out' : 'Sign in';
   $('sInst').hidden = !ask; $('sDel').hidden = !user;
 };
@@ -512,10 +583,11 @@ Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 3, bottom: -1 }); su
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), new THREE.ShadowMaterial({ opacity: .35 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
 const angle = [.3, -.3];
 const kid=(girl,o={})=>TwinTrekCharacter.createKid(girl,o,sc);
-let team = [], id = '', drag = null;
+let team = [], id = '', drag = null, lastW = 0, lastH = 0, lastR = 0;
 const dressUp = () => {
-  if (id === JSON.stringify(S.look)) return;
-  id = JSON.stringify(S.look); const girl = S.look.g === 'girl';
+  const key = JSON.stringify(S.look);
+  if (id === key) return;
+  id = key; const girl = S.look.g === 'girl';
   team.forEach(k => { sc.remove(k); k.dust.forEach(d => sc.remove(d)); });
   team = [0, 1].map(i => {
     const k = kid(i ? !girl : girl, i ? {} : S.look); sc.remove(k); k.dust.forEach(d => sc.remove(d));
@@ -533,34 +605,43 @@ cv.onpointermove = e => {
 };
 cv.onpointerup = () => { if (drag && drag.moved < 8) team[drag.i].cheer = performance.now() + 1500; drag = null; };
 cv.onpointercancel = () => { drag = null; };
+let posed = 0;
 const live = ms => {
   requestAnimationFrame(live);
+  if (playing || document.hidden || covered()) return;
+  pace(ms);
+  if (ms - posed < rest) return;
   const w = cv.clientWidth, h = cv.clientHeight;
   if (!w) return;
+  posed = drawn = ms;
   dressUp();
-  const r = Math.min(Math.min(devicePixelRatio || 1, 2) * (parseFloat(cv.style.scale) || 1), 4);
-  if (cv.width !== Math.floor(w * r)) { ren.setPixelRatio(r); ren.setSize(w, h, false); }
+  const r = Math.min(devicePixelRatio || 1, 2);
+  if (w !== lastW || h !== lastH || r !== lastR) { lastW = w; lastH = h; lastR = r; ren.setPixelRatio(r); ren.setSize(w, h, false); }
   team.forEach((k, i) => { k.position.y = 0; TwinTrekCharacter.pose(k, i, ms, false, false, false, 0, 0, 0, false); k.rotation.y = angle[i]; });
   ren.render(sc, cam);
 };
 requestAnimationFrame(live);
 addEventListener('appinstalled', () => tell('Installed. Close Chrome and open TwinTrek from your home screen.'));
-$('aAbout').onclick = () => tell('TwinTrek: two friends, one forest. Reach the gate together. All rights reserved by ByteCraftStudios.');
-$('aRate').onclick = () => RATE_URL ? open(RATE_URL) : tell('Rating is coming soon.');
-$('aShare').onclick = async () => {
-  try {
-    if (navigator.share) await navigator.share({ title: 'TwinTrek', url: location.origin });
-    else { await navigator.clipboard.writeText(location.origin); tell('Game link copied.'); }
-  } catch {}
+$('aAbout').onclick = () => openAbout();
+$('aRate').onclick = () => {
+  $('rateGo').textContent = RATE_URL ? 'Rate on Google Play' : 'Available on Google Play soon';
+  $('rateGo').disabled = !RATE_URL; $('rate').showModal();
 };
-const fill = () => {
+$('rateGo').onclick = () => { $('rate').close(); open(RATE_URL); };
+$('aShare').onclick = openShop;
+let lastFill = '';
+const fill = (force) => {
+  if (!force && (playing || document.hidden)) return;
+  const nm = user || 'Guest', lv = 'Level ' + Math.min(saved() + 1, LEVELS.length), key = nm + '|' + lv + '|' + S.coins + '|' + JSON.stringify(S.look);
+  if (!force && key === lastFill) return;
+  lastFill = key;
   const girl = S.look.g === 'girl';
   const pic = portrait(S.look, girl); if ($('aFace').src !== pic) $('aFace').src = pic; badge(fresh);
-  $('aName').textContent = user || 'Guest';
-  $('aLv').textContent = 'Level ' + Math.min(saved() + 1, LEVELS.length);
+  $('aName').textContent = nm;
+  $('aLv').textContent = lv;
   $('aCoin').textContent = S.coins;
 };
-fill(); setInterval(fill, 500);
+fill(true); setInterval(() => fill(false), 500);
 // the home art is ready: take the loading screen away once it has been drawn
 requestAnimationFrame(() => requestAnimationFrame(() => $('boot')?.remove()));
 })();
