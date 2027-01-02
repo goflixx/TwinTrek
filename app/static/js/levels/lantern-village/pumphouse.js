@@ -25,12 +25,12 @@ function use(S,who,p,o){const s=S.ph;
   else if(s.stage===3){   // one turns the wheel, the other holds the bucket under the pipe and carries it to the river
     if(s.carrier!==who&&near(p,WHEEL,.9)){s.flow=solo?9:1.8;tone(220,.25,'square',.06,300);return true}
     if(s.carrier<0&&near(p,CAN,1)){s.carrier=who;sfx('box');return true}
-    if(s.carrier===who&&s.full>=1&&near(p,155.7,1.3)){s.full=0;tone(600,.6,'sine',.15,180);if(++s.gears>=NEED){s.stage=4;s.carrier=-1;sfx('win')}return true}}
+    if(s.carrier===who&&p.x>153.8&&p.x<157.5&&p.y<1.5){if(s.full<.95){sfx('fall');return true}s.full=0;tone(600,.6,'sine',.15,180);if(++s.gears>=NEED){s.stage=4;s.carrier=-1;sfx('win')}return true}}
   else if(s.sail<1&&aboard(p)&&aboard(o)){s.sail=Math.min(1,s.sail+.125);tone(300,.3,'sine',.12,150);if(s.sail===1)sfx('win');return true}
   return false}
 function tick(S,dt,kids){const s=S.ph;
   if(s.stage===1&&!s.key){s.stage=0;s.tank=0;s.hand=0}   // after a restart the key is back in the tank
-  if(s.stage===3){s.flow=Math.max(0,s.flow-dt);if(s.flow>0&&s.carrier>=0&&near(kids[s.carrier],TAP,.9))s.full=Math.min(1,s.full+dt/2.5)}
+  if(s.stage===3){s.flow=Math.max(0,s.flow-dt);if(s.flow>0&&s.carrier>=0&&near(kids[s.carrier],TAP,.9))s.full=Math.min(1,s.full+dt/1.5)}
   if(s.stage!==0)return;   // the tank fills only while someone balances on the machine
   s.tank=Math.max(0,Math.min(1,s.tank+(kids.some(onBelt)?dt/15:-dt*2.5)))}
 // runs on both phones, before physics
@@ -99,7 +99,12 @@ function build(){
     const parts=[own(box(.92,.32,.3),'#8b929c',-.3,0,0,g),own(box(.32,.92,.3),'#8b929c',0,-.3,0,g),own(ball(.22),'#8b929c',0,0,0,g)];
     put(new THREE.TorusGeometry(.6,.04,8,32),i<3?'#e0453a':'#3a8de0',g.position.x,g.position.y,-1.5);return{g,parts}});
   const run=(x1,x2,y)=>own(box(x2-x1,.32,.3),'#8b929c',(x1+x2)/2,y,-1.35);
-  R.inlet=run(TANK+1.1,COL[0]-.75,3.25);R.outlet=run(COL[2]+.75,TAP+.16,1.75);R.spout=own(box(.32,.42,.3),'#8b929c',TAP,1.4,-1.35);
+  R.inlet=run(TANK+1.1,COL[0]-.75,3.25);R.outlet=run(COL[2]+.75,TAP+.16,1.75);R.spout=own(box(.32,.42,.3),'#8b929c',TAP,1.4,-1.2);
+  // brass collar and nozzle, a drain grate and damp stone under the tap, ripples on the water
+  for(const[y,r]of[[1.6,.23],[1.22,.15]])own(new THREE.TorusGeometry(r,.04,8,24),'#c9a54a',TAP,y,-1.2).rotation.x=Math.PI/2;
+  own(new THREE.CircleGeometry(.75,28),'#3d4a4f',TAP,.065,-1.2).rotation.x=-Math.PI/2;
+  for(let i=-3;i<=3;i++)own(box(.05,.025,.8),'#23272c',TAP+i*.13,.075,-1.2);
+  R.rings=[0,1,2].map(()=>{const m=new THREE.Mesh(new THREE.RingGeometry(.27,.32,28),new THREE.MeshBasicMaterial({color:'#d8f2ff',transparent:true,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;world.add(m);return m});
   R.stream=own(box(.14,1,.14),'#55c0ff',TAP,.65,-1.2);R.stream.material.emissive=new THREE.Color('#0a4a80');
   for(const x of COL)put(tube(.22,.28,.3),'#c0392b',x,.15,-.9);
   R.doors=[-1,1].map(d=>{const g=new THREE.Group();g.position.set(PANEL+d*2.65,2.5,-.95);world.add(g);
@@ -108,7 +113,7 @@ function build(){
   // the water wheel (valve) on the pipe, and drops from its mouth
   R.wheel=new THREE.Group();R.wheel.position.set(WHEEL,1.75,-1);world.add(R.wheel);own(new THREE.TorusGeometry(.55,.08,10,32),'#c0392b',0,0,0,R.wheel);
   for(const a of[0,1,2])own(box(1.05,.08,.08),'#c0392b',0,0,0,R.wheel).rotation.z=a*Math.PI/3;own(ball(.13),'#d8a83a',0,0,.06,R.wheel);
-  R.drops=[...Array(8)].map(()=>{const m=own(ball(.07),'#7fd0ff',0,-9,0);m.material.emissive.set('#0a4a80');return m});
+  R.drops=[...Array(16)].map(()=>{const m=own(ball(.07),'#7fd0ff',0,-9,0);m.material.emissive.set('#0a4a80');return m});
   // one wooden bucket: staves, iron hoops, handle and water that rises as it fills
   {const g=new THREE.Group();world.add(g);const body=own(new THREE.CylinderGeometry(.42,.31,.62,18,1,true),'#9a6530',0,.31,0,g);body.material.side=THREE.DoubleSide;
     for(let i=0;i<18;i++){const a=i/18*Math.PI*2,m=own(box(.018,.63,.02),'#5a3716',Math.cos(a)*.37,.31,Math.sin(a)*.37,g);m.rotation.set(Math.sin(a)*.17,0,-Math.cos(a)*.17)}
@@ -148,11 +153,15 @@ function draw(S,t){if(!R)return;const s=S.ph;now=S;
   const flowing=s.stage===3&&s.flow>0;R.turn=(R.turn||0)+(flowing?dt*5:0);R.wheel.rotation.z=-R.turn;
   const who=s.carrier<0?null:s.carrier===me?P:F;
   if(s.gears>(R.poured??s.gears))R.tip=t;R.poured=s.gears;const tip=t-(R.tip??-9)<.9;
-  R.bucket.visible=s.stage===3;R.bucket.position.set(who?who.x+who.face*.55:CAN,who?who.y+.25:0,who?.55:-.8);
-  R.bucket.rotation.z=tip&&who?-who.face*1.5:0;const f=s.full;R.bucket.water.visible=f>.03;R.bucket.water.position.y=.08+f*.5;R.bucket.water.scale.set(.3+f*.09,1,.3+f*.09);
-  R.stream.visible=flowing;
-  R.drops.forEach((m,i)=>{if(tip&&who){const k=(t-R.tip+i*.05)%.6;m.position.set(who.x+who.face*(.9+k),who.y+.8-k*k*5,.55)}
-    else{const k=(t*(flowing?2.5:.7)+i/8)%1,on=s.stage===3&&(flowing||i===0);m.position.set(TAP+(i%3-1)*(flowing?.07:0),on?1.2-k*1.15:-9,-1.2)}});
+  const dock=!!who&&!tip&&s.full<1&&near(who,TAP,.9);
+  R.bucket.visible=s.stage===3;R.bucket.position.set(dock?TAP:who?who.x+.55:CAN,dock?0:who?who.y+.25:0,dock?-1.2:who?.55:-.8);
+  R.bucket.rotation.z=tip&&who?-1.5:0;const f=s.full;R.bucket.water.visible=f>.03;R.bucket.water.position.y=.08+f*.5;R.bucket.water.scale.set(.3+f*.09,1,.3+f*.09);
+  const surf=dock?.1+f*.5:0,len=1.19-surf;   // the water ends on the surface it hits
+  R.stream.visible=flowing;R.stream.scale.set(1+Math.sin(t*31)*.15,len,1+Math.cos(t*27)*.15);R.stream.position.set(TAP,surf+len/2,-1.2);
+  R.rings.forEach((m,i)=>{const pour=tip&&who,k=(t*1.8+i/3)%1;m.visible=pour||flowing;if(!m.visible)return;
+    m.position.set(pour?who.x+1.75:TAP,pour?Math.max(-.44,R.river.position.y+R.river.scale.y/2)+.02:surf+.02,pour?.55:-1.2);m.scale.setScalar((pour?1:dock?.6:.8)*(.2+k));m.material.opacity=.8*(1-k)});
+  R.drops.forEach((m,i)=>{if(tip&&who){const k=(t-R.tip+i*.05)%.6;m.position.set(who.x+1.17+k*1.1,who.y+.3-k*k*6,.55+(i%3-1)*.05)}
+    else{const k=(t*(flowing?2.5:.7)+i/8)%1,on=s.stage===3&&(flowing||i===0);m.position.set(TAP+(i%3-1)*(flowing?.07:0),on?1.19-k*(len-.04):-9,-1.2)}});
   // factory sounds, only for the player who is inside
   if(P.x>A&&P.x<B&&window.TwinTrekSound()){
     if(t>(R.hum||0)){R.hum=t+.95;tone(62,.5,'sawtooth',.035,48);if(run&&(onBelt(P)||onBelt(F))){tone(150,.08,'square',.05,90);tone(140,.08,'square',.05,85,.45)}else if(Math.random()<.35)tone(900+Math.random()*400,.12,'triangle',.05,500)}
@@ -164,7 +173,7 @@ function draw(S,t){if(!R)return;const s=S.ph;now=S;
   R.boat.visible=s.stage>=4;R.boat.position.set(boat.a+BOAT/2+boat.off,s.stage>=4?Math.sin(t*2)*.03:-9,0)}
 function mood(x){if(!R)return;const k=Math.max(0,Math.min(1,(x-A+4)/5,(B+4-x)/5));sun.intensity*=1-.78*k;hemi.intensity*=1-.6*k}
 // outside: the closed front wall. Inside: the wall goes and the camera moves in
-function view(c){if(!R)return;const inside=P.x>A&&P.x<B;R.out.visible=!inside;R.ins.visible=inside;
+function view(c){if(!R)return;const inside=P.x>A&&P.x<(now&&now.ph.stage===3?158:B);R.out.visible=!inside;R.ins.visible=inside;
   R.k+=((inside?1:0)-R.k)*.08;if(R.k<.01)return;
   const x=Math.max(A+6,Math.min(B-3,P.x));R.cx=R.cx===undefined?x:R.cx+(x-R.cx)*.12;
   const z=Math.max(10.5,7/(Math.tan(c.fov*Math.PI/360)*c.aspect)),q=c.getWorldDirection(new THREE.Vector3()).multiplyScalar(10).add(c.position);
