@@ -54,7 +54,9 @@ function shot(t,v){const girl=S.look.g==='girl',id=shotId(t,v);if(shots[id])retu
   shots[id]=tp.r.domElement.toDataURL('image/webp',.85);storeShots();return shots[id]}
 // one picture at a time, so buttons keep answering while the rest appear
 let shotQueue=[],shotBusy=false;
-function shotNext(){const job=shotQueue.shift();if(!job){shotBusy=false;return}
+let shopTap=0;addEventListener('pointerdown',()=>shopTap=Date.now(),true);
+function shotNext(){if(Date.now()-shopTap<500)return setTimeout(shotNext,200);   // taps come first
+  const job=shotQueue.shift();if(!job){shotBusy=false;return}
   const[t,v,img]=job;if(!img||img.isConnected){const url=shot(t,v);if(img){img.src=url;img.parentNode.classList.remove('wait')}}
   setTimeout(shotNext,60)}
 function shotPaint(jobs){shotQueue=jobs;if(!shotBusy){shotBusy=true;setTimeout(shotNext,30)}}
@@ -109,7 +111,7 @@ $('shop').onclick=async e=>{const b=e.target.closest('button');if(!b)return;cons
   if(d.buy){if(!trial)return;const[v,name,price]=trial;if(S.coins<price)return noCoins(title(v,name),price);S.coins-=price;S.add-=price;S.own.push(tab+v);trial=null;wear(v);party();shopState();shopRedraw();return shopSay(`🎉 ${title(v,name)} is yours!`)}
   const it=ITEMS[tab][d.i];if(!it)return;if(has(tab,it[0],it[2])){trial=null;if((S.look[tab]||'')!==it[0])wear(it[0])}else trial=it;shopState();shopRedraw()};
 // get the shop ready while the home screen is quiet, so even the first tap is quick
-setTimeout(()=>{if(playing||!$('shop').hidden)return;if(!$('try'))shopBuild();preview();tr.r.render(tr.sc,tr.c);shotPaint(ITEMS[tab].map(x=>[tab,x[0]]))},3000);
+setTimeout(()=>{if(playing||!$('shop').hidden)return;if(!$('try'))shopBuild();preview();tr.r.render(tr.sc,tr.c)},3000);
 $('solo').addEventListener('click',()=>{dress(0,S.look);dress(1,{g:S.look.g==='girl'?'boy':'girl'})});
 $('pub').onclick=()=>{connect('',false,true);immersive()};
 function openPlay(){$('playScr').hidden=false;cards()}
